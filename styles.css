@@ -1588,6 +1588,58 @@ input {
   margin-bottom: 12px;
 }
 
+.registry-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+}
+
+.mode-badge.mode-remote {
+  background: rgba(45, 226, 179, 0.12);
+  border-color: rgba(45, 226, 179, 0.35);
+  color: var(--accent-teal);
+}
+
+.form-feedback,
+.registry-feedback {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  animation: fadeUp 0.2s ease;
+}
+
+.form-feedback.error,
+.registry-feedback.error {
+  background: rgba(251, 113, 133, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  color: #fda4af;
+}
+
+.form-feedback.warn,
+.registry-feedback.warn {
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.32);
+  color: #fde68a;
+}
+
 .registry-head h4,
 .vault-section-title {
   margin: 0;

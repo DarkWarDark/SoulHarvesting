@@ -10,7 +10,8 @@ SoulHarvesting/
 ├── styles.css             # Dark obsidian theme, 4 ritual animations & responsive layout
 ├── js/
 │   ├── data.js            # Ritual definitions, crime pills, tilt tiers, Soul Shield config & cosmetics
-│   ├── soulShield.js      # Riot ID normalization + fixed 20h Soul Shield registry (localStorage)
+│   ├── soulStore.js       # Storage/backend adapter (localStorage offline + remote HTTP/Cloudflare/Supabase ready)
+│   ├── soulShield.js      # Riot ID validation, client rate limiting & fixed 20h Soul Shield registry
 │   ├── share.js           # OP.GG profile URL builder & shareable harvest receipt helpers
 │   ├── audio.js           # Procedural Web Audio SFX + 9-10 tilt Thresh chuckle
 │   ├── mistCanvas.js      # Fullscreen spectral mist & ritual burst particle canvas
@@ -29,7 +30,10 @@ SoulHarvesting/
 - Re-reaping a soul inside its standard 20-hour Soul Shield cooldown is blocked with a "Soul Shielded" screen and a live countdown; once it expires, the soul can be reaped again.
 - The Vault has an exact-match Riot ID search showing Shielded/Vulnerable status, server shard, reap count, latest crime, and a **View on OP.GG** link. There's no list or ranking of reaped players.
 - After harvesting, the calm-down screen offers **Copy Receipt** (funny one-liner for Discord/X) and **View on OP.GG**.
-- Data is stored per browser in `localStorage` (`soul_harvester_shield_v1`).
+- All reads/writes go through `SoulStoreService` (`getSoulRecord`, `upsertSoulRecord`, `searchSoulRecords`) in `js/soulStore.js`.
+- By default it runs in **Local Sanctum (Offline)** mode using `localStorage` (`soul_harvester_shield_v1`), zero backend required for Cloudflare Pages.
+- To enable shared global cooldowns later (e.g. a Cloudflare Pages Function with KV/D1, Supabase, or Firebase), set `window.SOUL_HARVESTER_BACKEND = { mode: 'remote', endpoint: '/api/souls' }` before the deferred scripts run. If the remote endpoint is unreachable, it degrades cleanly back to `localStorage`.
+- Client-side Riot ID validation, crime sanitization, and sliding-window rate limiting reject malformed or spam submissions cleanly before touching storage.
 
 ## Deploying to Cloudflare Pages
 

@@ -121,14 +121,14 @@
     var expired = remaining <= 0;
     var ritual = data.ritual;
     var safeName = ns.escapeHtml(rec.riotId);
-    var reapsLabel = rec.reapCount === 1 ? '1 reap' : rec.reapCount + ' reaps';
+    var reapsLabel = rec.reapCount === 1 ? 'once' : rec.reapCount + ' times';
     var crimeHtml = rec.lastCrime
-      ? '<div class="plate-offense">Last crime: ' + ns.escapeHtml(rec.lastCrime) + '</div>'
+      ? '<div class="plate-offense">Transgression: ' + ns.escapeHtml(rec.lastCrime) + '</div>'
       : '';
 
     this.overlay.className = 'reap-overlay phase-shielded' + (expired ? ' shield-broken' : '');
     this.overlay.style.setProperty('--ritual-accent', expired ? ritual.accent : '#a78bfa');
-    this.overlay.setAttribute('aria-label', expired ? 'Soul shield expired' : 'Soul shielded');
+    this.overlay.setAttribute('aria-label', expired ? 'Spectral ward shattered' : 'Soul warded by the mist');
     this.card.className = 'reap-stage-card shield-card' + (expired ? '' : ' shield-bounce');
 
     var shieldIcon =
@@ -140,10 +140,10 @@
     if (expired) {
       bodyHtml =
         '<div class="calm-panel">' +
-        '  <p class="calm-quote">The shield just cracked. This soul is vulnerable again.</p>' +
-        '  <p class="calm-sub">Previously sealed <strong>' + reapsLabel + '</strong> &middot; ritual ready: <strong>' + ns.escapeHtml(ritual.name) + '</strong></p>' +
+        '  <p class="calm-quote">The spectral ward crumbles to ash. Their soul is yours for the taking.</p>' +
+        '  <p class="calm-sub">Claimed <strong>' + reapsLabel + '</strong> before &middot; <strong>' + ns.escapeHtml(ritual.name) + '</strong> stands ready.</p>' +
         '  <div class="calm-actions">' +
-        '    <button type="button" id="shield-reap-now" class="btn-primary">' + ns.getRitualIconSvg(ritual.id, 16) + '<span>Reap Now</span></button>' +
+        '    <button type="button" id="shield-reap-now" class="btn-primary">' + ns.getRitualIconSvg(ritual.id, 16) + '<span>Harvest Now</span></button>' +
         '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
         (rec.region ? '<div class="share-actions">' + ns.opggButtonHtml(rec.region, rec.riotId, 'share-btn opgg-btn') + '</div>' : '') +
@@ -151,17 +151,17 @@
     } else {
       bodyHtml =
         '<div class="shield-timer-block" role="timer" aria-live="off">' +
-        '  <span class="shield-timer-label">Shield dissolves in</span>' +
+        '  <span class="shield-timer-label">The mist releases this soul in</span>' +
         '  <span class="shield-timer" data-shield-countdown>' + ns.formatCountdown(remaining) + '</span>' +
         '  <div class="shield-bar"><span data-shield-bar style="width:' + this.getShieldPct(remaining).toFixed(2) + '%"></span></div>' +
         '</div>' +
         '<div class="calm-panel">' +
         '  <p class="calm-quote">' + ns.escapeHtml(data.quip) + '</p>' +
-        '  <p class="calm-sub">Already sealed <strong>' + reapsLabel + '</strong> &middot; no duplicate harvest performed.</p>' +
+        '  <p class="calm-sub">Claimed <strong>' + reapsLabel + '</strong> &middot; the lantern holds this spirit fast until the ward fades.</p>' +
         '  <div class="calm-actions">' +
         '    <button type="button" id="shield-pick-another" class="btn-primary">' +
         '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>' +
-        '      <span>Reap Someone Else</span>' +
+        '      <span>Claim Another Soul</span>' +
         '    </button>' +
         '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
@@ -172,7 +172,7 @@
     this.card.innerHTML =
       '<div class="reap-target-plate">' +
       '  <div class="plate-eyebrow">' + shieldIcon +
-      '    <span>' + (expired ? 'SHIELD BROKEN' : 'SOUL SHIELDED &middot; ALREADY SEALED') + '</span>' +
+      '    <span>' + (expired ? 'THE WARD SHATTERS' : 'SOUL WARDED &middot; ALREADY SEALED') + '</span>' +
       '  </div>' +
       '  <div class="plate-name-wrap settled">' +
       '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
