@@ -1,0 +1,256 @@
+(function (ns) {
+  'use strict';
+
+  var MAX_AMBIENT = 55;
+
+  function MistCanvasController(canvasEl) {
+    this.canvas = canvasEl;
+    this.ctx = canvasEl ? canvasEl.getContext('2d') : null;
+    this.tiltLevel = 5;
+    this.particles = [];
+    this.burstParticles = [];
+    this.shockwaves = [];
+    this.animId = 0;
+
+    if (this.canvas && this.ctx) {
+      this.init();
+    }
+  }
+
+  MistCanvasController.prototype.setTiltLevel = function (level) {
+    this.tiltLevel = level;
+  };
+
+  MistCanvasController.prototype.spawnAmbient = function (randomY) {
+    var w = this.canvas.width;
+    var h = this.canvas.height;
+    return {
+      x: Math.random() * w,
+      y: randomY ? Math.random() * h : h + 20,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: -(0.35 + Math.random() * 0.85),
+      size: 1.5 + Math.random() * 3.5,
+      alpha: 0.15 + Math.random() * 0.45,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() > 0.3 ? '#2de2b3' : '#5efce8',
+    };
+  };
+
+  MistCanvasController.prototype.triggerBurst = function (ritualId) {
+    if (!this.canvas) return;
+    var w = this.canvas.width;
+    var h = this.canvas.height;
+    var cx = w * 0.5;
+    var cy = h * 0.5;
+    var i;
+
+    if (ritualId === 'lantern') {
+      for (i = 0; i < 48; i++) {
+        var angleL = (Math.PI * 2 * i) / 48 + Math.random() * 0.3;
+        var dist = 160 + Math.random() * 280;
+        this.burstParticles.push({
+          x: cx + Math.cos(angleL) * dist,
+          y: cy + Math.sin(angleL) * dist,
+          vx: -Math.cos(angleL) * (2.5 + Math.random() * 2.5),
+          vy: -Math.sin(angleL) * (2.5 + Math.random() * 2.5),
+          size: 2 + Math.random() * 4,
+          alpha: 0.95,
+          decay: 0.015 + Math.random() * 0.01,
+          color: i % 3 === 0 ? '#8efce4' : '#2de2b3',
+          mode: 'vortex',
+          targetX: cx,
+          targetY: cy,
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 260,
+        targetRadius: 18,
+        alpha: 0.7,
+        color: '#2de2b3',
+      });
+    } else if (ritualId === 'shatter') {
+      for (i = 0; i < 64; i++) {
+        var angleS = Math.random() * Math.PI * 2;
+        var speedS = 3 + Math.random() * 9;
+        this.burstParticles.push({
+          x: cx + (Math.random() - 0.5) * 40,
+          y: cy + (Math.random() - 0.5) * 40,
+          vx: Math.cos(angleS) * speedS,
+          vy: Math.sin(angleS) * speedS,
+          size: 2.5 + Math.random() * 5,
+          alpha: 1,
+          decay: 0.016 + Math.random() * 0.014,
+          color: i % 3 === 0 ? '#fca5a5' : '#ef4444',
+          mode: 'shard',
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 16,
+        targetRadius: 340,
+        alpha: 0.85,
+        color: '#ef4444',
+      });
+    } else if (ritualId === 'iron_curse') {
+      for (i = 0; i < 52; i++) {
+        this.burstParticles.push({
+          x: cx + (Math.random() - 0.5) * 320,
+          y: cy - 80 + Math.random() * 80,
+          vx: (Math.random() - 0.5) * 1.6,
+          vy: 2.2 + Math.random() * 4.5,
+          size: 2.5 + Math.random() * 4.5,
+          alpha: 0.95,
+          decay: 0.014 + Math.random() * 0.01,
+          color: i % 3 === 0 ? '#e0824a' : '#b45309',
+          mode: 'fall',
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 20,
+        targetRadius: 280,
+        alpha: 0.75,
+        color: '#c86d3b',
+      });
+    } else {
+      for (i = 0; i < 42; i++) {
+        var angleM = (Math.PI * 2 * i) / 42;
+        var speedM = 1.6 + Math.random() * 3.8;
+        this.burstParticles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angleM) * speedM,
+          vy: Math.sin(angleM) * speedM,
+          size: 2 + Math.random() * 3.5,
+          alpha: 0.9,
+          decay: 0.02,
+          color: i % 2 === 0 ? '#38bdf8' : '#2de2b3',
+          mode: 'shard',
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 220,
+        targetRadius: 8,
+        alpha: 0.85,
+        color: '#38bdf8',
+      });
+    }
+  };
+
+  MistCanvasController.prototype.init = function () {
+    var self = this;
+    var resize = function () {
+      self.canvas.width = window.innerWidth;
+      self.canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    for (var i = 0; i < MAX_AMBIENT; i++) {
+      this.particles.push(this.spawnAmbient(true));
+    }
+
+    var draw = function () {
+      var w = self.canvas.width;
+      var h = self.canvas.height;
+      var ctx = self.ctx;
+      ctx.clearRect(0, 0, w, h);
+
+      var speedMult = 0.45 + self.tiltLevel * 0.18;
+
+      for (var idx = 0; idx < self.particles.length; idx++) {
+        var p = self.particles[idx];
+        p.phase += 0.02 * speedMult;
+        p.x += (p.vx + Math.sin(p.phase) * 0.35) * speedMult;
+        p.y += p.vy * speedMult;
+
+        if (p.y < -30 || p.x < -30 || p.x > w + 30) {
+          self.particles[idx] = self.spawnAmbient(false);
+          continue;
+        }
+
+        var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 4);
+        glow.addColorStop(0, p.color);
+        glow.addColorStop(1, 'rgba(45, 226, 179, 0)');
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      self.burstParticles = self.burstParticles.filter(function (bp) {
+        if (bp.mode === 'vortex') {
+          var dx = bp.targetX - bp.x;
+          var dy = bp.targetY - bp.y;
+          bp.vx += dx * 0.004;
+          bp.vy += dy * 0.004;
+          bp.vx *= 0.94;
+          bp.vy *= 0.94;
+        } else if (bp.mode === 'shard') {
+          bp.vx *= 0.96;
+          bp.vy *= 0.96;
+        } else if (bp.mode === 'fall') {
+          bp.vy += 0.08;
+        }
+
+        bp.x += bp.vx;
+        bp.y += bp.vy;
+        bp.alpha -= bp.decay;
+        if (bp.alpha <= 0.02) return false;
+
+        ctx.save();
+        ctx.globalAlpha = bp.alpha;
+        ctx.fillStyle = bp.color;
+        ctx.shadowColor = bp.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        if (bp.mode === 'shard') {
+          ctx.moveTo(bp.x, bp.y - bp.size);
+          ctx.lineTo(bp.x + bp.size * 0.8, bp.y);
+          ctx.lineTo(bp.x, bp.y + bp.size);
+          ctx.lineTo(bp.x - bp.size * 0.8, bp.y);
+          ctx.closePath();
+        } else {
+          ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.restore();
+        return true;
+      });
+
+      self.shockwaves = self.shockwaves.filter(function (sw) {
+        sw.radius += (sw.targetRadius - sw.radius) * 0.1;
+        sw.alpha -= 0.02;
+        if (sw.alpha <= 0.02) return false;
+
+        ctx.save();
+        ctx.globalAlpha = sw.alpha;
+        ctx.strokeStyle = sw.color;
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = sw.color;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, Math.max(2, sw.radius), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        return true;
+      });
+
+      self.animId = requestAnimationFrame(draw);
+    };
+
+    this.animId = requestAnimationFrame(draw);
+  };
+
+  ns.MistCanvasController = MistCanvasController;
+})((window.SoulHarvester = window.SoulHarvester || {}));

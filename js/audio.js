@@ -1,65 +1,73 @@
-class SoulAudioEngine {
-  constructor() {
+(function (ns) {
+  'use strict';
+
+  function SoulAudioEngine() {
     this.ctx = null;
     this.muted = false;
   }
 
-  ensureContext() {
-    if (this.muted) return null;
-    if (typeof window === 'undefined') return null;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  SoulAudioEngine.prototype.ensureContext = function () {
+    if (this.muted || typeof window === 'undefined') return null;
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
 
     if (!this.ctx) {
       this.ctx = new AudioCtx();
     }
     if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().catch(function () {});
     }
     return this.ctx;
-  }
+  };
 
-  setMuted(muted) {
-    this.muted = muted;
-  }
+  SoulAudioEngine.prototype.setMuted = function (muted) {
+    this.muted = Boolean(muted);
+  };
 
-  createNoiseBuffer(ctx, durationSec = 1.0) {
-    const sampleRate = ctx.sampleRate;
-    const length = Math.floor(sampleRate * durationSec);
-    const buffer = ctx.createBuffer(1, length, sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
+  SoulAudioEngine.prototype.createNoiseBuffer = function (ctx, durationSec) {
+    var sampleRate = ctx.sampleRate;
+    var length = Math.floor(sampleRate * (durationSec || 1.0));
+    var buffer = ctx.createBuffer(1, length, sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < length; i++) {
       data[i] = Math.random() * 2 - 1;
     }
     return buffer;
-  }
+  };
 
-  playTone(ctx, { freqStart, freqEnd, type = 'sine', startOffset = 0, duration = 0.4, gain = 0.15 }) {
-    const now = ctx.currentTime + startOffset;
-    const osc = ctx.createOscillator();
-    const amp = ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freqStart, now);
-    if (freqEnd && freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+  SoulAudioEngine.prototype.playTone = function (ctx, opts) {
+    var startOffset = opts.startOffset || 0;
+    var duration = opts.duration || 0.4;
+    var gain = opts.gain !== undefined ? opts.gain : 0.15;
+    var now = ctx.currentTime + startOffset;
+    var osc = ctx.createOscillator();
+    var amp = ctx.createGain();
+
+    osc.type = opts.type || 'sine';
+    osc.frequency.setValueAtTime(opts.freqStart, now);
+    if (opts.freqEnd && opts.freqEnd !== opts.freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.freqEnd), now + duration);
     }
+
     amp.gain.setValueAtTime(0.0001, now);
     amp.gain.linearRampToValueAtTime(gain, now + 0.02);
     amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
     osc.connect(amp);
     amp.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.03);
-  }
+  };
 
-  playChainRattle(startOffset = 0, count = 4) {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playChainRattle = function (startOffset, count) {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    for (let i = 0; i < count; i++) {
-      const offset = startOffset + i * 0.075;
-      const baseFreq = 950 + i * 160 + Math.random() * 140;
-      // Metallic dual-oscillator clink
+    var baseOffset = startOffset || 0;
+    var steps = count || 4;
+    for (var i = 0; i < steps; i++) {
+      var offset = baseOffset + i * 0.075;
+      var baseFreq = 950 + i * 160 + Math.random() * 140;
       this.playTone(ctx, {
         freqStart: baseFreq,
         freqEnd: baseFreq * 0.78,
@@ -77,25 +85,30 @@ class SoulAudioEngine {
         gain: 0.05,
       });
     }
-  }
+  };
 
-  playNoiseSweep({ startOffset = 0, duration = 0.45, filterStart = 300, filterEnd = 2400, q = 3, gain = 0.18 }) {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playNoiseSweep = function (opts) {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    const now = ctx.currentTime + startOffset;
-    const noise = ctx.createBufferSource();
+    var startOffset = opts.startOffset || 0;
+    var duration = opts.duration || 0.45;
+    var now = ctx.currentTime + startOffset;
+    var noise = ctx.createBufferSource();
     noise.buffer = this.createNoiseBuffer(ctx, duration + 0.05);
 
-    const filter = ctx.createBiquadFilter();
+    var filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.Q.setValueAtTime(q, now);
-    filter.frequency.setValueAtTime(filterStart, now);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(40, filterEnd), now + duration);
+    filter.Q.setValueAtTime(opts.q || 3, now);
+    filter.frequency.setValueAtTime(opts.filterStart || 300, now);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(40, opts.filterEnd || 2400),
+      now + duration
+    );
 
-    const amp = ctx.createGain();
+    var amp = ctx.createGain();
     amp.gain.setValueAtTime(0.0001, now);
-    amp.gain.linearRampToValueAtTime(gain, now + duration * 0.25);
+    amp.gain.linearRampToValueAtTime(opts.gain || 0.18, now + duration * 0.25);
     amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     noise.connect(filter);
@@ -103,15 +116,15 @@ class SoulAudioEngine {
     amp.connect(ctx.destination);
     noise.start(now);
     noise.stop(now + duration + 0.04);
-  }
+  };
 
-  playScytheSlash(startOffset = 0) {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playScytheSlash = function (startOffset) {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Sharp metallic slice + deep air cleave
+    var offset = startOffset || 0;
     this.playNoiseSweep({
-      startOffset,
+      startOffset: offset,
       duration: 0.34,
       filterStart: 4200,
       filterEnd: 420,
@@ -122,7 +135,7 @@ class SoulAudioEngine {
       freqStart: 620,
       freqEnd: 78,
       type: 'sawtooth',
-      startOffset,
+      startOffset: offset,
       duration: 0.32,
       gain: 0.14,
     });
@@ -130,56 +143,54 @@ class SoulAudioEngine {
       freqStart: 1380,
       freqEnd: 480,
       type: 'triangle',
-      startOffset: startOffset + 0.03,
+      startOffset: offset + 0.03,
       duration: 0.2,
       gain: 0.09,
     });
-  }
+  };
 
-  playSoulShatter(startOffset = 0.2) {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playSoulShatter = function (startOffset) {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Sub-bass impact
+    var offset = startOffset !== undefined ? startOffset : 0.2;
     this.playTone(ctx, {
       freqStart: 130,
       freqEnd: 34,
       type: 'sine',
-      startOffset,
+      startOffset: offset,
       duration: 0.65,
       gain: 0.28,
     });
 
-    // Crystalline spectral shards scattering
-    const shardFreqs = [1760, 2217, 2637, 3136, 1975, 2960];
-    shardFreqs.forEach((freq, idx) => {
-      this.playTone(ctx, {
+    var shardFreqs = [1760, 2217, 2637, 3136, 1975, 2960];
+    var self = this;
+    shardFreqs.forEach(function (freq, idx) {
+      self.playTone(ctx, {
         freqStart: freq,
         freqEnd: freq * 0.86,
         type: 'sine',
-        startOffset: startOffset + 0.03 + idx * 0.045,
+        startOffset: offset + 0.03 + idx * 0.045,
         duration: 0.28,
         gain: 0.055,
       });
     });
 
     this.playNoiseSweep({
-      startOffset: startOffset + 0.02,
+      startOffset: offset + 0.02,
       duration: 0.55,
       filterStart: 5000,
       filterEnd: 900,
       q: 1.6,
       gain: 0.16,
     });
-  }
+  };
 
-  playLanternCapture() {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playLanternCapture = function () {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Stage 1: Chains shoot out & hook
     this.playChainRattle(0, 5);
-    // Stage 2: Soul dragged inward
     this.playNoiseSweep({
       startOffset: 0.42,
       duration: 0.85,
@@ -196,7 +207,6 @@ class SoulAudioEngine {
       duration: 0.8,
       gain: 0.13,
     });
-    // Stage 3: Lantern slam & eerie emerald chime seal
     this.playTone(ctx, {
       freqStart: 145,
       freqEnd: 42,
@@ -205,8 +215,10 @@ class SoulAudioEngine {
       duration: 0.75,
       gain: 0.28,
     });
-    [329.63, 493.88, 659.25].forEach((freq, i) => {
-      this.playTone(ctx, {
+
+    var self = this;
+    [329.63, 493.88, 659.25].forEach(function (freq, i) {
+      self.playTone(ctx, {
         freqStart: freq,
         freqEnd: freq * 0.99,
         type: 'sine',
@@ -215,13 +227,12 @@ class SoulAudioEngine {
         gain: 0.06,
       });
     });
-  }
+  };
 
-  playIronCurse() {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playIronCurse = function () {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Heavy iron gate drop + ominous descending tritone bells
     this.playChainRattle(0, 3);
     this.playTone(ctx, {
       freqStart: 246.94,
@@ -247,13 +258,12 @@ class SoulAudioEngine {
       duration: 0.9,
       gain: 0.3,
     });
-  }
+  };
 
-  playPermaMute() {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playPermaMute = function () {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Clamping shackles + sharp void vacuum silence
     this.playChainRattle(0, 4);
     this.playTone(ctx, {
       freqStart: 980,
@@ -271,7 +281,6 @@ class SoulAudioEngine {
       duration: 0.65,
       gain: 0.3,
     });
-    // Faint muted static blip
     this.playNoiseSweep({
       startOffset: 0.62,
       duration: 0.25,
@@ -280,21 +289,21 @@ class SoulAudioEngine {
       q: 5,
       gain: 0.14,
     });
-  }
+  };
 
-  playThreshLaugh(startOffset = 0.85) {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playThreshLaugh = function (startOffset) {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    // Ghostly lantern-chamber echo bus
-    const delay = ctx.createDelay(1.0);
+    var baseOffset = startOffset !== undefined ? startOffset : 0.75;
+    var delay = ctx.createDelay(1.0);
     delay.delayTime.setValueAtTime(0.14, ctx.currentTime);
-    const feedback = ctx.createGain();
+    var feedback = ctx.createGain();
     feedback.gain.setValueAtTime(0.36, ctx.currentTime);
-    const echoTone = ctx.createBiquadFilter();
+    var echoTone = ctx.createBiquadFilter();
     echoTone.type = 'lowpass';
     echoTone.frequency.setValueAtTime(1400, ctx.currentTime);
-    const echoOut = ctx.createGain();
+    var echoOut = ctx.createGain();
     echoOut.gain.setValueAtTime(0.45, ctx.currentTime);
 
     delay.connect(echoTone);
@@ -304,7 +313,7 @@ class SoulAudioEngine {
     echoOut.connect(ctx.destination);
 
     // Thresh-style wry spectral cadence: "Heh... heh-heh... ha-ha-ha..."
-    const beats = [
+    var beats = [
       { offset: 0.0, pitch: 124, bendTo: 108, dur: 0.16, breathGain: 0.16, voiceGain: 0.12 },
       { offset: 0.34, pitch: 120, bendTo: 104, dur: 0.13, breathGain: 0.17, voiceGain: 0.13 },
       { offset: 0.5, pitch: 115, bendTo: 98, dur: 0.14, breathGain: 0.18, voiceGain: 0.14 },
@@ -313,20 +322,19 @@ class SoulAudioEngine {
       { offset: 1.12, pitch: 96, bendTo: 76, dur: 0.28, breathGain: 0.11, voiceGain: 0.09 },
     ];
 
-    const noiseBuffer = this.createNoiseBuffer(ctx, 0.35);
+    var noiseBuffer = this.createNoiseBuffer(ctx, 0.35);
 
-    beats.forEach((b) => {
-      const t0 = ctx.currentTime + startOffset + b.offset;
+    beats.forEach(function (b) {
+      var t0 = ctx.currentTime + baseOffset + b.offset;
 
-      // 1) Breathy spectral "h-" rasp
-      const noise = ctx.createBufferSource();
+      var noise = ctx.createBufferSource();
       noise.buffer = noiseBuffer;
-      const raspFilter = ctx.createBiquadFilter();
+      var raspFilter = ctx.createBiquadFilter();
       raspFilter.type = 'bandpass';
       raspFilter.frequency.setValueAtTime(1050, t0);
       raspFilter.Q.setValueAtTime(2.2, t0);
 
-      const raspAmp = ctx.createGain();
+      var raspAmp = ctx.createGain();
       raspAmp.gain.setValueAtTime(0.0001, t0);
       raspAmp.gain.linearRampToValueAtTime(b.breathGain, t0 + 0.025);
       raspAmp.gain.exponentialRampToValueAtTime(0.0001, t0 + b.dur);
@@ -338,9 +346,8 @@ class SoulAudioEngine {
       noise.start(t0);
       noise.stop(t0 + b.dur + 0.03);
 
-      // 2) Hollow double-voiced spectral formant
-      const oscA = ctx.createOscillator();
-      const oscB = ctx.createOscillator();
+      var oscA = ctx.createOscillator();
+      var oscB = ctx.createOscillator();
       oscA.type = 'sawtooth';
       oscB.type = 'triangle';
 
@@ -350,12 +357,12 @@ class SoulAudioEngine {
       oscB.frequency.setValueAtTime(b.pitch * 1.018, t0);
       oscB.frequency.exponentialRampToValueAtTime(b.bendTo * 1.018, t0 + b.dur);
 
-      const formant = ctx.createBiquadFilter();
+      var formant = ctx.createBiquadFilter();
       formant.type = 'bandpass';
       formant.frequency.setValueAtTime(560, t0);
       formant.Q.setValueAtTime(3.6, t0);
 
-      const voiceAmp = ctx.createGain();
+      var voiceAmp = ctx.createGain();
       voiceAmp.gain.setValueAtTime(0.0001, t0);
       voiceAmp.gain.linearRampToValueAtTime(b.voiceGain, t0 + 0.03);
       voiceAmp.gain.exponentialRampToValueAtTime(0.0001, t0 + b.dur);
@@ -372,23 +379,23 @@ class SoulAudioEngine {
       oscB.stop(t0 + b.dur + 0.03);
     });
 
-    // Subtle ghostly lantern chime tail
     this.playTone(ctx, {
       freqStart: 659.25,
       freqEnd: 652,
       type: 'sine',
-      startOffset: startOffset + 1.08,
+      startOffset: baseOffset + 1.08,
       duration: 0.9,
       gain: 0.03,
     });
-  }
+  };
 
-  playCalmExhale() {
-    const ctx = this.ensureContext();
+  SoulAudioEngine.prototype.playCalmExhale = function () {
+    var ctx = this.ensureContext();
     if (!ctx) return;
 
-    [261.63, 392.0, 523.25].forEach((freq, i) => {
-      this.playTone(ctx, {
+    var self = this;
+    [261.63, 392.0, 523.25].forEach(function (freq, i) {
+      self.playTone(ctx, {
         freqStart: freq,
         freqEnd: freq,
         type: 'sine',
@@ -397,9 +404,9 @@ class SoulAudioEngine {
         gain: 0.045,
       });
     });
-  }
+  };
 
-  playRitual(ritualId, tiltLevel = 5) {
+  SoulAudioEngine.prototype.playRitual = function (ritualId, tiltLevel) {
     if (this.muted) return;
     switch (ritualId) {
       case 'lantern':
@@ -420,10 +427,10 @@ class SoulAudioEngine {
         this.playLanternCapture();
     }
 
-    if (tiltLevel >= 9) {
+    if ((tiltLevel || 5) >= 9) {
       this.playThreshLaugh(0.75);
     }
-  }
-}
+  };
 
-export const soulAudio = new SoulAudioEngine();
+  ns.audio = new SoulAudioEngine();
+})((window.SoulHarvester = window.SoulHarvester || {}));
