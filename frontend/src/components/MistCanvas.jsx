@@ -21,7 +21,7 @@ export default function MistCanvas({ tiltLevel = 2, burstEvent }) {
     const w = canvas.width;
     const h = canvas.height;
     const cx = w * 0.5;
-    const cy = h * 0.42;
+    const cy = h * 0.5;
 
     const { ritualId } = burstEvent;
 

@@ -674,18 +674,62 @@ input {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 580px;
-  padding: 40px 32px;
+  max-width: 600px;
+  min-height: 360px;
+  padding: 44px 32px 36px;
   border-radius: 24px;
   background: radial-gradient(circle at 50% 30%, rgba(15, 42, 46, 0.94), rgba(4, 10, 14, 0.98));
   border: 1px solid color-mix(in srgb, var(--ritual-accent, #2de2b3) 55%, transparent);
   box-shadow: 0 0 70px color-mix(in srgb, var(--ritual-accent, #2de2b3) 28%, transparent);
   text-align: center;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.stage-shake {
-  animation: stageImpact 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+.stage-impact-lantern {
+  animation: stageImpact 0.45s cubic-bezier(0.22, 1, 0.36, 1) 1.5s;
+}
+
+.stage-impact-shatter {
+  animation: stageImpactStrong 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.44s;
+}
+
+.stage-impact-iron_curse {
+  animation: anvilThud 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.78s;
+}
+
+.stage-impact-perma_mute {
+  animation: stageImpact 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.56s;
+}
+
+.impact-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+}
+
+.flash-lantern {
+  background: radial-gradient(circle at 50% 28%, rgba(94, 252, 232, 0.55), transparent 70%);
+  animation: flashPulse 0.55s ease-out 1.5s;
+}
+
+.flash-shatter {
+  background: radial-gradient(circle at 50% 50%, rgba(254, 226, 226, 0.65), rgba(239, 68, 68, 0.25) 55%, transparent 80%);
+  animation: flashPulse 0.45s ease-out 0.42s;
+}
+
+.flash-iron_curse {
+  background: radial-gradient(circle at 50% 50%, rgba(224, 130, 74, 0.48), transparent 70%);
+  animation: flashPulse 0.5s ease-out 0.78s;
+}
+
+.flash-perma_mute {
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.45), transparent 70%);
+  animation: flashPulse 0.42s ease-out 0.56s;
 }
 
 .fx-layer {
@@ -697,50 +741,157 @@ input {
   z-index: 3;
 }
 
-/* Lantern Chains FX */
-.chain-beam {
-  stroke: var(--ritual-accent, #2de2b3);
-  stroke-width: 4;
-  stroke-dasharray: 12 8;
-  filter: drop-shadow(0 0 8px var(--ritual-accent, #2de2b3));
-  stroke-dashoffset: 400;
-  animation: chainStrike 0.65s ease-out forwards;
+.fx-svg {
+  width: 100%;
+  height: 100%;
 }
 
-.chain-2 { animation-delay: 0.08s; }
-.chain-3 { animation-delay: 0.14s; }
-.chain-4 { animation-delay: 0.2s; }
-
-.soul-orb-capture {
-  fill: #eafffa;
-  filter: drop-shadow(0 0 18px var(--ritual-accent, #2de2b3));
-  transform-origin: 300px 160px;
-  animation: orbSeal 1.8s ease-in-out forwards;
+/* 1) LANTERN FX */
+.chain-core {
+  stroke: #0c1f24;
+  stroke-width: 7;
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  animation: chainStrike 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Scythe FX */
-.scythe-arc {
-  fill: var(--ritual-accent, #ef4444);
+.chain-links {
+  stroke: #2de2b3;
+  stroke-width: 3.5;
+  stroke-dasharray: 14 7;
+  filter: drop-shadow(0 0 8px #2de2b3);
   opacity: 0;
-  filter: drop-shadow(0 0 20px #fca5a5);
-  animation: scytheSweep 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.25s forwards;
+  animation: chainGlowIn 0.35s ease 0.12s forwards;
+}
+
+.chain-2 { animation-delay: 0.06s; }
+.chain-3 { animation-delay: 0.11s; }
+.chain-4 { animation-delay: 0.16s; }
+
+.chain-group {
+  animation: chainPullBack 0.7s ease-in 1.15s forwards;
+}
+
+.mini-prison-lantern {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lanternDropIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+.lantern-prison-core {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: corePulse 0.9s ease-in-out infinite;
+}
+
+.extracted-soul-orb {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  margin-top: -17px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #5efce8 45%, #2de2b3 100%);
+  box-shadow: 0 0 28px #2de2b3, 0 0 54px rgba(45, 226, 179, 0.7);
+  opacity: 0;
+  animation: soulPullToLantern 1.15s cubic-bezier(0.45, 0, 0.55, 1) 0.55s forwards;
+}
+
+.lantern-seal-ring {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  margin-top: -22px;
+  border-radius: 50%;
+  border: 3px solid #5efce8;
+  opacity: 0;
+  animation: sealRingExpand 0.7s ease-out 1.52s forwards;
+}
+
+/* 2) SHATTER FX */
+.slash-fracture-line {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 420px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ffffff, #ef4444, #ffffff, transparent);
+  box-shadow: 0 0 18px #ef4444;
+  transform: translate(-50%, -50%) rotate(-24deg) scaleX(0);
+  opacity: 0;
+  animation: fractureIgnite 0.55s ease-out 0.16s forwards;
+}
+
+.scythe-arc {
+  opacity: 0;
+  filter: drop-shadow(0 0 24px #fca5a5);
+  animation: scytheSweep 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.34s forwards;
 }
 
 .slash-core-line {
-  stroke: #fee2e2;
-  stroke-width: 4;
+  stroke: #ffffff;
+  stroke-width: 5;
   opacity: 0;
-  animation: slashFlash 0.65s ease-out 0.3s forwards;
+  filter: drop-shadow(0 0 14px #ef4444);
+  animation: slashFlash 0.55s ease-out 0.38s forwards;
 }
 
-/* Iron Curse FX */
+.shard-burst-origin {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 0;
+  height: 0;
+}
+
+.shatter-shard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size, 12px);
+  height: var(--size, 12px);
+  background: linear-gradient(135deg, #ffffff 0%, #ef4444 60%, #7f1d1d 100%);
+  clip-path: polygon(50% 0%, 100% 45%, 58% 100%, 0% 55%);
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.85);
+  opacity: 0;
+  animation: shardFly 0.95s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0.45s) forwards;
+}
+
+.shatter-split-box {
+  position: relative;
+  min-height: 76px;
+}
+
+.shatter-half {
+  width: 100%;
+}
+
+.shatter-half.top-half {
+  clip-path: polygon(0 0, 100% 0, 100% 34%, 0 72%);
+  animation: cleaveTopHalf 1.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+}
+
+.shatter-half.bottom-half {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 72%, 100% 34%, 100% 100%, 0 100%);
+  animation: cleaveBottomHalf 1.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s forwards;
+}
+
+/* 3) IRON CURSE FX */
 .curse-ring {
   fill: none;
-  stroke: var(--ritual-accent, #a3ff8f);
+  stroke: var(--ritual-accent, #c86d3b);
   stroke-width: 2.5;
-  stroke-dasharray: 14 10;
-  transform-origin: 300px 160px;
-  opacity: 0.75;
+  stroke-dasharray: 16 10;
+  transform-origin: 300px 180px;
+  opacity: 0.8;
 }
 
 .curse-ring.outer {
@@ -748,37 +899,126 @@ input {
 }
 
 .curse-ring.inner {
-  animation: spinReverse 4s linear infinite;
+  animation: spinReverse 3.8s linear infinite;
 }
 
-/* Perma Mute FX */
-.fx-shackles {
+.rust-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 60px;
+  height: 60px;
+  margin-left: -30px;
+  margin-top: -30px;
+  border-radius: 50%;
+  border: 4px solid #e0824a;
+  opacity: 0;
+  animation: sealRingExpand 0.75s ease-out 0.78s forwards;
+}
+
+.lp-drain-float {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, 0);
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.92rem;
+  letter-spacing: 0.12em;
+  color: #fdba74;
+  text-shadow: 0 0 14px rgba(200, 109, 59, 0.8);
+  opacity: 0;
+  animation: lpDrainRise 1.3s ease-out 0.92s forwards;
+}
+
+/* 4) PERMA MUTE FX */
+.ping-swarm {
+  position: absolute;
+  inset: 0;
+  animation: pingsCrush 0.25s ease-in 0.56s forwards;
+}
+
+.spam-ping {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(250, 204, 21, 0.22);
+  border: 2px solid #facc15;
+  color: #fef08a;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.95rem;
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.55);
+  opacity: 0;
+  transform: translate(var(--px), var(--py)) scale(0.4);
+  animation: pingPop 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28) var(--pdelay, 0s) forwards;
+}
+
+.shackle-jaw {
+  position: absolute;
+  top: 52%;
+  width: 52%;
+  height: 26px;
+  margin-top: -13px;
+  background: linear-gradient(90deg, #0f172a, #1e293b 45%, #38bdf8 85%, #e0f2fe 100%);
+  border-top: 2px solid #7dd3fc;
+  border-bottom: 2px solid #0284c7;
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.6);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: space-around;
+  padding: 0 24px;
 }
 
-.shackle-bar {
-  width: 50%;
-  height: 16px;
-  background: linear-gradient(90deg, #1e293b, #38bdf8, #1e293b);
-  box-shadow: 0 0 24px rgba(56, 189, 248, 0.7);
-  opacity: 0.85;
+.shackle-jaw.left {
+  left: 0;
+  border-radius: 0 6px 6px 0;
+  animation: clampLeft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
 }
 
-.shackle-bar.left {
-  animation: clampLeft 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+.shackle-jaw.right {
+  right: 0;
+  border-radius: 6px 0 0 6px;
+  background: linear-gradient(270deg, #0f172a, #1e293b 45%, #38bdf8 85%, #e0f2fe 100%);
+  animation: clampRight 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
 }
 
-.shackle-bar.right {
-  animation: clampRight 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both;
+.jaw-bolt {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: inset 0 1px 2px #020617;
+}
+
+.void-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 20%;
+  height: 4px;
+  background: linear-gradient(90deg, transparent, #38bdf8, #ffffff, #38bdf8, transparent);
+  box-shadow: 0 0 18px #38bdf8;
+  opacity: 0;
+  animation: scanlineSweep 0.65s ease-in-out 0.8s forwards;
 }
 
 /* Target Nameplate inside Stage */
 .reap-target-plate {
   position: relative;
-  z-index: 2;
+  z-index: 4;
   padding: 20px 18px;
+}
+
+.ritual-lantern.phase-ritual .reap-target-plate {
+  margin-top: 76px;
 }
 
 .plate-eyebrow {
@@ -801,23 +1041,19 @@ input {
 }
 
 .plate-name-wrap.anim-lantern {
-  animation: suckIntoLantern 2.2s cubic-bezier(0.55, 0, 0.7, 0.35) 0.55s forwards;
-}
-
-.plate-name-wrap.anim-shatter {
-  animation: shatterText 1.7s ease-in 0.45s forwards;
+  animation: drainToGhost 1.6s ease-out 0.52s forwards;
 }
 
 .plate-name-wrap.anim-iron_curse {
-  animation: sinkToAbyss 1.9s ease-in 0.7s forwards;
+  animation: sinkToAbyss 1.65s cubic-bezier(0.45, 0, 0.85, 0.4) 0.78s forwards;
 }
 
 .plate-name-wrap.anim-perma_mute {
-  animation: muteDissolve 1.8s ease-out 0.5s forwards;
+  animation: muteDissolve 1.4s ease-out 0.65s forwards;
 }
 
 .plate-name-wrap.settled {
-  opacity: 0.78;
+  opacity: 0.82;
 }
 
 .plate-summoner {
@@ -838,39 +1074,46 @@ input {
 
 .iron-stamp {
   position: absolute;
-  top: 52%;
+  top: 54%;
   left: 50%;
   transform: translate(-50%, -50%) rotate(-10deg) scale(2.2);
-  padding: 8px 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 26px;
   border: 4px solid #c86d3b;
-  border-radius: 10px;
+  border-radius: 12px;
   color: #e0824a;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.7rem;
+  font-size: 1.65rem;
   letter-spacing: 0.14em;
-  background: rgba(28, 12, 6, 0.9);
-  box-shadow: 0 0 32px rgba(200, 109, 59, 0.52), inset 0 0 14px rgba(154, 52, 18, 0.45);
+  background: rgba(28, 12, 6, 0.94);
+  box-shadow: 0 0 36px rgba(200, 109, 59, 0.58), inset 0 0 14px rgba(154, 52, 18, 0.5);
   opacity: 0;
-  animation: stampSlam 0.45s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0.9s forwards;
+  animation: stampSlam 0.42s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0.76s forwards;
 }
 
 .mute-seal {
   position: absolute;
-  top: 54%;
+  top: 56%;
   left: 50%;
   transform: translate(-50%, -50%);
-  padding: 8px 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 22px;
   border: 2px solid #38bdf8;
-  border-radius: 8px;
+  border-radius: 10px;
   color: #e0f2fe;
   font-family: var(--font-mono);
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.14em;
-  background: rgba(7, 20, 32, 0.92);
+  background: rgba(7, 20, 32, 0.95);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.45);
   opacity: 0;
-  animation: fadeIn 0.35s ease 0.7s forwards;
+  animation: stampCenter 0.38s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0.74s forwards;
 }
 
 .demon-chuckle-banner {
@@ -1445,27 +1688,96 @@ input {
   80% { transform: translate(3px, 2px); }
 }
 
+@keyframes stageImpactStrong {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  15% { transform: translate(-11px, 7px) scale(1.015); }
+  32% { transform: translate(10px, -6px) scale(0.99); }
+  52% { transform: translate(-7px, -4px); }
+  75% { transform: translate(5px, 3px); }
+}
+
+@keyframes anvilThud {
+  0%, 100% { transform: translateY(0); }
+  20% { transform: translateY(12px) scale(0.985); }
+  50% { transform: translateY(-4px); }
+  75% { transform: translateY(3px); }
+}
+
+@keyframes flashPulse {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 @keyframes chainStrike {
   to { stroke-dashoffset: 0; }
 }
 
-@keyframes orbSeal {
-  0% { transform: scale(0.2); opacity: 0; }
-  25% { transform: scale(1.25); opacity: 1; }
-  75% { transform: scale(0.95); opacity: 0.95; }
-  100% { transform: scale(0.1); opacity: 0; }
+@keyframes chainGlowIn {
+  to { opacity: 1; }
+}
+
+@keyframes chainPullBack {
+  to { opacity: 0.15; transform: scale(0.92); }
+}
+
+@keyframes lanternDropIn {
+  0% { opacity: 0; transform: translateY(-34px) scale(0.75); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes soulPullToLantern {
+  0% { opacity: 0; transform: translateY(0) scale(0.3); }
+  22% { opacity: 1; transform: translateY(0) scale(1.25); }
+  82% { opacity: 1; transform: translateY(-128px) scale(0.72); }
+  100% { opacity: 0; transform: translateY(-136px) scale(0.12); }
+}
+
+@keyframes sealRingExpand {
+  0% { opacity: 0.95; transform: scale(0.4); }
+  100% { opacity: 0; transform: scale(4.2); }
+}
+
+@keyframes drainToGhost {
+  0% { opacity: 1; filter: saturate(1); transform: scale(1); }
+  45% { opacity: 0.72; filter: saturate(0.2); transform: scale(0.96); }
+  100% { opacity: 0.25; filter: saturate(0) blur(1.5px); transform: scale(0.92); }
+}
+
+@keyframes fractureIgnite {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scaleX(0); }
+  45% { opacity: 1; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scaleX(1.1); }
 }
 
 @keyframes scytheSweep {
-  0% { opacity: 0; transform: translate(-40px, 30px) scale(0.85); }
-  35% { opacity: 0.95; transform: translate(0, 0) scale(1); }
-  100% { opacity: 0; transform: translate(30px, -25px) scale(1.08); }
+  0% { opacity: 0; transform: translate(-65px, 45px) scale(0.8); }
+  32% { opacity: 0.98; transform: translate(0, 0) scale(1.02); }
+  100% { opacity: 0; transform: translate(45px, -35px) scale(1.1); }
 }
 
 @keyframes slashFlash {
   0% { opacity: 0; }
-  30% { opacity: 1; }
+  28% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+@keyframes shardFly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(1.2); }
+}
+
+@keyframes cleaveTopHalf {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  18% { transform: translate(-16px, -14px) rotate(-5deg); opacity: 1; }
+  100% { transform: translate(-58px, -44px) rotate(-12deg); opacity: 0; filter: blur(6px); }
+}
+
+@keyframes cleaveBottomHalf {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  18% { transform: translate(16px, 14px) rotate(5deg); opacity: 1; }
+  100% { transform: translate(58px, 44px) rotate(12deg); opacity: 0; filter: blur(6px); }
 }
 
 @keyframes spinSlow {
@@ -1476,42 +1788,59 @@ input {
   to { transform: rotate(-360deg); }
 }
 
+@keyframes lpDrainRise {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.9); }
+  25% { opacity: 1; transform: translate(-50%, -14px) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -52px) scale(0.95); }
+}
+
 @keyframes clampLeft {
-  from { transform: translateX(-110%); }
+  from { transform: translateX(-105%); }
   to { transform: translateX(0); }
 }
 
 @keyframes clampRight {
-  from { transform: translateX(110%); }
+  from { transform: translateX(105%); }
   to { transform: translateX(0); }
 }
 
-@keyframes suckIntoLantern {
-  0% { transform: scale(1); opacity: 1; filter: blur(0); }
-  55% { transform: scale(0.92) skewX(-4deg); opacity: 0.85; }
-  100% { transform: scale(0.12); opacity: 0; filter: blur(8px); }
+@keyframes pingPop {
+  0% { opacity: 0; transform: translate(var(--px), var(--py)) scale(0.3); }
+  60% { opacity: 1; transform: translate(var(--px), var(--py)) scale(1.18); }
+  100% { opacity: 1; transform: translate(var(--px), var(--py)) scale(1); }
 }
 
-@keyframes shatterText {
-  0% { transform: scale(1); opacity: 1; filter: blur(0); }
-  30% { transform: scale(1.08) skewX(8deg); opacity: 1; }
-  100% { transform: scale(1.28) translateY(-10px); opacity: 0; filter: blur(12px); }
+@keyframes pingsCrush {
+  to { opacity: 0; transform: scale(0.7); }
+}
+
+@keyframes scanlineSweep {
+  0% { opacity: 0; top: 18%; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; top: 82%; }
 }
 
 @keyframes sinkToAbyss {
   0% { transform: translateY(0) scale(1); opacity: 1; }
-  100% { transform: translateY(44px) scale(0.82); opacity: 0.15; filter: blur(4px); }
+  18% { transform: translateY(14px) scale(0.94); opacity: 0.9; }
+  100% { transform: translateY(54px) scale(0.78); opacity: 0.14; filter: blur(4px); }
 }
 
 @keyframes muteDissolve {
   0% { opacity: 1; filter: saturate(1); }
-  50% { opacity: 0.6; filter: saturate(0); }
-  100% { opacity: 0.2; filter: saturate(0) blur(3px); }
+  45% { opacity: 0.55; filter: saturate(0); }
+  100% { opacity: 0.22; filter: saturate(0) blur(2.5px); }
 }
 
 @keyframes stampSlam {
-  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-14deg) scale(2.8); }
+  0% { opacity: 0; transform: translate(-50%, -220%) rotate(-14deg) scale(2.4); }
   100% { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+}
+
+@keyframes stampCenter {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 
 @keyframes chuckleBounce {
