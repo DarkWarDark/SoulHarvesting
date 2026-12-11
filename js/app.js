@@ -33,6 +33,16 @@
     var vaultBackdrop = document.getElementById('vault-backdrop');
     var vaultGridEl = document.getElementById('vault-grid');
 
+    var registryForm = document.getElementById('registry-search-form');
+    var registryInput = document.getElementById('registry-search-input');
+    var registryInputWrap = document.getElementById('registry-input-wrap');
+    var registryResultEl = document.getElementById('registry-result');
+    var cooldownSelect = document.getElementById('shield-cooldown-select');
+    var registryTickId = null;
+    var registryLastQuery = '';
+
+    var shield = new ns.SoulShieldRegistry(ns.SOUL_SHIELD);
+
     var mistCanvas = new ns.MistCanvasController(document.getElementById('mist-canvas'));
     var lantern = new ns.LanternController();
 
@@ -60,6 +70,10 @@
         setTimeout(function () {
           summonerInput.focus();
         }, 60);
+      },
+      onShieldExpired: function (shieldData) {
+        if (!shieldData) return;
+        executeReap(shieldData.status.record.riotId, offenseInput.value, shieldData.ritual);
       },
     });
 
@@ -201,33 +215,197 @@
       }).join('');
     }
 
+    function shakeInput(wrapEl, inputEl) {
+      wrapEl.classList.remove('shake');
+      void wrapEl.offsetWidth;
+      wrapEl.classList.add('shake');
+      setTimeout(function () {
+        wrapEl.classList.remove('shake');
+      }, 420);
+      inputEl.focus();
+    }
+
+    function pickShieldQuip() {
+      var quips = ns.SHIELD_QUIPS || [];
+      return quips[Math.floor(Math.random() * quips.length)] || 'Soul Shielded. Already sealed.';
+    }
+
     function executeReap(rawName, rawOffense, ritualObj) {
       var cleanName = rawName.trim();
-      if (!cleanName) {
-        summonerInputWrap.classList.remove('shake');
-        void summonerInputWrap.offsetWidth;
-        summonerInputWrap.classList.add('shake');
-        setTimeout(function () {
-          summonerInputWrap.classList.remove('shake');
-        }, 420);
-        summonerInput.focus();
+      if (!ns.normalizeRiotId(cleanName)) {
+        shakeInput(summonerInputWrap, summonerInput);
         return;
       }
 
       var cleanOffense = rawOffense.trim();
+
+      // Soul Shield gate: block duplicate reaps of the same Riot ID during cooldown.
+      var attempt = shield.tryReap(cleanName, ritualObj.id, cleanOffense);
+      if (!attempt.ok) {
+        if (attempt.reason === 'shielded') {
+          state.isReaping = false;
+          ns.audio.playShieldBlock();
+          reapStage.showShielded({
+            status: attempt.status,
+            ritual: ritualObj,
+            quip: pickShieldQuip(),
+          });
+          syncLantern();
+        } else {
+          shakeInput(summonerInputWrap, summonerInput);
+        }
+        return;
+      }
+
+      var displayName = attempt.record.riotId;
       state.isReaping = true;
 
       ns.audio.playRitual(ritualObj.id, state.tiltValue);
       mistCanvas.triggerBurst(ritualObj.id);
-      ledger.record(cleanName, ritualObj.id, cleanOffense);
+      ledger.record(displayName, ritualObj.id, cleanOffense);
       syncLantern();
 
       reapStage.start({
-        targetName: cleanName,
+        targetName: displayName,
         offense: cleanOffense,
         ritual: ritualObj,
         tilt: ns.getTiltMeta(state.tiltValue),
       });
+    }
+
+    // ---- Soul Registry (Vault) ----
+    function formatTimeAgo(ts) {
+      var diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 60) return 'just now';
+      var diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return diffMin + 'm ago';
+      var diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return diffHr + 'h ago';
+      return Math.floor(diffHr / 24) + 'd ago';
+    }
+
+    function renderCooldownSelect() {
+      var current = shield.getCooldownHours();
+      cooldownSelect.innerHTML = shield
+        .getCooldownOptions()
+        .map(function (h) {
+          return (
+            '<option value="' + h + '"' + (h === current ? ' selected' : '') + '>' +
+            h + (h === 1 ? ' hour' : ' hours') +
+            '</option>'
+          );
+        })
+        .join('');
+    }
+
+    function stopRegistryTick() {
+      if (registryTickId) {
+        clearInterval(registryTickId);
+        registryTickId = null;
+      }
+    }
+
+    function renderRegistryIdle() {
+      registryResultEl.innerHTML =
+        '<p class="registry-hint">Search a full Riot ID to see if its soul is <strong>Shielded</strong> or <strong>Vulnerable</strong>.</p>';
+    }
+
+    function renderRegistryResult(query) {
+      stopRegistryTick();
+      var result = shield.lookup(query);
+      if (!result) {
+        renderRegistryIdle();
+        return;
+      }
+
+      var id = result.id;
+      var rec = result.record;
+      var tagTip = id.hasTag
+        ? ''
+        : '<p class="registry-tip">Tip: add the <code>#TAG</code> &mdash; lookups match the exact Riot ID.</p>';
+
+      if (result.status === 'unknown') {
+        registryResultEl.innerHTML =
+          '<div class="registry-card status-unknown">' +
+          '  <div class="registry-card-top">' +
+          '    <span class="registry-name">' + ns.escapeHtml(id.display) + '</span>' +
+          '    <span class="status-chip vulnerable">Vulnerable</span>' +
+          '  </div>' +
+          '  <p class="registry-empty">No record in the Soul Registry. This soul has never been harvested here.</p>' +
+          tagTip +
+          '</div>';
+        return;
+      }
+
+      var shielded = result.status === 'shielded';
+      var ritualMeta =
+        ns.RITUALS.find(function (r) {
+          return r.id === rec.lastRitual;
+        }) || null;
+
+      registryResultEl.innerHTML =
+        '<div class="registry-card ' + (shielded ? 'status-shielded' : 'status-vulnerable') + '">' +
+        '  <div class="registry-card-top">' +
+        '    <span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span>' +
+        (shielded
+          ? '    <span class="status-chip shielded">Shielded &middot; Active Cooldown</span>'
+          : '    <span class="status-chip vulnerable">Vulnerable</span>') +
+        '  </div>' +
+        (shielded
+          ? '  <div class="registry-countdown">Shield dissolves in <strong data-registry-countdown>' +
+            ns.formatCountdown(result.remainingMs) +
+            '</strong></div>'
+          : '') +
+        '  <dl class="registry-stats">' +
+        '    <div><dt>Times reaped</dt><dd>' + rec.reapCount + '</dd></div>' +
+        '    <div><dt>Last reaped</dt><dd>' + formatTimeAgo(rec.reapedAt) + '</dd></div>' +
+        '    <div><dt>Last ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '—') + '</dd></div>' +
+        '    <div class="wide"><dt>Latest crime</dt><dd>' + (rec.lastCrime ? ns.escapeHtml(rec.lastCrime) : '<span class="muted">No crime logged</span>') + '</dd></div>' +
+        '  </dl>' +
+        (shielded
+          ? ''
+          : '  <button type="button" class="mini-btn accent" data-registry-load>Load into Altar</button>') +
+        tagTip +
+        '</div>';
+
+      var loadBtn = registryResultEl.querySelector('[data-registry-load]');
+      if (loadBtn) {
+        loadBtn.addEventListener('click', function () {
+          summonerInput.value = rec.riotId;
+          closeVault();
+          summonerInput.focus();
+        });
+      }
+
+      if (shielded) {
+        registryTickId = setInterval(function () {
+          var live = shield.lookup(query);
+          var el = registryResultEl.querySelector('[data-registry-countdown]');
+          if (!live || live.status !== 'shielded') {
+            renderRegistryResult(query); // flips to Vulnerable
+            return;
+          }
+          if (el) el.textContent = ns.formatCountdown(live.remainingMs);
+        }, 1000);
+      }
+    }
+
+    function openVault() {
+      vaultBackdrop.classList.remove('hidden');
+      renderCooldownSelect();
+      if (registryLastQuery) {
+        renderRegistryResult(registryLastQuery);
+      } else {
+        renderRegistryIdle();
+      }
+      setTimeout(function () {
+        registryInput.focus();
+      }, 60);
+    }
+
+    function closeVault() {
+      stopRegistryTick();
+      vaultBackdrop.classList.add('hidden');
     }
 
     // Event bindings
@@ -278,26 +456,44 @@
     });
 
     openVaultBtn.addEventListener('click', function () {
-      vaultBackdrop.classList.remove('hidden');
+      openVault();
     });
 
     closeVaultBtn.addEventListener('click', function () {
-      vaultBackdrop.classList.add('hidden');
+      closeVault();
     });
 
     vaultBackdrop.addEventListener('click', function (e) {
       if (e.target === vaultBackdrop) {
-        vaultBackdrop.classList.add('hidden');
+        closeVault();
       }
+    });
+
+    registryForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var query = registryInput.value;
+      if (!ns.normalizeRiotId(query)) {
+        registryLastQuery = '';
+        stopRegistryTick();
+        renderRegistryIdle();
+        shakeInput(registryInputWrap, registryInput);
+        return;
+      }
+      registryLastQuery = query;
+      renderRegistryResult(query);
+    });
+
+    cooldownSelect.addEventListener('change', function () {
+      shield.setCooldownHours(cooldownSelect.value);
     });
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (!vaultBackdrop.classList.contains('hidden')) {
-        vaultBackdrop.classList.add('hidden');
+        closeVault();
       } else if (ledger.isOpen()) {
         ledger.close();
-      } else if (reapStage.isOpen() && reapStage.phase === 'calm') {
+      } else if (reapStage.isOpen() && reapStage.isDismissable()) {
         reapStage.close();
       }
     });

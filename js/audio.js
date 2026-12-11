@@ -59,6 +59,15 @@
     osc.stop(now + duration + 0.03);
   };
 
+  /** Dull spectral "clank" when a reap bounces off an active Soul Shield. */
+  SoulAudioEngine.prototype.playShieldBlock = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, { type: 'triangle', freqStart: 880, freqEnd: 620, duration: 0.18, gain: 0.12 });
+    this.playTone(ctx, { type: 'sine', freqStart: 1320, freqEnd: 990, duration: 0.32, gain: 0.06, startOffset: 0.02 });
+    this.playTone(ctx, { type: 'sine', freqStart: 196, freqEnd: 140, duration: 0.5, gain: 0.1, startOffset: 0.04 });
+  };
+
   SoulAudioEngine.prototype.playChainRattle = function (startOffset, count) {
     var ctx = this.ensureContext();
     if (!ctx) return;
