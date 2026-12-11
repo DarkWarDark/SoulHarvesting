@@ -8,6 +8,9 @@ A pure static HTML, CSS, and JavaScript web app (`soulharvesting.pages.dev`) wit
 SoulHarvesting/
 ├── index.html             # Main Shadow Isles Sanctum page & modals
 ├── styles.css             # Dark obsidian theme, 4 ritual animations & responsive layout
+├── functions/
+│   └── api/
+│       └── daily.js       # Cloudflare Pages Function for global daily harvest counter (KV)
 ├── js/
 │   ├── data.js            # Ritual definitions, crime pills, tilt tiers, Soul Shield config & cosmetics
 │   ├── soulStore.js       # Storage/backend adapter (localStorage offline + remote HTTP/Cloudflare/Supabase ready)
@@ -34,6 +37,16 @@ SoulHarvesting/
 - By default it runs in **Local Sanctum (Offline)** mode using `localStorage` (`soul_harvester_shield_v1`), zero backend required for Cloudflare Pages.
 - To enable shared global cooldowns later (e.g. a Cloudflare Pages Function with KV/D1, Supabase, or Firebase), set `window.SOUL_HARVESTER_BACKEND = { mode: 'remote', endpoint: '/api/souls' }` before the deferred scripts run. If the remote endpoint is unreachable, it degrades cleanly back to `localStorage`.
 - Client-side Riot ID validation, crime sanitization, and sliding-window rate limiting reject malformed or spam submissions cleanly before touching storage.
+
+## Global Daily Harvest Counter (03:00 UTC Reset)
+
+- Displays **Today's Reaps** beneath the lantern and inside the **Sanctum Vault**, with a live reset countdown.
+- Resets automatically every day at **03:00 UTC** using a shifted UTC day bucket (`YYYY-MM-DD`).
+- **How to enable Global counting on Cloudflare Pages:**
+  1. In Cloudflare Dashboard, create a **Workers KV** namespace (e.g. `soul-harvester-kv`).
+  2. In your Cloudflare Pages project, open **Settings → Functions → KV namespace bindings** and add variable name `SOUL_KV` pointing to that namespace.
+  3. Redeploy — `functions/api/daily.js` (`/api/daily`) will automatically serve and increment the shared global daily counter across all visitors.
+- When running locally or before `SOUL_KV` is bound, it seamlessly falls back to `localStorage` (`soul_harvester_daily_v1`) with the same `03:00 UTC` daily reset.
 
 ## Deploying to Cloudflare Pages
 

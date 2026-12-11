@@ -24,7 +24,32 @@
    */
 
   var STORAGE_KEY = 'soul_harvester_shield_v1';
+  var DAILY_STORAGE_KEY = 'soul_harvester_daily_v1';
   var HOUR_MS = 60 * 60 * 1000;
+
+  /**
+   * Compute the global harvest day key (YYYY-MM-DD) shifted by resetHourUtc
+   * (default 03:00 UTC) so the daily count resets cleanly at 03:00 UTC worldwide.
+   */
+  function getHarvestDayKey(nowMs, resetHourUtc) {
+    var hour = typeof resetHourUtc === 'number' ? resetHourUtc : (ns.DAILY_HARVEST && ns.DAILY_HARVEST.resetHourUtc) || 3;
+    var shifted = new Date((nowMs || Date.now()) - hour * HOUR_MS);
+    var y = shifted.getUTCFullYear();
+    var m = String(shifted.getUTCMonth() + 1);
+    var d = String(shifted.getUTCDate());
+    if (m.length < 2) m = '0' + m;
+    if (d.length < 2) d = '0' + d;
+    return y + '-' + m + '-' + d;
+  }
+
+  /** Timestamp (ms) of the next daily reset at resetHourUtc (default 03:00 UTC). */
+  function getNextResetAt(nowMs, resetHourUtc) {
+    var hour = typeof resetHourUtc === 'number' ? resetHourUtc : (ns.DAILY_HARVEST && ns.DAILY_HARVEST.resetHourUtc) || 3;
+    var ts = nowMs || Date.now();
+    var now = new Date(ts);
+    var reset = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0, 0, 0);
+    return ts < reset ? reset : reset + 24 * HOUR_MS;
+  }
 
   function cloneRecord(rec) {
     if (!rec) return null;
@@ -194,6 +219,12 @@
       this.adapter = this.fallbackAdapter;
       this.degradedToLocal = false;
     }
+
+    var dailyCfg = ns.DAILY_HARVEST || {};
+    this.resetHourUtc = typeof dailyCfg.resetHourUtc === 'number' ? dailyCfg.resetHourUtc : 3;
+    this.dailyEndpoint = cfg.dailyEndpoint || dailyCfg.endpoint || '/api/daily';
+    this.dailyTimeoutMs = cfg.dailyTimeoutMs || 3500;
+    this.dailyScope = 'local';
   }
 
   SoulStoreService.prototype.getMode = function () {
@@ -261,6 +292,138 @@
     );
   };
 
+  /* ---- Daily Global Harvest Counter (03:00 UTC reset) ---- */
+
+  SoulStoreService.prototype.canUseRemoteDaily = function () {
+    if (typeof fetch !== 'function' || !this.dailyEndpoint) return false;
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+      return false;
+    }
+    return true;
+  };
+
+  SoulStoreService.prototype.readLocalDaily = function (nowMs) {
+    var ts = nowMs || Date.now();
+    var dayKey = getHarvestDayKey(ts, this.resetHourUtc);
+    var count = 0;
+    try {
+      var raw = localStorage.getItem(DAILY_STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.dayKey === dayKey && typeof parsed.count === 'number') {
+          count = Math.max(0, Math.floor(parsed.count));
+        }
+      }
+    } catch (_err) {
+      // ignore
+    }
+    return {
+      dayKey: dayKey,
+      count: count,
+      resetHourUtc: this.resetHourUtc,
+      nextResetAt: getNextResetAt(ts, this.resetHourUtc),
+      scope: 'local',
+    };
+  };
+
+  SoulStoreService.prototype.writeLocalDaily = function (dayKey, count) {
+    try {
+      localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify({ dayKey: dayKey, count: count }));
+    } catch (_err) {
+      // ignore
+    }
+  };
+
+  SoulStoreService.prototype.fetchRemoteDaily = function (method) {
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.dailyTimeoutMs);
+    }
+
+    return fetch(this.dailyEndpoint, {
+      method: method,
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        if (!res.ok) throw new Error('Daily HTTP ' + res.status);
+        return res.json();
+      })
+      .catch(function (err) {
+        if (timerId) clearTimeout(timerId);
+        throw err;
+      });
+  };
+
+  SoulStoreService.prototype.getDailyCount = function () {
+    var self = this;
+    if (!this.canUseRemoteDaily()) {
+      this.dailyScope = 'local';
+      return Promise.resolve(this.readLocalDaily());
+    }
+
+    return this.fetchRemoteDaily('GET')
+      .then(function (data) {
+        if (!data || typeof data.count !== 'number') throw new Error('Invalid daily payload');
+        self.dailyScope = data.scope === 'global' ? 'global' : 'local';
+        self.writeLocalDaily(data.dayKey || getHarvestDayKey(Date.now(), self.resetHourUtc), data.count);
+        return {
+          dayKey: data.dayKey || getHarvestDayKey(Date.now(), self.resetHourUtc),
+          count: Math.max(0, Math.floor(data.count)),
+          resetHourUtc: typeof data.resetHourUtc === 'number' ? data.resetHourUtc : self.resetHourUtc,
+          nextResetAt: data.nextResetAt || getNextResetAt(Date.now(), self.resetHourUtc),
+          scope: self.dailyScope,
+        };
+      })
+      .catch(function () {
+        self.dailyScope = 'local';
+        return self.readLocalDaily();
+      });
+  };
+
+  SoulStoreService.prototype.incrementDailyCount = function () {
+    var self = this;
+    var fallbackIncrement = function () {
+      self.dailyScope = 'local';
+      var cur = self.readLocalDaily();
+      var nextCount = cur.count + 1;
+      self.writeLocalDaily(cur.dayKey, nextCount);
+      return {
+        dayKey: cur.dayKey,
+        count: nextCount,
+        resetHourUtc: cur.resetHourUtc,
+        nextResetAt: cur.nextResetAt,
+        scope: 'local',
+      };
+    };
+
+    if (!this.canUseRemoteDaily()) {
+      return Promise.resolve(fallbackIncrement());
+    }
+
+    return this.fetchRemoteDaily('POST')
+      .then(function (data) {
+        if (!data || typeof data.count !== 'number') throw new Error('Invalid daily payload');
+        self.dailyScope = data.scope === 'global' ? 'global' : 'local';
+        self.writeLocalDaily(data.dayKey || getHarvestDayKey(Date.now(), self.resetHourUtc), data.count);
+        return {
+          dayKey: data.dayKey || getHarvestDayKey(Date.now(), self.resetHourUtc),
+          count: Math.max(0, Math.floor(data.count)),
+          resetHourUtc: typeof data.resetHourUtc === 'number' ? data.resetHourUtc : self.resetHourUtc,
+          nextResetAt: data.nextResetAt || getNextResetAt(Date.now(), self.resetHourUtc),
+          scope: self.dailyScope,
+        };
+      })
+      .catch(fallbackIncrement);
+  };
+
+  ns.getHarvestDayKey = getHarvestDayKey;
+  ns.getNextResetAt = getNextResetAt;
   ns.LocalSoulAdapter = LocalSoulAdapter;
   ns.RemoteSoulAdapter = RemoteSoulAdapter;
   ns.SoulStoreService = SoulStoreService;

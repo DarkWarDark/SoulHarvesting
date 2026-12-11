@@ -47,7 +47,20 @@
     var openVaultBtn = document.getElementById('open-vault-btn');
     var closeVaultBtn = document.getElementById('close-vault-btn');
     var vaultBackdrop = document.getElementById('vault-backdrop');
-    var vaultGridEl = document.getElementById('vault-grid');
+
+    var dailyCounterText = document.getElementById('daily-counter-text');
+    var dailyScopeTag = document.getElementById('daily-scope-tag');
+    var dailyCounterPill = document.getElementById('daily-counter-pill');
+    var vaultDailyCount = document.getElementById('vault-daily-count');
+    var vaultDailyScope = document.getElementById('vault-daily-scope');
+    var vaultDailyReset = document.getElementById('vault-daily-reset');
+    var dailyState = {
+      dayKey: ns.getHarvestDayKey ? ns.getHarvestDayKey() : '',
+      count: 0,
+      nextResetAt: ns.getNextResetAt ? ns.getNextResetAt() : Date.now() + 3600000,
+      scope: 'local',
+    };
+    var dailyTickId = null;
 
     var registryForm = document.getElementById('registry-search-form');
     var registryInput = document.getElementById('registry-search-input');
@@ -209,33 +222,59 @@
       });
     }
 
-    function renderVaultModal() {
-      vaultGridEl.innerHTML = ns.SANCTUM_COSMETICS.map(function (item) {
-        return (
-          '<div class="vault-card" style="--swatch:' +
-          item.swatch +
-          '">' +
-          '  <div class="vault-card-top">' +
-          '    <span class="vault-tier">' +
-          ns.escapeHtml(item.tier) +
-          '</span>' +
-          '    <span class="vault-price">' +
-          ns.escapeHtml(item.price) +
-          '</span>' +
-          '  </div>' +
-          '  <h4>' +
-          ns.escapeHtml(item.name) +
-          '</h4>' +
-          '  <p>' +
-          ns.escapeHtml(item.description) +
-          '</p>' +
-          '  <button type="button" class="vault-preview-btn" disabled>' +
-          '    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>' +
-          '    <span>Coming Soon</span>' +
-          '  </button>' +
-          '</div>'
-        );
-      }).join('');
+    function renderDailyCounter() {
+      var countStr = dailyState.count.toLocaleString();
+      var isGlobal = dailyState.scope === 'global';
+      var remaining = Math.max(0, dailyState.nextResetAt - Date.now());
+      var resetStr = ns.formatCountdown ? ns.formatCountdown(remaining) : '';
+
+      if (dailyCounterText) {
+        dailyCounterText.innerHTML = '<strong>' + countStr + '</strong> Reaped Today';
+      }
+      if (dailyScopeTag) {
+        dailyScopeTag.textContent = isGlobal ? 'Global' : 'Local';
+        dailyScopeTag.classList.toggle('is-global', isGlobal);
+      }
+      if (dailyCounterPill) {
+        dailyCounterPill.title =
+          (isGlobal ? 'Global daily harvest' : 'Local daily harvest') +
+          ' · resets at 03:00 UTC (in ' + resetStr + ')';
+      }
+      if (vaultDailyCount) {
+        vaultDailyCount.textContent = countStr;
+      }
+      if (vaultDailyScope) {
+        vaultDailyScope.textContent = isGlobal ? 'Global · Live' : 'Local (Offline)';
+        vaultDailyScope.classList.toggle('mode-remote', isGlobal);
+      }
+      if (vaultDailyReset) {
+        vaultDailyReset.textContent = 'in ' + resetStr;
+      }
+    }
+
+    function applyDailyPayload(data) {
+      if (!data) return;
+      dailyState.dayKey = data.dayKey || dailyState.dayKey;
+      dailyState.count = typeof data.count === 'number' ? data.count : dailyState.count;
+      dailyState.nextResetAt = data.nextResetAt || dailyState.nextResetAt;
+      dailyState.scope = data.scope || 'local';
+      renderDailyCounter();
+    }
+
+    function refreshDailyCount() {
+      return soulStore.getDailyCount().then(applyDailyPayload);
+    }
+
+    function startDailyResetWatcher() {
+      if (dailyTickId) clearInterval(dailyTickId);
+      dailyTickId = setInterval(function () {
+        var now = Date.now();
+        if (now >= dailyState.nextResetAt) {
+          refreshDailyCount();
+        } else {
+          renderDailyCounter();
+        }
+      }, 1000);
     }
 
     function shakeInput(wrapEl, inputEl) {
@@ -317,6 +356,7 @@
           ns.audio.playRitual(ritualObj.id, state.tiltValue);
           mistCanvas.triggerBurst(ritualObj.id);
           ledger.record(displayName, ritualObj.id, cleanOffense, region);
+          soulStore.incrementDailyCount().then(applyDailyPayload);
           syncLantern();
 
           reapStage.start({
@@ -501,6 +541,7 @@
 
     function openVault() {
       syncRegistryModeBadge();
+      refreshDailyCount();
       vaultBackdrop.classList.remove('hidden');
       if (registryLastQuery) {
         renderRegistryResult(registryLastQuery, { skipRateLimit: true });
@@ -612,8 +653,10 @@
     renderOffensePills();
     renderRitualCards();
     renderRegionSelect();
-    renderVaultModal();
     syncRegistryModeBadge();
+    renderDailyCounter();
+    refreshDailyCount();
+    startDailyResetWatcher();
     syncTiltUI();
   });
 })((window.SoulHarvester = window.SoulHarvester || {}));
