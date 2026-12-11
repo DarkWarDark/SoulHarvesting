@@ -272,6 +272,49 @@ input {
   box-shadow: 0 0 10px var(--lantern-accent, var(--accent-teal));
 }
 
+.daily-counter-pill {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(7, 17, 21, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.daily-counter-pill strong {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.daily-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
+}
+
+.daily-scope-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-muted);
+}
+
+.daily-scope-tag.is-global {
+  background: color-mix(in srgb, var(--ritual-accent) 16%, transparent);
+  color: var(--ritual-accent);
+}
+
 /* Tilt Meter */
 .tilt-meter-card {
   width: 100%;
@@ -1509,78 +1552,75 @@ input {
   color: var(--accent-gold);
 }
 
-.vault-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.vault-card {
-  padding: 16px;
+/* Daily Global Harvest Banner (Vault) */
+.daily-banner {
+  margin-bottom: 16px;
+  padding: 16px 18px;
   border-radius: 16px;
-  background: rgba(4, 10, 14, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.vault-card-top {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ritual-accent) 12%, rgba(4, 10, 14, 0.92)),
+    rgba(4, 10, 14, 0.92)
+  );
+  border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.vault-tier {
-  font-size: 0.68rem;
+.daily-eyebrow {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ritual-accent);
+  margin-bottom: 4px;
+}
+
+.daily-count-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.daily-big-number {
+  font-family: var(--font-mono);
+  font-size: 1.7rem;
   font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.daily-unit {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.daily-reset-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.daily-reset-label {
+  font-size: 0.68rem;
+  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--swatch, var(--accent-teal));
-}
-
-.vault-price {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
   font-weight: 700;
+}
+
+.daily-reset-timer {
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
   color: var(--text-primary);
-}
-
-.vault-card h4 {
-  margin: 2px 0 0;
-  font-size: 0.96rem;
-}
-
-.vault-card p {
-  margin: 0;
-  font-size: 0.78rem;
-  color: var(--text-secondary);
-  line-height: 1.45;
-  flex: 1;
-}
-
-.vault-preview-btn {
-  margin-top: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: not-allowed;
-}
-
-.vault-footnote {
-  margin: 16px 0 0;
-  font-size: 0.77rem;
-  color: var(--text-muted);
-  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Soul Registry (Vault) */
@@ -1590,7 +1630,7 @@ input {
 }
 
 .registry-panel {
-  margin-bottom: 20px;
+  margin-bottom: 0;
   padding: 16px;
   border-radius: 16px;
   background: rgba(4, 10, 14, 0.85);

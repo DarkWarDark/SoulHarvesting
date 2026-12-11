@@ -45,7 +45,7 @@
             type="button"
             id="open-vault-btn"
             class="nav-pill"
-            title="Soul Registry lookup & supporter cosmetics"
+            title="Sanctum Vault: Daily harvest counter & Soul Ward lookup"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
@@ -189,6 +189,11 @@
             <div class="lantern-counter-pill">
               <span class="counter-dot"></span>
               <span id="lantern-counter-text"><strong>0</strong> Souls Sealed</span>
+            </div>
+            <div class="daily-counter-pill" id="daily-counter-pill" title="Resets daily at 03:00 UTC">
+              <span class="daily-dot" aria-hidden="true"></span>
+              <span id="daily-counter-text"><strong>0</strong> Reaped Today</span>
+              <span id="daily-scope-tag" class="daily-scope-tag">Local</span>
             </div>
           </div>
 
@@ -337,9 +342,9 @@
       </aside>
     </div>
 
-    <!-- Sanctum Vault Preview Modal -->
+    <!-- Sanctum Vault Modal -->
     <div id="vault-backdrop" class="modal-backdrop hidden">
-      <div id="vault-modal" class="vault-modal" role="dialog" aria-modal="true" aria-label="Sanctum Vault Preview">
+      <div id="vault-modal" class="vault-modal" role="dialog" aria-modal="true" aria-label="Sanctum Vault">
         <div class="modal-header">
           <div class="modal-title-group">
             <svg class="gold-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -348,7 +353,7 @@
             </svg>
             <div>
               <h3>Sanctum Vault</h3>
-              <p>Soul Registry lookup, future cosmetics &amp; finisher packs</p>
+              <p>Daily harvest tally &amp; Sanctum Soul Ward lookup</p>
             </div>
           </div>
           <button type="button" id="close-vault-btn" class="icon-btn" aria-label="Close Vault">
@@ -358,6 +363,22 @@
             </svg>
           </button>
         </div>
+
+        <!-- Daily Global Harvest Counter (resets 03:00 UTC) -->
+        <section class="daily-banner" aria-label="Today's Harvest Counter">
+          <div class="daily-banner-main">
+            <span class="daily-eyebrow">TODAY&rsquo;S HARVEST</span>
+            <div class="daily-count-row">
+              <strong id="vault-daily-count" class="daily-big-number">0</strong>
+              <span class="daily-unit">souls claimed today</span>
+              <span id="vault-daily-scope" class="mode-badge">Local</span>
+            </div>
+          </div>
+          <div class="daily-reset-meta">
+            <span class="daily-reset-label">Resets at 03:00 UTC</span>
+            <strong id="vault-daily-reset" class="daily-reset-timer">&mdash;</strong>
+          </div>
+        </section>
 
         <!-- Soul Registry: exact Riot ID lookup (no leaderboard by design) -->
         <section class="registry-panel" aria-labelledby="registry-title">
@@ -395,13 +416,6 @@
 
           <div id="registry-result" class="registry-result" aria-live="polite"></div>
         </section>
-
-        <h4 class="vault-section-title">Supporter Cosmetics</h4>
-        <div id="vault-grid" class="vault-grid"></div>
-
-        <p class="vault-footnote">
-          Concept preview for future supporter cosmetics &amp; finisher unlocks. Core soul reaping stays 100% free.
-        </p>
       </div>
     </div>
 

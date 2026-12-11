@@ -69,6 +69,12 @@
     retentionDays: 90,
   };
 
+  // Daily Global Harvest Counter: resets every day at 03:00 UTC for all regions
+  ns.DAILY_HARVEST = {
+    resetHourUtc: 3,
+    endpoint: '/api/daily',
+  };
+
   // Canonical public link used in shareable receipts
   ns.SITE_URL = 'https://soulharvesting.pages.dev';
 
@@ -113,33 +119,6 @@
     'Only an empty husk lingers here. Wait for the mist to thin before you drag them back.',
     'The chains rattle against iron glass. Let their spirit simmer until the 20-hour ward fades.',
     'The Shadow Isles keep stricter timers than your Flash. Their soul cannot be claimed again just yet.',
-  ];
-
-  ns.SANCTUM_COSMETICS = [
-    {
-      id: 'blood-moon',
-      name: 'Blood Moon Lantern',
-      tier: 'Mythic Skin Preview',
-      price: '$2.99',
-      description: 'Crimson mist, blood-ink chains, and a deep demonic gong on every reap.',
-      swatch: '#fb7185',
-    },
-    {
-      id: 'prestige-gold',
-      name: 'Prestige Soul Sovereign',
-      tier: 'Supporter Bundle',
-      price: '$4.99',
-      description: 'Gilded obsidian lantern, golden scythe trail, and Double-Reap combo finisher.',
-      swatch: '#facc15',
-    },
-    {
-      id: 'custom-packs',
-      name: 'Announcer & Voice Pack',
-      tier: 'Audio Add-on',
-      price: '$1.99',
-      description: 'Unlock custom voice lines and extra metallic chain / shatter variations.',
-      swatch: '#2de2b3',
-    },
   ];
 
   ns.getTiltMeta = function getTiltMeta(level) {
