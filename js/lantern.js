@@ -3,13 +3,43 @@
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
+  function hexToRgb(hex) {
+    var clean = String(hex || '#2de2b3').replace('#', '');
+    if (clean.length === 3) {
+      clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+    }
+    var n = parseInt(clean, 16);
+    if (isNaN(n)) return { r: 45, g: 226, b: 179 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function mixWithWhite(hex, ratio) {
+    var c = hexToRgb(hex);
+    var r = Math.round(c.r + (255 - c.r) * ratio);
+    var g = Math.round(c.g + (255 - c.g) * ratio);
+    var b = Math.round(c.b + (255 - c.b) * ratio);
+    return 'rgb(' + r + ', ' + g + ', ' + b + ')';
+  }
+
+  function mixWithDark(hex, ratio) {
+    var c = hexToRgb(hex);
+    var r = Math.round(c.r * (1 - ratio) + 6 * ratio);
+    var g = Math.round(c.g * (1 - ratio) + 10 * ratio);
+    var b = Math.round(c.b * (1 - ratio) + 14 * ratio);
+    return 'rgb(' + r + ', ' + g + ', ' + b + ')';
+  }
+
   function LanternController() {
     this.wrap = document.getElementById('lantern-wrap');
     this.svg = document.getElementById('lantern-svg');
     this.wispsGroup = document.getElementById('lantern-wisps');
     this.counterText = document.getElementById('lantern-counter-text');
+    this.coreStopInner = document.getElementById('core-stop-inner');
     this.coreStopMid = document.getElementById('core-stop-mid');
+    this.coreStopOuter = document.getElementById('core-stop-outer');
     this.edgeStopTop = document.getElementById('edge-stop-top');
+    this.edgeStopBottom = document.getElementById('edge-stop-bottom');
+    this.innerOrb = document.getElementById('lantern-inner-orb');
     this.chainAccent = document.getElementById('lantern-chain-accent');
     this.crownLine = document.getElementById('lantern-crown-line');
     this.glass = document.getElementById('lantern-glass');
@@ -23,6 +53,9 @@
     var tiltLevel = opts.tiltLevel || 5;
     var accent = opts.accent || '#2de2b3';
     var isReaping = Boolean(opts.isReaping);
+    var brightTint = mixWithWhite(accent, 0.72);
+    var wispTint = mixWithWhite(accent, 0.45);
+    var darkGlass = mixWithDark(accent, 0.88);
 
     if (this.wrap) {
       var pulseDuration = Math.max(0.85, 3.2 - tiltLevel * 0.22).toFixed(2) + 's';
@@ -38,11 +71,18 @@
       );
     }
 
+    if (this.coreStopInner) this.coreStopInner.setAttribute('stop-color', brightTint);
     if (this.coreStopMid) this.coreStopMid.setAttribute('stop-color', accent);
+    if (this.coreStopOuter) this.coreStopOuter.setAttribute('stop-color', accent);
     if (this.edgeStopTop) this.edgeStopTop.setAttribute('stop-color', accent);
+    if (this.edgeStopBottom) this.edgeStopBottom.setAttribute('stop-color', accent);
+    if (this.innerOrb) this.innerOrb.setAttribute('fill', brightTint);
     if (this.chainAccent) this.chainAccent.setAttribute('stroke', accent);
     if (this.crownLine) this.crownLine.setAttribute('stroke', accent);
-    if (this.glass) this.glass.setAttribute('stroke', accent);
+    if (this.glass) {
+      this.glass.setAttribute('stroke', accent);
+      this.glass.setAttribute('fill', darkGlass);
+    }
     if (this.ribGlow) this.ribGlow.setAttribute('stroke', accent);
     if (this.bottomSpike) this.bottomSpike.setAttribute('stroke', accent);
     if (this.gem) this.gem.setAttribute('fill', accent);
@@ -63,7 +103,7 @@
         circle.setAttribute('cx', cx);
         circle.setAttribute('cy', cy);
         circle.setAttribute('r', idx % 2 === 0 ? '3.5' : '2.6');
-        circle.setAttribute('fill', idx % 2 === 0 ? '#a7fff0' : accent);
+        circle.setAttribute('fill', idx % 2 === 0 ? wispTint : accent);
         circle.setAttribute('class', 'trapped-wisp');
         circle.style.animationDelay = idx * 0.25 + 's';
         this.wispsGroup.appendChild(circle);

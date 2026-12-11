@@ -3,8 +3,9 @@
   --bg-obsidian: #081217;
   --bg-panel: rgba(10, 21, 26, 0.84);
   --bg-panel-solid: #0a151a;
-  --border-subtle: rgba(45, 226, 179, 0.16);
-  --border-bright: rgba(45, 226, 179, 0.45);
+  --ritual-accent: #2de2b3;
+  --border-subtle: color-mix(in srgb, var(--ritual-accent) 18%, transparent);
+  --border-bright: color-mix(in srgb, var(--ritual-accent) 48%, transparent);
   --text-primary: #eefaf6;
   --text-secondary: #8ea9a4;
   --text-muted: #5a7470;
@@ -29,7 +30,12 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(circle at 30% 25%, #0a1f24 0%, #050c10 48%, #020507 100%);
+  background: radial-gradient(
+    circle at 30% 25%,
+    color-mix(in srgb, var(--ritual-accent) 15%, #050c10) 0%,
+    #050c10 48%,
+    #020507 100%
+  );
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -99,10 +105,15 @@ input {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, rgba(45, 226, 179, 0.2), rgba(10, 26, 30, 0.9));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--ritual-accent) 22%, transparent),
+    rgba(10, 20, 24, 0.92)
+  );
   border: 1px solid var(--border-bright);
-  color: var(--accent-teal);
-  box-shadow: 0 0 18px rgba(45, 226, 179, 0.25);
+  color: var(--ritual-accent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ritual-accent) 28%, transparent);
+  transition: color 0.25s, border-color 0.25s, box-shadow 0.25s, background 0.25s;
 }
 
 .brand-title {
@@ -145,8 +156,8 @@ input {
 
 .nav-pill:hover {
   border-color: var(--border-bright);
-  background: rgba(14, 34, 40, 0.92);
-  box-shadow: 0 0 16px rgba(45, 226, 179, 0.18);
+  background: rgba(14, 30, 36, 0.92);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ritual-accent) 22%, transparent);
   transform: translateY(-1px);
 }
 
@@ -207,8 +218,9 @@ input {
 .lantern-svg {
   width: 220px;
   height: 270px;
-  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.75));
-  transition: transform 0.35s ease;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.75))
+    drop-shadow(0 0 26px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 32%, transparent));
+  transition: transform 0.35s ease, filter 0.3s ease;
 }
 
 .lantern-wrap:hover .lantern-svg {
@@ -422,7 +434,12 @@ input {
   font-size: clamp(1.5rem, 2.5vw, 2.05rem);
   letter-spacing: 0.03em;
   line-height: 1.18;
-  background: linear-gradient(135deg, #ffffff 10%, #99f6e4 70%, #2de2b3 100%);
+  background: linear-gradient(
+    135deg,
+    #ffffff 10%,
+    color-mix(in srgb, var(--ritual-accent) 45%, #ffffff) 68%,
+    var(--ritual-accent) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -469,9 +486,9 @@ input {
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(45, 226, 179, 0.25);
-  background: rgba(45, 226, 179, 0.08);
-  color: var(--accent-teal);
+  border: 1px solid color-mix(in srgb, var(--ritual-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--ritual-accent) 10%, transparent);
+  color: var(--ritual-accent);
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
@@ -479,8 +496,8 @@ input {
 }
 
 .sample-btn:hover {
-  background: rgba(45, 226, 179, 0.18);
-  border-color: var(--accent-teal);
+  background: color-mix(in srgb, var(--ritual-accent) 20%, transparent);
+  border-color: var(--ritual-accent);
 }
 
 .input-wrap input,
@@ -508,8 +525,8 @@ input {
 
 .input-wrap input:focus,
 .secondary-input:focus {
-  border-color: var(--accent-teal);
-  box-shadow: 0 0 0 3px rgba(45, 226, 179, 0.16);
+  border-color: var(--ritual-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ritual-accent) 20%, transparent);
 }
 
 .input-wrap input::placeholder,
@@ -552,8 +569,8 @@ input {
 }
 
 .offense-pill.selected {
-  background: rgba(45, 226, 179, 0.18);
-  border-color: var(--accent-teal);
+  background: color-mix(in srgb, var(--ritual-accent) 20%, transparent);
+  border-color: var(--ritual-accent);
   color: #ffffff;
 }
 
@@ -1857,8 +1874,8 @@ input {
 }
 
 .region-select:focus {
-  border-color: var(--accent-teal);
-  box-shadow: 0 0 0 3px rgba(45, 226, 179, 0.16);
+  border-color: var(--ritual-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ritual-accent) 20%, transparent);
 }
 
 .region-select option {

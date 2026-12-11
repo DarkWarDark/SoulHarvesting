@@ -120,6 +120,8 @@
 
     function syncLantern() {
       var ritual = getSelectedRitual();
+      document.documentElement.style.setProperty('--ritual-accent', ritual.accent);
+      mistCanvas.setAccent(ritual.accent);
       lantern.update({
         soulCount: ledger.getTotalReaps(),
         tiltLevel: state.tiltValue,

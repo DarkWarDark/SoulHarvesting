@@ -18,7 +18,7 @@
     minGameNameLen: 2,
     maxGameNameLen: 32,
     maxTagLen: 10,
-    maxCrimeLen: 54,
+    maxCrimeLen: 160,
     // Rate limits (client-side anti-spam)
     reapMinGapMs: 2500,
     reapWindowMs: 60 * 1000,
