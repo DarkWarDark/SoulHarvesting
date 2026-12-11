@@ -257,7 +257,7 @@
    * 3) Reads current record via getSoulRecord(key) and enforces 20h cooldown
    *    BEFORE incrementing reapCount or calling upsertSoulRecord
    */
-  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region) {
+  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region, reaper) {
     var validation = validateRiotId(rawRiotId);
     if (!validation.ok) {
       return Promise.resolve({ ok: false, reason: 'invalid', message: validation.message });
@@ -292,6 +292,12 @@
     var safeRitualId = validRitual ? ritualId : ns.RITUALS[0].id;
     var safeRegion = ns.getRegion && ns.getRegion(region) ? ns.getRegion(region).id : null;
     var safeCrime = sanitizeCrime(crime);
+    var safeReaperKey = reaper && reaper.key ? String(reaper.key) : null;
+    var safeReaperRiotId = reaper && reaper.riotId ? String(reaper.riotId) : null;
+    var safeReaperRegion =
+      reaper && reaper.region && ns.getRegion && ns.getRegion(reaper.region)
+        ? ns.getRegion(reaper.region).id
+        : null;
 
     var self = this;
     this.inFlight[id.key] = true;
@@ -316,6 +322,9 @@
           reapCount: (existing ? existing.reapCount || 0 : 0) + 1,
           lastCrime: safeCrime || (existing ? existing.lastCrime || '' : ''),
           lastRitual: safeRitualId,
+          lastReaperKey: safeReaperKey,
+          lastReaperRiotId: safeReaperRiotId,
+          lastReaperRegion: safeReaperRegion,
         };
 
         return self.store.upsertSoulRecord(id.key, payload).then(function (saved) {

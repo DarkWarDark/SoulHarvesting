@@ -75,6 +75,34 @@
     endpoint: '/api/daily',
   };
 
+  // Profile & Reap-Graph ("who reaped whom") endpoint
+  ns.REAP_GRAPH = {
+    endpoint: '/api/reaps',
+    retentionDays: 90,
+    maxLocalEvents: 500,
+  };
+
+  // Reaper titles unlocked by outgoing souls harvested
+  ns.REAPER_RANKS = [
+    { min: 0, title: 'Wandering Wisp', tier: 'wisp' },
+    { min: 1, title: 'Mist Initiate', tier: 'initiate' },
+    { min: 3, title: 'Chain Warden', tier: 'warden' },
+    { min: 7, title: 'Lantern Keeper', tier: 'keeper' },
+    { min: 15, title: 'Shadow Reaper', tier: 'reaper' },
+    { min: 30, title: 'Lord of the Black Mist', tier: 'lord' },
+  ];
+
+  ns.getReaperRank = function getReaperRank(reapedCount) {
+    var count = Math.max(0, Number(reapedCount) || 0);
+    var rank = ns.REAPER_RANKS[0];
+    for (var i = 0; i < ns.REAPER_RANKS.length; i++) {
+      if (count >= ns.REAPER_RANKS[i].min) {
+        rank = ns.REAPER_RANKS[i];
+      }
+    }
+    return rank;
+  };
+
   // Canonical public link used in shareable receipts
   ns.SITE_URL = 'https://soulharvesting.pages.dev';
 

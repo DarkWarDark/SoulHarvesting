@@ -25,6 +25,7 @@
 
   var STORAGE_KEY = 'soul_harvester_shield_v1';
   var DAILY_STORAGE_KEY = 'soul_harvester_daily_v1';
+  var REAP_GRAPH_STORAGE_KEY = 'soul_harvester_reap_graph_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
   /**
@@ -62,6 +63,9 @@
       reapCount: rec.reapCount || 1,
       lastCrime: rec.lastCrime || '',
       lastRitual: rec.lastRitual || '',
+      lastReaperKey: rec.lastReaperKey || null,
+      lastReaperRiotId: rec.lastReaperRiotId || null,
+      lastReaperRegion: rec.lastReaperRegion || null,
     };
   }
 
@@ -225,6 +229,13 @@
     this.dailyEndpoint = cfg.dailyEndpoint || dailyCfg.endpoint || '/api/daily';
     this.dailyTimeoutMs = cfg.dailyTimeoutMs || 3500;
     this.dailyScope = 'local';
+
+    var graphCfg = ns.REAP_GRAPH || {};
+    this.reapsEndpoint = cfg.reapsEndpoint || graphCfg.endpoint || '/api/reaps';
+    this.reapsRetentionMs = (graphCfg.retentionDays || 90) * 24 * HOUR_MS;
+    this.reapsMaxLocal = graphCfg.maxLocalEvents || 500;
+    this.reapsTimeoutMs = cfg.reapsTimeoutMs || 4000;
+    this.reapsScope = 'local';
   }
 
   SoulStoreService.prototype.getMode = function () {
@@ -420,6 +431,178 @@
         };
       })
       .catch(fallbackIncrement);
+  };
+
+  /* ---- Reap Graph ("who reaped whom") Persistence ---- */
+
+  SoulStoreService.prototype.canUseRemoteReaps = function () {
+    if (typeof fetch !== 'function' || !this.reapsEndpoint) return false;
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+      return false;
+    }
+    return true;
+  };
+
+  SoulStoreService.prototype.readLocalReapEvents = function () {
+    try {
+      var raw = localStorage.getItem(REAP_GRAPH_STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      var cutoff = Date.now() - this.reapsRetentionMs;
+      return parsed.filter(function (ev) {
+        return ev && typeof ev.timestamp === 'number' && ev.timestamp >= cutoff && ev.targetKey;
+      });
+    } catch (_err) {
+      return [];
+    }
+  };
+
+  SoulStoreService.prototype.writeLocalReapEvents = function (events) {
+    try {
+      var trimmed = events.slice(0, this.reapsMaxLocal);
+      localStorage.setItem(REAP_GRAPH_STORAGE_KEY, JSON.stringify(trimmed));
+    } catch (_err) {
+      // ignore quota / private mode errors
+    }
+  };
+
+  function mergeReapEventLists(primary, secondary) {
+    var seen = {};
+    var out = [];
+    var combined = (Array.isArray(primary) ? primary : []).concat(Array.isArray(secondary) ? secondary : []);
+    for (var i = 0; i < combined.length; i++) {
+      var ev = combined[i];
+      if (!ev || !ev.targetKey) continue;
+      var sig = ev.id || (ev.reaperKey || 'anon') + '|' + ev.targetKey + '|' + ev.timestamp;
+      if (seen[sig]) continue;
+      seen[sig] = true;
+      out.push(ev);
+    }
+    out.sort(function (a, b) {
+      return (b.timestamp || 0) - (a.timestamp || 0);
+    });
+    return out;
+  }
+
+  SoulStoreService.prototype.recordReapEvent = function (eventPayload) {
+    var self = this;
+    var event = {
+      id: eventPayload.id || Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      reaperKey: eventPayload.reaperKey || null,
+      reaperRiotId: eventPayload.reaperRiotId || null,
+      reaperRegion: eventPayload.reaperRegion || null,
+      targetKey: eventPayload.targetKey,
+      targetRiotId: eventPayload.targetRiotId,
+      targetRegion: eventPayload.targetRegion || null,
+      ritualId: eventPayload.ritualId || 'lantern',
+      crime: eventPayload.crime || '',
+      timestamp: typeof eventPayload.timestamp === 'number' ? eventPayload.timestamp : Date.now(),
+    };
+
+    var localEvents = this.readLocalReapEvents();
+    localEvents.unshift(event);
+    this.writeLocalReapEvents(localEvents);
+
+    if (!this.canUseRemoteReaps()) {
+      this.reapsScope = 'local';
+      return Promise.resolve({ ok: true, event: event, scope: 'local' });
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.reapsTimeoutMs);
+    }
+
+    return fetch(this.reapsEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(event),
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        if (!res.ok) throw new Error('Reaps HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        self.reapsScope = data && data.scope === 'global' ? 'global' : 'local';
+        return { ok: true, event: (data && data.event) || event, scope: self.reapsScope };
+      })
+      .catch(function () {
+        if (timerId) clearTimeout(timerId);
+        self.reapsScope = 'local';
+        return { ok: true, event: event, scope: 'local' };
+      });
+  };
+
+  SoulStoreService.prototype.getReapHistory = function (key) {
+    var self = this;
+    var normalizedKey = String(key || '').trim().toLowerCase();
+    var allLocal = this.readLocalReapEvents();
+    var localIncoming = allLocal.filter(function (ev) {
+      return ev.targetKey === normalizedKey;
+    });
+    var localOutgoing = allLocal.filter(function (ev) {
+      return ev.reaperKey === normalizedKey;
+    });
+
+    if (!normalizedKey || !this.canUseRemoteReaps()) {
+      this.reapsScope = 'local';
+      return Promise.resolve({
+        key: normalizedKey,
+        incoming: localIncoming,
+        outgoing: localOutgoing,
+        scope: 'local',
+      });
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.reapsTimeoutMs);
+    }
+
+    return fetch(this.reapsEndpoint + '?key=' + encodeURIComponent(normalizedKey), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        if (!res.ok) throw new Error('Reaps HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        self.reapsScope = data && data.scope === 'global' ? 'global' : 'local';
+        return {
+          key: normalizedKey,
+          incoming: mergeReapEventLists(data && data.incoming, localIncoming),
+          outgoing: mergeReapEventLists(data && data.outgoing, localOutgoing),
+          scope: self.reapsScope,
+        };
+      })
+      .catch(function () {
+        if (timerId) clearTimeout(timerId);
+        self.reapsScope = 'local';
+        return {
+          key: normalizedKey,
+          incoming: localIncoming,
+          outgoing: localOutgoing,
+          scope: 'local',
+        };
+      });
+  };
+
+  SoulStoreService.prototype.getLocalReapEvents = function () {
+    return this.readLocalReapEvents();
   };
 
   ns.getHarvestDayKey = getHarvestDayKey;

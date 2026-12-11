@@ -75,9 +75,19 @@
       hours: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 20,
       url: ns.SITE_URL,
     };
-    return tpl.replace(/\{(\w+)\}/g, function (match, key) {
+    var line = tpl.replace(/\{(\w+)\}/g, function (match, key) {
       return Object.prototype.hasOwnProperty.call(tokens, key) ? String(tokens[key]) : match;
     });
+    if (data.reaperRiotId) {
+      var prefix = data.isRevenge ? ' [BLOOD FEUD REVENGE]' : '';
+      var sig = ' — Claimed by ' + data.reaperRiotId + prefix;
+      if (line.indexOf(ns.SITE_URL) >= 0) {
+        line = line.replace(ns.SITE_URL, sig.trim() + ' ' + ns.SITE_URL);
+      } else {
+        line += sig;
+      }
+    }
+    return line;
   }
 
   /** Copy text using the async Clipboard API with a legacy fallback. Resolves true on success. */
