@@ -63,6 +63,22 @@
     'PingMissingOnly #EUNE',
   ];
 
+  // Soul Shield: anti-spam cooldown for re-reaping the exact same Riot ID
+  ns.SOUL_SHIELD = {
+    defaultCooldownHours: 6,
+    cooldownOptions: [1, 6, 12, 24],
+    retentionDays: 90,
+  };
+
+  ns.SHIELD_QUIPS = [
+    'This soul is already rattling around in the lantern. Thresh says one per customer.',
+    'Banshee\u2019s Veil popped. The Shadow Isles refuse to double-dip on the same soul.',
+    'Already sealed. Their ghost is still filing a support ticket about the last reap.',
+    'You can\u2019t harvest an empty husk. Let it respawn first \u2014 even Yorick waits for the grave to refill.',
+    'The lantern rejects duplicates. Go drink some water; the soul isn\u2019t going anywhere.',
+    'Soul on cooldown. Unlike your Flash, this one actually tracks timers.',
+  ];
+
   ns.SANCTUM_COSMETICS = [
     {
       id: 'blood-moon',

@@ -45,7 +45,7 @@
             type="button"
             id="open-vault-btn"
             class="nav-pill"
-            title="Preview supporter cosmetics"
+            title="Soul Registry lookup & supporter cosmetics"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
@@ -344,7 +344,7 @@
             </svg>
             <div>
               <h3>Sanctum Vault</h3>
-              <p>Future supporter cosmetics &amp; finisher packs</p>
+              <p>Soul Registry lookup, future cosmetics &amp; finisher packs</p>
             </div>
           </div>
           <button type="button" id="close-vault-btn" class="icon-btn" aria-label="Close Vault">
@@ -355,6 +355,41 @@
           </button>
         </div>
 
+        <!-- Soul Registry: exact Riot ID lookup (no leaderboard by design) -->
+        <section class="registry-panel" aria-labelledby="registry-title">
+          <div class="registry-head">
+            <div>
+              <h4 id="registry-title">Soul Registry Lookup</h4>
+              <p>Check if a Riot ID is shielded before you sharpen the scythe. Exact matches only &mdash; no hall of shame.</p>
+            </div>
+            <label class="registry-cooldown" for="shield-cooldown-select">
+              <span>Soul Shield</span>
+              <select id="shield-cooldown-select" aria-label="Soul Shield cooldown window"></select>
+            </label>
+          </div>
+
+          <form id="registry-search-form" class="registry-search" role="search" novalidate>
+            <div class="input-wrap registry-input-wrap" id="registry-input-wrap">
+              <input
+                id="registry-search-input"
+                type="search"
+                maxlength="42"
+                placeholder="GameName#TAG (e.g. Yasuo010Spike#EUW)"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Search a Riot ID"
+              />
+            </div>
+            <button type="submit" class="btn-primary registry-search-btn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+              <span>Search</span>
+            </button>
+          </form>
+
+          <div id="registry-result" class="registry-result" aria-live="polite"></div>
+        </section>
+
+        <h4 class="vault-section-title">Supporter Cosmetics</h4>
         <div id="vault-grid" class="vault-grid"></div>
 
         <p class="vault-footnote">
@@ -364,6 +399,7 @@
     </div>
 
     <script defer src="./js/data.js"></script>
+    <script defer src="./js/soulShield.js"></script>
     <script defer src="./js/audio.js"></script>
     <script defer src="./js/mistCanvas.js"></script>
     <script defer src="./js/lantern.js"></script>

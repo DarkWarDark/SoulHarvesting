@@ -62,11 +62,16 @@
     }, 0);
   };
 
+  function soulKey(name) {
+    var id = ns.normalizeRiotId ? ns.normalizeRiotId(name) : null;
+    return id ? id.key : String(name).trim().toLowerCase();
+  }
+
   LedgerController.prototype.record = function (name, ritualId, offense) {
-    var normalized = name.toLowerCase();
+    var normalized = soulKey(name);
     var existingIdx = -1;
     for (var i = 0; i < this.souls.length; i++) {
-      if (this.souls[i].name.toLowerCase() === normalized) {
+      if (soulKey(this.souls[i].name) === normalized) {
         existingIdx = i;
         break;
       }

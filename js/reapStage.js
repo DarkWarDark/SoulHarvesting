@@ -31,12 +31,14 @@
     this.callbacks = callbacks || {};
     this.phase = 'idle';
     this.timerId = null;
+    this.countdownId = null;
     this.currentReap = null;
+    this.currentShield = null;
 
     var self = this;
     if (this.backdrop) {
       this.backdrop.addEventListener('click', function () {
-        if (self.phase === 'calm') {
+        if (self.isDismissable()) {
           self.close();
         }
       });
@@ -47,12 +49,167 @@
     return this.phase !== 'idle';
   };
 
+  /** Calm and Soul-Shield screens can be dismissed; the ritual animation cannot. */
+  ReapStageController.prototype.isDismissable = function () {
+    return this.phase === 'calm' || this.phase === 'shielded';
+  };
+
+  ReapStageController.prototype.clearCountdown = function () {
+    if (this.countdownId) {
+      clearInterval(this.countdownId);
+      this.countdownId = null;
+    }
+  };
+
+  /**
+   * Show the "Soul Shielded / Already Sealed" screen with a live countdown
+   * instead of re-running a ritual.
+   * shieldData: { status, ritual, quip }
+   */
+  ReapStageController.prototype.showShielded = function (shieldData) {
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    this.clearCountdown();
+
+    this.currentReap = null;
+    this.currentShield = shieldData;
+    this.phase = 'shielded';
+    this.renderShielded();
+    this.overlay.classList.remove('hidden');
+
+    var self = this;
+    this.countdownId = setInterval(function () {
+      self.tickShieldCountdown();
+    }, 1000);
+  };
+
+  ReapStageController.prototype.getShieldRemainingMs = function () {
+    if (!this.currentShield) return 0;
+    return Math.max(0, this.currentShield.status.record.shieldUntil - Date.now());
+  };
+
+  ReapStageController.prototype.tickShieldCountdown = function () {
+    if (this.phase !== 'shielded') return;
+    var remaining = this.getShieldRemainingMs();
+    var timerEl = this.card.querySelector('[data-shield-countdown]');
+    var barEl = this.card.querySelector('[data-shield-bar]');
+
+    if (timerEl) timerEl.textContent = ns.formatCountdown(remaining);
+    if (barEl) barEl.style.width = this.getShieldPct(remaining).toFixed(2) + '%';
+
+    if (remaining <= 0) {
+      this.clearCountdown();
+      this.renderShielded();
+    }
+  };
+
+  ReapStageController.prototype.getShieldPct = function (remaining) {
+    var rec = this.currentShield.status.record;
+    var windowMs = Math.max(1, rec.shieldUntil - rec.reapedAt);
+    return Math.min(100, Math.max(0, (remaining / windowMs) * 100));
+  };
+
+  ReapStageController.prototype.renderShielded = function () {
+    var self = this;
+    var data = this.currentShield;
+    if (!data) return;
+
+    var rec = data.status.record;
+    var remaining = this.getShieldRemainingMs();
+    var expired = remaining <= 0;
+    var ritual = data.ritual;
+    var safeName = ns.escapeHtml(rec.riotId);
+    var reapsLabel = rec.reapCount === 1 ? '1 reap' : rec.reapCount + ' reaps';
+    var crimeHtml = rec.lastCrime
+      ? '<div class="plate-offense">Last crime: ' + ns.escapeHtml(rec.lastCrime) + '</div>'
+      : '';
+
+    this.overlay.className = 'reap-overlay phase-shielded' + (expired ? ' shield-broken' : '');
+    this.overlay.style.setProperty('--ritual-accent', expired ? ritual.accent : '#a78bfa');
+    this.overlay.setAttribute('aria-label', expired ? 'Soul shield expired' : 'Soul shielded');
+    this.card.className = 'reap-stage-card shield-card' + (expired ? '' : ' shield-bounce');
+
+    var shieldIcon =
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>' +
+      (expired ? '<path d="m9 12 2 2 4-4"/>' : '<rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9.5a2 2 0 0 1 4 0V11"/>') +
+      '</svg>';
+
+    var bodyHtml;
+    if (expired) {
+      bodyHtml =
+        '<div class="calm-panel">' +
+        '  <p class="calm-quote">The shield just cracked. This soul is vulnerable again.</p>' +
+        '  <p class="calm-sub">Previously sealed <strong>' + reapsLabel + '</strong> &middot; ritual ready: <strong>' + ns.escapeHtml(ritual.name) + '</strong></p>' +
+        '  <div class="calm-actions">' +
+        '    <button type="button" id="shield-reap-now" class="btn-primary">' + ns.getRitualIconSvg(ritual.id, 16) + '<span>Reap Now</span></button>' +
+        '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
+        '  </div>' +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="shield-timer-block" role="timer" aria-live="off">' +
+        '  <span class="shield-timer-label">Shield dissolves in</span>' +
+        '  <span class="shield-timer" data-shield-countdown>' + ns.formatCountdown(remaining) + '</span>' +
+        '  <div class="shield-bar"><span data-shield-bar style="width:' + this.getShieldPct(remaining).toFixed(2) + '%"></span></div>' +
+        '</div>' +
+        '<div class="calm-panel">' +
+        '  <p class="calm-quote">' + ns.escapeHtml(data.quip) + '</p>' +
+        '  <p class="calm-sub">Already sealed <strong>' + reapsLabel + '</strong> &middot; no duplicate harvest performed.</p>' +
+        '  <div class="calm-actions">' +
+        '    <button type="button" id="shield-pick-another" class="btn-primary">' +
+        '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>' +
+        '      <span>Reap Someone Else</span>' +
+        '    </button>' +
+        '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    this.card.innerHTML =
+      '<div class="reap-target-plate">' +
+      '  <div class="plate-eyebrow">' + shieldIcon +
+      '    <span>' + (expired ? 'SHIELD BROKEN' : 'SOUL SHIELDED &middot; ALREADY SEALED') + '</span>' +
+      '  </div>' +
+      '  <div class="plate-name-wrap settled">' +
+      '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
+      '  </div>' +
+      '</div>' +
+      bodyHtml;
+
+    var returnBtn = document.getElementById('shield-return-btn');
+    var anotherBtn = document.getElementById('shield-pick-another');
+    var reapNowBtn = document.getElementById('shield-reap-now');
+
+    if (returnBtn) {
+      returnBtn.addEventListener('click', function () {
+        self.close();
+      });
+    }
+    if (anotherBtn) {
+      anotherBtn.addEventListener('click', function () {
+        self.close();
+        if (self.callbacks.onReapAnother) self.callbacks.onReapAnother();
+      });
+    }
+    if (reapNowBtn) {
+      reapNowBtn.addEventListener('click', function () {
+        var shield = self.currentShield;
+        self.close();
+        if (self.callbacks.onShieldExpired) self.callbacks.onShieldExpired(shield);
+      });
+    }
+  };
+
   ReapStageController.prototype.start = function (reapData) {
     var self = this;
     if (this.timerId) {
       clearTimeout(this.timerId);
       this.timerId = null;
     }
+    this.clearCountdown();
+    this.currentShield = null;
 
     this.currentReap = reapData;
     this.phase = 'ritual';
@@ -71,8 +228,10 @@
       clearTimeout(this.timerId);
       this.timerId = null;
     }
+    this.clearCountdown();
     this.phase = 'idle';
     this.currentReap = null;
+    this.currentShield = null;
     this.overlay.classList.add('hidden');
     this.card.innerHTML = '';
     if (this.callbacks.onClose) {

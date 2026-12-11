@@ -9,7 +9,8 @@ SoulHarvesting/
 ├── index.html             # Main Shadow Isles Sanctum page & modals
 ├── styles.css             # Dark obsidian theme, 4 ritual animations & responsive layout
 ├── js/
-│   ├── data.js            # Ritual definitions, crime pills, tilt tiers & cosmetics
+│   ├── data.js            # Ritual definitions, crime pills, tilt tiers, Soul Shield config & cosmetics
+│   ├── soulShield.js      # Riot ID normalization + Soul Shield cooldown registry (localStorage)
 │   ├── audio.js           # Procedural Web Audio SFX + 9-10 tilt Thresh chuckle
 │   ├── mistCanvas.js      # Fullscreen spectral mist & ritual burst particle canvas
 │   ├── lantern.js         # Interactive SVG Soul Lantern & orbiting wisps
@@ -19,6 +20,14 @@ SoulHarvesting/
 ├── .vs/launch.vs.json     # Visual Studio 2026 F5 browser preview launcher
 └── Open-VisualStudio.exe  # Double-click to open this folder in Visual Studio 2026
 ```
+
+## Soul Shield & Soul Registry
+
+- Riot IDs are normalized to `gamename#tag` (trimmed, lowercased, whitespace collapsed) and used as lookup keys.
+- Each reap stores `reapedAt`, `shieldUntil`, `reapCount`, `lastCrime`, and `lastRitual`.
+- Re-reaping a soul inside its cooldown (1 / 6 / 12 / 24 h, default 6 h, set in the Vault) is blocked with a "Soul Shielded" screen and a live countdown.
+- The Vault has an exact-match Riot ID search showing Shielded/Vulnerable status, reap count, and latest crime. There's no list or ranking of reaped players.
+- Data is stored per browser in `localStorage` (`soul_harvester_shield_v1`).
 
 ## Deploying to Cloudflare Pages
 
