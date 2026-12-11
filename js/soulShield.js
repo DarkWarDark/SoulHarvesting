@@ -4,32 +4,44 @@
   /*
    * Soul Shield Registry
    * --------------------
-   * Tracks every reaped Riot ID by a normalized lookup key so the exact same
-   * soul cannot be spam-reaped back-to-back. Each record stores:
-   *   { key, riotId, region, reapedAt, shieldUntil, reapCount, lastCrime, lastRitual }
- *
- * Every reap is protected by the same fixed Soul Shield window
- * (ns.SOUL_SHIELD.cooldownHours, 20h). After it expires the soul can be reaped again.
-   *
-   * Lookups are exact-key only. The registry intentionally exposes NO
-   * "list all / top reaped" API so it can never become a leaderboard.
+   * Validates Riot IDs, enforces client-side rate limits, and guards every
+   * harvest with a fixed 20-hour Soul Shield cooldown before reapCount can
+   * ever increment. Persistence is delegated to ns.SoulStoreService so the app
+   * works offline (localStorage) on Cloudflare Pages and can switch to a
+   * shared database later.
    */
 
-  var REGISTRY_KEY = 'soul_harvester_shield_v1';
   var LEGACY_COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
   var HOUR_MS = 60 * 60 * 1000;
+
+  var LIMITS = {
+    minGameNameLen: 2,
+    maxGameNameLen: 32,
+    maxTagLen: 10,
+    maxCrimeLen: 54,
+    // Rate limits (client-side anti-spam)
+    reapMinGapMs: 2500,
+    reapWindowMs: 60 * 1000,
+    reapMaxPerWindow: 6,
+    searchMinGapMs: 500,
+    searchWindowMs: 60 * 1000,
+    searchMaxPerWindow: 20,
+  };
+
+  var URL_PATTERN = /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i;
+  var HTML_PATTERN = /<[^>]*>/;
+  var CONTROL_CHARS = /[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g;
 
   /**
    * Normalize a Riot ID into a stable lookup key.
    *   "  xXMidOrFeedXx  #NA1 " -> key "xxmidorfeedxx#na1", display "xXMidOrFeedXx#NA1"
-   * Game names may contain inner spaces (collapsed to one); tags never do.
    * Returns null for empty / unusable input.
    */
   function normalizeRiotId(raw) {
     if (raw === null || raw === undefined) return null;
     var str = String(raw);
     if (typeof str.normalize === 'function') str = str.normalize('NFKC');
-    str = str.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+    str = str.replace(CONTROL_CHARS, '').trim();
     if (!str) return null;
 
     var hashIdx = str.indexOf('#');
@@ -47,7 +59,63 @@
     };
   }
 
-  /** "5h 03m 12s" / "03m 12s" / "12s" */
+  /**
+   * Strict input validation for Riot IDs (rejects malformed or spam payloads).
+   * Returns { ok: true, id } or { ok: false, message }.
+   */
+  function validateRiotId(raw) {
+    if (raw === null || raw === undefined) {
+      return { ok: false, message: 'Speak a Riot ID for the lantern to claim.' };
+    }
+    var str = String(raw);
+    if (typeof str.normalize === 'function') str = str.normalize('NFKC');
+    str = str.replace(CONTROL_CHARS, '').trim();
+
+    if (!str) {
+      return { ok: false, message: 'Speak a Riot ID for the lantern to claim.' };
+    }
+    if (URL_PATTERN.test(str) || HTML_PATTERN.test(str)) {
+      return { ok: false, message: 'The mist rejects links and stray runes. Enter a Riot ID only.' };
+    }
+
+    var hashCount = (str.match(/#/g) || []).length;
+    if (hashCount > 1) {
+      return { ok: false, message: 'Use a single # between GameName and TAG (e.g. Yasuo#EUW).' };
+    }
+
+    if (hashCount === 1) {
+      var afterHash = str.slice(str.indexOf('#') + 1).replace(/\s+/g, '');
+      if (!afterHash) {
+        return { ok: false, message: 'Finish the #TAG after the hash (e.g. Name#NA1).' };
+      }
+      if (afterHash.length > LIMITS.maxTagLen || !/^[a-zA-Z0-9]+$/.test(afterHash)) {
+        return { ok: false, message: 'Tags must be 1\u201310 letters or numbers (e.g. #EUW, #NA1).' };
+      }
+    }
+
+    var id = normalizeRiotId(str);
+    if (!id || id.gameName.length < LIMITS.minGameNameLen) {
+      return { ok: false, message: 'That name is too faint for the lantern (at least 2 characters).' };
+    }
+    if (id.gameName.length > LIMITS.maxGameNameLen) {
+      return { ok: false, message: 'Name is too long for the iron seal (max 32 characters).' };
+    }
+
+    return { ok: true, id: id };
+  }
+
+  function sanitizeCrime(rawCrime) {
+    if (!rawCrime) return '';
+    var cleaned = String(rawCrime)
+      .replace(CONTROL_CHARS, '')
+      .replace(HTML_PATTERN, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (URL_PATTERN.test(cleaned)) return '';
+    return cleaned.slice(0, LIMITS.maxCrimeLen);
+  }
+
+  /** "19h 03m 12s" / "03m 12s" / "12s" */
   function formatCountdown(ms) {
     var total = Math.max(0, Math.ceil(ms / 1000));
     var h = Math.floor(total / 3600);
@@ -61,34 +129,49 @@
     return s + 's';
   }
 
-  function SoulShieldRegistry(config) {
-    this.config = config || ns.SOUL_SHIELD || {};
-    this.cooldownMs = (this.config.cooldownHours || 20) * HOUR_MS;
-    this.records = this.load();
-    this.dropLegacySettings();
-    this.prune();
+  /** Lightweight sliding-window + minimum-gap client rate limiter. */
+  function RateLimiter(minGapMs, windowMs, maxPerWindow) {
+    this.minGapMs = minGapMs;
+    this.windowMs = windowMs;
+    this.maxPerWindow = maxPerWindow;
+    this.timestamps = [];
   }
 
-  SoulShieldRegistry.prototype.load = function () {
-    try {
-      var raw = localStorage.getItem(REGISTRY_KEY);
-      if (!raw) return {};
-      var parsed = JSON.parse(raw);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-    } catch (_err) {
-      return {};
+  RateLimiter.prototype.consume = function (now) {
+    var ts = now || Date.now();
+    var cutoff = ts - this.windowMs;
+    this.timestamps = this.timestamps.filter(function (t) {
+      return t > cutoff;
+    });
+
+    if (this.timestamps.length > 0) {
+      var last = this.timestamps[this.timestamps.length - 1];
+      var gapRemaining = this.minGapMs - (ts - last);
+      if (gapRemaining > 0) {
+        return { ok: false, retryAfterMs: gapRemaining };
+      }
     }
+
+    if (this.timestamps.length >= this.maxPerWindow) {
+      var oldest = this.timestamps[0];
+      var windowRemaining = this.windowMs - (ts - oldest);
+      return { ok: false, retryAfterMs: Math.max(1000, windowRemaining) };
+    }
+
+    this.timestamps.push(ts);
+    return { ok: true, retryAfterMs: 0 };
   };
 
-  SoulShieldRegistry.prototype.save = function () {
-    try {
-      localStorage.setItem(REGISTRY_KEY, JSON.stringify(this.records));
-    } catch (_err) {
-      // Ignore storage quota errors
-    }
-  };
+  function SoulShieldRegistry(config, store) {
+    this.config = config || ns.SOUL_SHIELD || {};
+    this.cooldownMs = (this.config.cooldownHours || 20) * HOUR_MS;
+    this.store = store || new ns.SoulStoreService();
+    this.reapLimiter = new RateLimiter(LIMITS.reapMinGapMs, LIMITS.reapWindowMs, LIMITS.reapMaxPerWindow);
+    this.searchLimiter = new RateLimiter(LIMITS.searchMinGapMs, LIMITS.searchWindowMs, LIMITS.searchMaxPerWindow);
+    this.inFlight = {};
+    this.dropLegacySettings();
+  }
 
-  /** The per-user cooldown selector was removed; clean up its old setting. */
   SoulShieldRegistry.prototype.dropLegacySettings = function () {
     try {
       localStorage.removeItem(LEGACY_COOLDOWN_KEY);
@@ -101,41 +184,22 @@
     return this.cooldownMs / HOUR_MS;
   };
 
-  /** Shield expiry is always reapedAt + the fixed window, so every soul gets the same protection. */
+  SoulShieldRegistry.prototype.getStoreMode = function () {
+    return this.store.getMode();
+  };
+
+  SoulShieldRegistry.prototype.getStoreModeLabel = function () {
+    return this.store.getModeLabel();
+  };
+
   SoulShieldRegistry.prototype.getShieldUntil = function (rec) {
     return rec.reapedAt + this.cooldownMs;
   };
 
-  /** Drop stale records past the retention window to keep storage tidy. */
-  SoulShieldRegistry.prototype.prune = function () {
-    var retentionMs = (this.config.retentionDays || 90) * 24 * HOUR_MS;
-    var cutoff = Date.now() - retentionMs;
-    var changed = false;
-    for (var key in this.records) {
-      if (Object.prototype.hasOwnProperty.call(this.records, key)) {
-        if (!this.records[key] || this.records[key].reapedAt < cutoff) {
-          delete this.records[key];
-          changed = true;
-        }
-      }
-    }
-    if (changed) this.save();
-  };
-
-  /**
-   * Exact lookup for one Riot ID.
-   * status: 'unknown' (never reaped) | 'shielded' (cooldown active) | 'vulnerable'
-   */
-  SoulShieldRegistry.prototype.lookup = function (rawRiotId) {
-    var id = normalizeRiotId(rawRiotId);
-    if (!id) return null;
-
-    var rec = this.records[id.key];
+  SoulShieldRegistry.prototype.buildStatus = function (id, rec) {
     if (!rec) {
       return { id: id, status: 'unknown', record: null, remainingMs: 0 };
     }
-
-    // Normalize older records (pre-20h rule) to the fixed shield window.
     rec.shieldUntil = this.getShieldUntil(rec);
     var remainingMs = Math.max(0, rec.shieldUntil - Date.now());
     return {
@@ -147,37 +211,136 @@
   };
 
   /**
-   * Attempt to reap a soul. If it is still shielded the reap is BLOCKED and
-   * nothing is written. Otherwise the record is created/updated and a fresh
-   * shield window starts.
+   * Search the store for an exact Riot ID.
+   * Returns Promise<{ ok, reason?, message?, retryAfterMs?, status? }>.
    */
-  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region) {
-    var status = this.lookup(rawRiotId);
-    if (!status) return { ok: false, reason: 'invalid' };
-    if (status.status === 'shielded') {
-      return { ok: false, reason: 'shielded', status: status };
+  SoulShieldRegistry.prototype.lookup = function (rawRiotId, opts) {
+    var skipRateLimit = opts && opts.skipRateLimit;
+    var validation = validateRiotId(rawRiotId);
+    if (!validation.ok) {
+      return Promise.resolve({ ok: false, reason: 'invalid', message: validation.message });
     }
 
-    var now = Date.now();
-    var prev = status.record;
-    var cleanCrime = (crime || '').trim();
-    var rec = {
-      key: status.id.key,
-      riotId: status.id.display,
-      region: ns.getRegion(region) ? ns.getRegion(region).id : prev ? prev.region || null : null,
-      reapedAt: now,
-      shieldUntil: now + this.cooldownMs,
-      reapCount: (prev ? prev.reapCount || 0 : 0) + 1,
-      lastCrime: cleanCrime || (prev ? prev.lastCrime || '' : ''),
-      lastRitual: ritualId,
-    };
+    if (!skipRateLimit) {
+      var rate = this.searchLimiter.consume();
+      if (!rate.ok) {
+        var secs = Math.max(1, Math.ceil(rate.retryAfterMs / 1000));
+        return Promise.resolve({
+          ok: false,
+          reason: 'rate_limited',
+          retryAfterMs: rate.retryAfterMs,
+          message: 'The mist is swirling too fast. Peer again in ' + secs + 's.',
+        });
+      }
+    }
 
-    this.records[rec.key] = rec;
-    this.save();
-    return { ok: true, record: rec, status: this.lookup(rawRiotId) };
+    var self = this;
+    var id = validation.id;
+    return this.store.searchSoulRecords(id.display).then(function (matches) {
+      var rec = null;
+      if (Array.isArray(matches)) {
+        for (var i = 0; i < matches.length; i++) {
+          if (matches[i] && matches[i].key === id.key) {
+            rec = matches[i];
+            break;
+          }
+        }
+      }
+      return { ok: true, status: self.buildStatus(id, rec) };
+    });
+  };
+
+  /**
+   * Attempt to reap a soul.
+   * 1) Validates Riot ID, ritual, region, and crime text
+   * 2) Enforces client-side rate limit + per-key in-flight lock
+   * 3) Reads current record via getSoulRecord(key) and enforces 20h cooldown
+   *    BEFORE incrementing reapCount or calling upsertSoulRecord
+   */
+  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region) {
+    var validation = validateRiotId(rawRiotId);
+    if (!validation.ok) {
+      return Promise.resolve({ ok: false, reason: 'invalid', message: validation.message });
+    }
+
+    var id = validation.id;
+    if (this.inFlight[id.key]) {
+      return Promise.resolve({
+        ok: false,
+        reason: 'rate_limited',
+        retryAfterMs: 1000,
+        message: 'A ritual for this soul is already underway.',
+      });
+    }
+
+    var rate = this.reapLimiter.consume();
+    if (!rate.ok) {
+      var secs = Math.max(1, Math.ceil(rate.retryAfterMs / 1000));
+      return Promise.resolve({
+        ok: false,
+        reason: 'rate_limited',
+        retryAfterMs: rate.retryAfterMs,
+        message: 'Steady your scythe, reaper \u2014 wait ' + secs + 's before the next harvest.',
+      });
+    }
+
+    var validRitual =
+      ns.RITUALS &&
+      ns.RITUALS.some(function (r) {
+        return r.id === ritualId;
+      });
+    var safeRitualId = validRitual ? ritualId : ns.RITUALS[0].id;
+    var safeRegion = ns.getRegion && ns.getRegion(region) ? ns.getRegion(region).id : null;
+    var safeCrime = sanitizeCrime(crime);
+
+    var self = this;
+    this.inFlight[id.key] = true;
+
+    return this.store
+      .getSoulRecord(id.key)
+      .then(function (existing) {
+        var currentStatus = self.buildStatus(id, existing);
+
+        // Enforce cooldown BEFORE incrementing reapCount
+        if (currentStatus.status === 'shielded') {
+          return { ok: false, reason: 'shielded', status: currentStatus };
+        }
+
+        var now = Date.now();
+        var payload = {
+          key: id.key,
+          riotId: id.display,
+          region: safeRegion || (existing ? existing.region || null : null),
+          reapedAt: now,
+          shieldUntil: now + self.cooldownMs,
+          reapCount: (existing ? existing.reapCount || 0 : 0) + 1,
+          lastCrime: safeCrime || (existing ? existing.lastCrime || '' : ''),
+          lastRitual: safeRitualId,
+        };
+
+        return self.store.upsertSoulRecord(id.key, payload).then(function (saved) {
+          return {
+            ok: true,
+            record: saved,
+            status: self.buildStatus(id, saved),
+          };
+        });
+      })
+      .then(
+        function (result) {
+          delete self.inFlight[id.key];
+          return result;
+        },
+        function (err) {
+          delete self.inFlight[id.key];
+          throw err;
+        }
+      );
   };
 
   ns.normalizeRiotId = normalizeRiotId;
+  ns.validateRiotId = validateRiotId;
+  ns.sanitizeCrime = sanitizeCrime;
   ns.formatCountdown = formatCountdown;
   ns.SoulShieldRegistry = SoulShieldRegistry;
 })((window.SoulHarvester = window.SoulHarvester || {}));

@@ -107,12 +107,12 @@
   ns.RECEIPT_NO_CRIME = 'crimes too heinous to type';
 
   ns.SHIELD_QUIPS = [
-    'This soul is already rattling around in the lantern. Thresh says one per customer.',
-    'Banshee\u2019s Veil popped. The Shadow Isles refuse to double-dip on the same soul.',
-    'Already sealed. Their ghost is still filing a support ticket about the last reap.',
-    'You can\u2019t harvest an empty husk. Let it respawn first \u2014 even Yorick waits for the grave to refill.',
-    'The lantern rejects duplicates. Go drink some water; the soul isn\u2019t going anywhere.',
-    'Soul on cooldown. Unlike your Flash, this one actually tracks timers.',
+    'This spirit is already bound behind emerald glass. Even the Black Mist grants a brief respite.',
+    'A spectral ward repels your scythe. The lantern will not gorge twice on the same soul.',
+    'Banshee\u2019s Veil shatters in violet flame \u2014 this summoner\u2019s soul is already sealed in the Sanctum.',
+    'Only an empty husk lingers here. Wait for the mist to thin before you drag them back.',
+    'The chains rattle against iron glass. Let their spirit simmer until the 20-hour ward fades.',
+    'The Shadow Isles keep stricter timers than your Flash. Their soul cannot be claimed again just yet.',
   ];
 
   ns.SANCTUM_COSMETICS = [

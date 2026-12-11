@@ -269,6 +269,7 @@
                   </div>
                   <select id="region-select" class="region-select" aria-label="Server region" title="Server region"></select>
                 </div>
+                <p id="reap-feedback" class="form-feedback hidden" role="alert"></p>
               </div>
 
               <div class="field-group">
@@ -362,12 +363,15 @@
         <section class="registry-panel" aria-labelledby="registry-title">
           <div class="registry-head">
             <div>
-              <h4 id="registry-title">Soul Registry Lookup</h4>
-              <p>Check if a Riot ID is shielded before you sharpen the scythe. Exact matches only &mdash; no hall of shame.</p>
+              <div class="registry-title-row">
+                <h4 id="registry-title">Sanctum Soul Ward</h4>
+                <span id="registry-mode-badge" class="mode-badge">Local Sanctum (Offline)</span>
+              </div>
+              <p>Peer into the Black Mist to see whether a Riot ID is already warded or exposed. Exact Riot IDs only &mdash; the Sanctum keeps no hall of shame.</p>
             </div>
-            <span class="registry-cooldown" title="Every reaped soul is protected for 20 hours">
-              <span>Soul Shield</span>
-              <strong>20h per soul</strong>
+            <span class="registry-cooldown" title="Every claimed soul is warded for 20 hours">
+              <span>Soul Ward</span>
+              <strong>20h Shield</strong>
             </span>
           </div>
 
@@ -402,6 +406,7 @@
     </div>
 
     <script defer src="./js/data.js"></script>
+    <script defer src="./js/soulStore.js"></script>
     <script defer src="./js/soulShield.js"></script>
     <script defer src="./js/share.js"></script>
     <script defer src="./js/audio.js"></script>
