@@ -1,15 +1,8 @@
-# Node / Frontend
-frontend/node_modules/
-frontend/dist/
-*.local
+# Local IDE launchers & editor state
+*.exe
+.vs/
+.vscode/
 
-# Python / Backend
-backend/.venv/
-backend/**/__pycache__/
-backend/.pytest_cache/
-backend/data/*.db
-backend/data/*.db-journal
-
-# OS / Editor
+# OS files
 .DS_Store
 Thumbs.db

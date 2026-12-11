@@ -1,44 +1,32 @@
 # Soul Harvester — Shadow Isles Tilt Sanctum
 
-A satirical League of Legends tilt-relief web app with a Shadow Isles lantern theme, procedural Web Audio SFX, and a Python (FastAPI + SQLite) backend tracking the **Global Most-Reaped Summoners** leaderboard.
+A pure static HTML, CSS, and JavaScript web app (`soulharvesting.pages.dev`) with zero Python or build-step dependencies, ready for **Cloudflare Pages**.
 
 ## Project Structure
 
 ```text
 SoulHarvesting/
-├── .vs/                  # Microsoft Visual Studio launch config (launch.vs.json)
-├── backend/              # Python FastAPI + SQLite API
-│   ├── app/
-│   │   ├── db.py         # SQLite schema & queries (souls.db)
-│   │   ├── main.py       # FastAPI routes & production SPA static serving
-│   │   └── schemas.py    # Pydantic request/response models
-│   ├── tests/            # pytest API tests
-│   └── requirements.txt
-├── frontend/             # Vite + React Shadow Isles UI
-│   ├── src/
-│   │   ├── api/          # FastAPI client
-│   │   ├── audio/        # Procedural Web Audio SFX + Thresh chuckle
-│   │   ├── components/   # MistCanvas, SoulLantern, ReapStage, SoulLedger, Vault
-│   │   └── data/         # Rituals, offense tags, tilt tiers, cosmetics preview
-│   └── package.json
-└── run_app.py            # Single Python launcher (starts FastAPI + Vite + Browser)
+├── index.html             # Main Shadow Isles Sanctum page & modals
+├── styles.css             # Dark obsidian theme, 4 ritual animations & responsive layout
+├── js/
+│   ├── data.js            # Ritual definitions, crime pills, tilt tiers & cosmetics
+│   ├── audio.js           # Procedural Web Audio SFX + 9-10 tilt Thresh chuckle
+│   ├── mistCanvas.js      # Fullscreen spectral mist & ritual burst particle canvas
+│   ├── lantern.js         # Interactive SVG Soul Lantern & orbiting wisps
+│   ├── reapStage.js       # 4 bespoke ritual animations + calm-down exhale screen
+│   ├── ledger.js          # localStorage-backed "My Souls" drawer
+│   └── app.js             # App wiring & event handlers
+├── .vs/launch.vs.json     # Visual Studio 2026 F5 browser preview launcher
+└── Open-VisualStudio.exe  # Double-click to open this folder in Visual Studio 2026
 ```
 
-## Quick Start in Microsoft Visual Studio
+## Deploying to Cloudflare Pages
 
-1. Open the `d:\SoulHarvesting` folder in **Visual Studio**.
-2. Select **Run Soul Harvester (Full Stack)** in the top green Play dropdown (or press **F5** / **Ctrl+F5**).
-   - Launches `run_app.py` using `backend\.venv\Scripts\python.exe`, starts Vite (`http://localhost:5173`) + FastAPI (`http://127.0.0.1:8000`), and opens your browser automatically.
+1. Connect this repository in **Cloudflare Pages** (or drag-and-drop `index.html`, `styles.css`, and `js/`).
+2. Set **Framework preset** to `None`.
+3. Leave **Build command** blank and set **Build output directory** to `/`.
 
-## Manual Terminal Commands
+## Opening in Visual Studio Enterprise (2026)
 
-Run everything with one command:
-```powershell
-.\backend\.venv\Scripts\python.exe run_app.py
-```
-
-Run backend tests:
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest -v
-```
+- **Open project folder:** Double-click `Open-VisualStudio.exe` inside this folder (launches Visual Studio `18` / 2026 directly on `d:\SoulHarvesting`).
+- **Preview in browser from Visual Studio:** Select **Preview Soul Harvester (Browser)** in the toolbar and press **Ctrl+F5** / **F5**, or double-click `index.html` directly.

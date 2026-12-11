@@ -4,10 +4,13 @@
   "configurations": [
     {
       "type": "default",
-      "name": "Run Soul Harvester (Full Stack)",
-      "project": "backend\\.venv\\Scripts\\python.exe",
+      "name": "Preview Soul Harvester (Browser)",
+      "project": "C:\\Windows\\System32\\cmd.exe",
       "args": [
-        "run_app.py"
+        "/c",
+        "start",
+        "\"\"",
+        "index.html"
       ],
       "currentDir": "${workspaceRoot}"
     }

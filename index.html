@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Soul Harvester — Shadow Isles Tilt Sanctum</title>
+    <meta
+      name="description"
+      content="Satirical League of Legends tilt-relief sanctum. Type a summoner name, pick a Shadow Isles harvest ritual, and let the mist take your tilt."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050a0e'/%3E%3Cpath d='M32 8L46 22V44L32 56L18 44V22L32 8Z' fill='none' stroke='%232de2b3' stroke-width='3'/%3E%3Ccircle cx='32' cy='33' r='8' fill='%232de2b3'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
+      <div class="vignette-overlay" aria-hidden="true"></div>
+
+      <!-- Top Navigation Bar -->
+      <header class="top-bar">
+        <div class="brand">
+          <div class="brand-sigil" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+            </svg>
+          </div>
+          <div>
+            <span class="brand-title">SOUL HARVESTER</span>
+            <span class="brand-sub">Shadow Isles Tilt Sanctum</span>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button
+            type="button"
+            id="open-vault-btn"
+            class="nav-pill"
+            title="Preview supporter cosmetics"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+              <path d="M5 21h14" />
+            </svg>
+            <span>Vault</span>
+          </button>
+
+          <button type="button" id="open-ledger-btn" class="nav-pill">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 7v14" />
+              <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+            </svg>
+            <span id="ledger-count-label">My Souls (0)</span>
+          </button>
+
+          <button
+            type="button"
+            id="mute-btn"
+            class="nav-pill icon-only"
+            aria-label="Mute sound effects"
+            title="Mute SFX"
+          >
+            <svg id="mute-icon-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+              <path d="M16 9a5 5 0 0 1 0 6" />
+              <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+            </svg>
+            <svg id="mute-icon-off" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+              <line x1="22" x2="16" y1="9" y2="15" />
+              <line x1="16" x2="22" y1="9" y2="15" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Sanctum Content -->
+      <main class="sanctum-main">
+        <section class="lantern-column">
+          <div id="lantern-wrap" class="lantern-wrap" style="--lantern-accent: #2de2b3; --pulse-duration: 2.1s;">
+            <div class="lantern-halo" aria-hidden="true"></div>
+            <svg
+              id="lantern-svg"
+              class="lantern-svg"
+              viewBox="0 0 220 280"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
+              aria-label="Shadow Isles Soul Lantern"
+            >
+              <defs>
+                <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#eafffa" />
+                  <stop id="core-stop-mid" offset="35%" stop-color="#2de2b3" />
+                  <stop offset="78%" stop-color="#0d5f54" stop-opacity="0.65" />
+                  <stop offset="100%" stop-color="#051316" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="ironMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#263840" />
+                  <stop offset="50%" stop-color="#121d23" />
+                  <stop offset="100%" stop-color="#091014" />
+                </linearGradient>
+                <linearGradient id="spectralEdge" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop id="edge-stop-top" offset="0%" stop-color="#2de2b3" stop-opacity="0.85" />
+                  <stop offset="100%" stop-color="#134e4a" stop-opacity="0.35" />
+                </linearGradient>
+                <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+                  <feGaussianBlur stdDeviation="7" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- Hanging Chain Links -->
+              <g stroke="#294048" stroke-width="4" stroke-linecap="round">
+                <ellipse cx="110" cy="14" rx="7" ry="11" />
+                <ellipse id="lantern-chain-accent" cx="110" cy="31" rx="5" ry="9" stroke="#2de2b3" stroke-opacity="0.45" stroke-width="2.5" />
+                <circle cx="110" cy="46" r="8" fill="#0b1418" stroke="#36545f" stroke-width="3.5" />
+              </g>
+
+              <!-- Crown Spike & Upper Cap -->
+              <path
+                d="M110 48L130 70L156 80L146 92H74L64 80L90 70L110 48Z"
+                fill="url(#ironMetal)"
+                stroke="url(#spectralEdge)"
+                stroke-width="2"
+              />
+              <path id="lantern-crown-line" d="M84 82H136" stroke="#2de2b3" stroke-opacity="0.6" stroke-width="1.5" />
+
+              <!-- Glass Chamber -->
+              <path
+                id="lantern-glass"
+                d="M74 92L60 148L72 204H148L160 148L146 92H74Z"
+                fill="#061418"
+                fill-opacity="0.86"
+                stroke="#2de2b3"
+                stroke-opacity="0.45"
+                stroke-width="1.8"
+              />
+
+              <!-- Core Soul Orb -->
+              <circle cx="110" cy="148" r="48" fill="url(#coreGlow)" class="lantern-core-pulse" />
+              <circle cx="110" cy="148" r="15" fill="#e6fff9" filter="url(#softGlow)" class="lantern-inner-orb" />
+
+              <!-- Trapped Orbiting Soul Wisps -->
+              <g id="lantern-wisps" filter="url(#softGlow)"></g>
+
+              <!-- Gothic Cage Ribs -->
+              <g stroke="url(#ironMetal)" stroke-width="6" stroke-linecap="round">
+                <path d="M74 92C60 128 60 168 72 204" />
+                <path d="M146 92C160 128 160 168 148 204" />
+                <path d="M96 92C91 128 91 168 96 204" stroke-width="3.5" />
+                <path d="M124 92C129 128 129 168 124 204" stroke-width="3.5" />
+              </g>
+              <g id="lantern-rib-glow" stroke="#2de2b3" stroke-opacity="0.45" stroke-width="1.2">
+                <path d="M74 92C60 128 60 168 72 204" />
+                <path d="M146 92C160 128 160 168 148 204" />
+              </g>
+
+              <!-- Bottom Base & Spike -->
+              <path
+                d="M66 204H154L142 222H78L66 204Z"
+                fill="url(#ironMetal)"
+                stroke="url(#spectralEdge)"
+                stroke-width="2"
+              />
+              <path
+                id="lantern-bottom-spike"
+                d="M88 222H132L110 264L88 222Z"
+                fill="url(#ironMetal)"
+                stroke="#2de2b3"
+                stroke-opacity="0.4"
+                stroke-width="1.5"
+              />
+              <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" filter="url(#softGlow)" />
+            </svg>
+
+            <div class="lantern-counter-pill">
+              <span class="counter-dot"></span>
+              <span id="lantern-counter-text"><strong>0</strong> Souls Sealed</span>
+            </div>
+          </div>
+
+          <!-- Draggable Tilt-O-Meter -->
+          <div class="tilt-meter-card">
+            <div class="tilt-header">
+              <label for="tilt-slider" class="tilt-eyebrow">TILT-O-METER</label>
+              <div class="tilt-status-right">
+                <span id="tilt-readout" class="tilt-value-readout">5/10</span>
+                <span id="tilt-badge" class="tilt-badge tier-mid">Tilted</span>
+              </div>
+            </div>
+
+            <div class="tilt-slider-wrap">
+              <input
+                id="tilt-slider"
+                type="range"
+                min="1"
+                max="10"
+                step="1"
+                value="5"
+                class="tilt-slider tier-mid"
+                style="--tilt-pct: 44.44%;"
+                aria-label="Tilt-O-Meter from 1 to 10"
+              />
+              <div class="tilt-ticks" aria-hidden="true">
+                <span>1</span>
+                <span>5</span>
+                <span>10</span>
+              </div>
+            </div>
+            <p id="tilt-hint" class="tilt-hint">Pinged ? twelve times while dead.</p>
+          </div>
+        </section>
+
+        <!-- Harvest Altar Form -->
+        <section class="altar-column">
+          <div class="altar-card">
+            <div class="altar-intro">
+              <h1>Name the Summoner. Reap Their Soul.</h1>
+              <p>
+                Lost LP to an inting Yasuo or spam-pinging jungler? Seal their Riot ID into the
+                lantern and let the mist take your tilt.
+              </p>
+            </div>
+
+            <form id="reap-form" class="reap-form" novalidate>
+              <div class="field-group">
+                <div class="label-row">
+                  <label for="summoner-input">Target Riot ID or Summoner Name</label>
+                  <button
+                    type="button"
+                    id="sample-name-btn"
+                    class="sample-btn"
+                    title="Fill a sample Riot ID"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="12" height="12" x="2" y="10" rx="2" ry="2" />
+                      <path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6" />
+                      <path d="M6 18h.01" />
+                      <path d="M10 14h.01" />
+                      <path d="M15 6h.01" />
+                      <path d="M18 9h.01" />
+                    </svg>
+                    <span>Sample Name</span>
+                  </button>
+                </div>
+
+                <div id="summoner-input-wrap" class="input-wrap">
+                  <input
+                    id="summoner-input"
+                    type="text"
+                    maxlength="42"
+                    placeholder="e.g. xXMidOrFeedXx #NA1"
+                    autocomplete="off"
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="offense-input">Crime Against Your LP (optional)</label>
+                <input
+                  id="offense-input"
+                  type="text"
+                  maxlength="54"
+                  class="secondary-input"
+                  placeholder="Optional note (e.g. Smited my cannon minion)"
+                />
+                <div id="offense-pills" class="offense-pills"></div>
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">Choose Your Harvest Ritual</span>
+                <div id="ritual-grid" class="ritual-grid"></div>
+              </div>
+
+              <button type="submit" id="reap-submit-btn" class="reap-cta-btn" style="--cta-accent: #2de2b3;">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m12.5 17-.5-1-.5 1h1z" />
+                  <path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z" />
+                  <circle cx="15" cy="12" r="1" />
+                  <circle cx="9" cy="12" r="1" />
+                </svg>
+                <span>HARVEST SOUL</span>
+              </button>
+            </form>
+          </div>
+        </section>
+      </main>
+
+      <footer class="sanctum-footer">
+        <span>
+          Satirical League of Legends stress-relief fan project &middot; 100% client-side, not
+          affiliated with Riot Games, zero real-world harm, only LP vibes harvested.
+        </span>
+      </footer>
+    </div>
+
+    <!-- Reap Ritual Stage Modal -->
+    <div id="reap-overlay" class="reap-overlay hidden" role="dialog" aria-modal="true" aria-label="Soul harvest ritual">
+      <div id="reap-backdrop" class="reap-backdrop"></div>
+      <div id="reap-stage-card" class="reap-stage-card"></div>
+    </div>
+
+    <!-- My Souls Drawer -->
+    <div id="ledger-backdrop" class="drawer-backdrop hidden">
+      <aside id="ledger-drawer" class="ledger-drawer" role="dialog" aria-label="My Souls Ledger">
+        <div class="drawer-header">
+          <div>
+            <h3>My Souls</h3>
+            <p class="drawer-sub">Sealed locally in your lantern</p>
+          </div>
+          <button type="button" id="close-ledger-btn" class="icon-btn" aria-label="Close My Souls">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="ledger-body" class="ledger-body"></div>
+      </aside>
+    </div>
+
+    <!-- Sanctum Vault Preview Modal -->
+    <div id="vault-backdrop" class="modal-backdrop hidden">
+      <div id="vault-modal" class="vault-modal" role="dialog" aria-modal="true" aria-label="Sanctum Vault Preview">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <svg class="gold-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+              <path d="M5 21h14" />
+            </svg>
+            <div>
+              <h3>Sanctum Vault</h3>
+              <p>Future supporter cosmetics &amp; finisher packs</p>
+            </div>
+          </div>
+          <button type="button" id="close-vault-btn" class="icon-btn" aria-label="Close Vault">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="vault-grid" class="vault-grid"></div>
+
+        <p class="vault-footnote">
+          Concept preview for future supporter cosmetics &amp; finisher unlocks. Core soul reaping stays 100% free.
+        </p>
+      </div>
+    </div>
+
+    <script defer src="./js/data.js"></script>
+    <script defer src="./js/audio.js"></script>
+    <script defer src="./js/mistCanvas.js"></script>
+    <script defer src="./js/lantern.js"></script>
+    <script defer src="./js/reapStage.js"></script>
+    <script defer src="./js/ledger.js"></script>
+    <script defer src="./js/app.js"></script>
+  </body>
+</html>

@@ -42,6 +42,10 @@ input {
   color: inherit;
 }
 
+.hidden {
+  display: none !important;
+}
+
 .app-shell {
   position: relative;
   min-height: 100vh;
@@ -1272,103 +1276,7 @@ input {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 14px;
-}
-
-.ledger-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.ledger-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(4, 10, 14, 0.72);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.16s;
-}
-
-.ledger-tab:hover {
-  color: var(--text-primary);
-  border-color: var(--border-bright);
-}
-
-.ledger-tab.active {
-  background: rgba(45, 226, 179, 0.16);
-  border-color: var(--accent-teal);
-  color: #ffffff;
-}
-
-.global-search-wrap {
-  position: relative;
-  margin-bottom: 12px;
-}
-
-.global-search-wrap .search-icon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-muted);
-  pointer-events: none;
-}
-
-.global-search-wrap input {
-  width: 100%;
-  padding: 9px 12px 9px 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(4, 10, 14, 0.85);
-  color: var(--text-primary);
-  font-size: 0.84rem;
-  outline: none;
-}
-
-.global-search-wrap input:focus {
-  border-color: var(--accent-teal);
-}
-
-.ledger-rank-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.rank-badge {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.rank-badge.top-1 {
-  background: rgba(250, 204, 21, 0.2);
-  color: #fde047;
-}
-
-.rank-badge.top-2 {
-  background: rgba(226, 232, 240, 0.18);
-  color: #e2e8f0;
-}
-
-.rank-badge.top-3 {
-  background: rgba(200, 109, 59, 0.24);
-  color: #fdba74;
+  margin-bottom: 16px;
 }
 
 .drawer-header h3,
@@ -1401,6 +1309,13 @@ input {
 .icon-btn:hover {
   color: var(--text-primary);
   border-color: var(--border-bright);
+}
+
+.ledger-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .ledger-empty {

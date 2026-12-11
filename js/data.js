@@ -1,0 +1,178 @@
+(function (ns) {
+  'use strict';
+
+  ns.RITUALS = [
+    {
+      id: 'lantern',
+      name: 'Banish to Lantern',
+      shortLabel: 'Lantern',
+      tagline: 'Drag their soul in chains & seal it inside the lantern.',
+      verdict: 'SEALED IN THE LANTERN',
+      calmQuote: 'Their soul is locked behind emerald glass. They cannot int your next lobby.',
+      accent: '#2de2b3',
+      durationMs: 2800,
+    },
+    {
+      id: 'shatter',
+      name: 'Soul Shatter',
+      shortLabel: 'Shatter',
+      tagline: 'Bisect their spectral form with a crimson scythe arc.',
+      verdict: 'SOUL SHATTERED',
+      calmQuote: 'Reduced to harmless mist. Take a breath — the grey screen is over.',
+      accent: '#ef4444',
+      durationMs: 2600,
+    },
+    {
+      id: 'iron_curse',
+      name: 'Iron IV Curse',
+      shortLabel: 'Iron IV',
+      tagline: 'Stamp rusted demotion runes and sink their aura to the abyss.',
+      verdict: 'CURSED: ETERNAL IRON IV',
+      calmQuote: 'The Shadow Isles have judged their macro. Queue with peace in your heart.',
+      accent: '#c86d3b',
+      durationMs: 2700,
+    },
+    {
+      id: 'perma_mute',
+      name: 'Perma-Mute Seal',
+      shortLabel: 'Perma-Mute',
+      tagline: 'Bind their ? pings in iron shackles and void silence.',
+      verdict: 'SILENCED FOR ETERNITY',
+      calmQuote: 'Not a single ? ping remains. Enjoy the quiet.',
+      accent: '#38bdf8',
+      durationMs: 2600,
+    },
+  ];
+
+  ns.OFFENSE_TAGS = [
+    '0/10 Powerspike',
+    'Pings ? 20x',
+    'Never Rotates',
+    'Stole Cannon',
+    'FF@15 Merchant',
+    'Blames Jungler',
+    'First-Time Ranked',
+    'AFK Under Tower',
+  ];
+
+  ns.SAMPLE_TARGETS = [
+    'xXMidOrFeedXx #NA1',
+    'Yasuo010Spike #EUW',
+    'TaxingYourCannon #KR',
+    'FfAt15Enjoyer #NA1',
+    'PingMissingOnly #EUNE',
+  ];
+
+  ns.SANCTUM_COSMETICS = [
+    {
+      id: 'blood-moon',
+      name: 'Blood Moon Lantern',
+      tier: 'Mythic Skin Preview',
+      price: '$2.99',
+      description: 'Crimson mist, blood-ink chains, and a deep demonic gong on every reap.',
+      swatch: '#fb7185',
+    },
+    {
+      id: 'prestige-gold',
+      name: 'Prestige Soul Sovereign',
+      tier: 'Supporter Bundle',
+      price: '$4.99',
+      description: 'Gilded obsidian lantern, golden scythe trail, and Double-Reap combo finisher.',
+      swatch: '#facc15',
+    },
+    {
+      id: 'custom-packs',
+      name: 'Announcer & Voice Pack',
+      tier: 'Audio Add-on',
+      price: '$1.99',
+      description: 'Unlock custom voice lines and extra metallic chain / shatter variations.',
+      swatch: '#2de2b3',
+    },
+  ];
+
+  ns.getTiltMeta = function getTiltMeta(level) {
+    if (level <= 2) {
+      return {
+        level,
+        label: 'Simmering',
+        hint: 'One missed cannon away from snapping.',
+        tier: 'low',
+      };
+    }
+    if (level <= 4) {
+      return {
+        level,
+        label: 'Annoyed',
+        hint: 'Support just auto-attacked the wave again.',
+        tier: 'low',
+      };
+    }
+    if (level <= 6) {
+      return {
+        level,
+        label: 'Tilted',
+        hint: 'Pinged ? twelve times while dead.',
+        tier: 'mid',
+      };
+    }
+    if (level <= 8) {
+      return {
+        level,
+        label: 'Feral',
+        hint: 'Staring at a 45-second grey screen.',
+        tier: 'high',
+      };
+    }
+    return {
+      level,
+      label: 'Chat Restricted',
+      hint: 'Maximum Shadow Isles fury. Harvest now.',
+      tier: 'max',
+    };
+  };
+
+  ns.getRitualIconSvg = function getRitualIconSvg(id, size) {
+    var s = size || 18;
+    switch (id) {
+      case 'lantern':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>' +
+          '</svg>'
+        );
+      case 'shatter':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="m12.5 17-.5-1-.5 1h1z"/>' +
+          '<path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/>' +
+          '<circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>' +
+          '</svg>'
+        );
+      case 'iron_curse':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>' +
+          '<path d="M12 8v4"/><path d="M12 16h.01"/>' +
+          '</svg>'
+        );
+      case 'perma_mute':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>' +
+          '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>' +
+          '</svg>'
+        );
+      default:
+        return '';
+    }
+  };
+
+  ns.escapeHtml = function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  };
+})((window.SoulHarvester = window.SoulHarvester || {}));

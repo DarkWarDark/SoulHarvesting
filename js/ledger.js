@@ -1,0 +1,235 @@
+(function (ns) {
+  'use strict';
+
+  var STORAGE_KEY = 'soul_harvester_ledger_v1';
+
+  function formatRelativeTime(ts) {
+    var diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return 'just now';
+    var diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return diffMin + 'm ago';
+    var diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return diffHr + 'h ago';
+    return Math.floor(diffHr / 24) + 'd ago';
+  }
+
+  function LedgerController(callbacks) {
+    this.backdrop = document.getElementById('ledger-backdrop');
+    this.drawer = document.getElementById('ledger-drawer');
+    this.body = document.getElementById('ledger-body');
+    this.countLabel = document.getElementById('ledger-count-label');
+    this.closeBtn = document.getElementById('close-ledger-btn');
+    this.callbacks = callbacks || {};
+    this.souls = this.load();
+
+    var self = this;
+    if (this.backdrop) {
+      this.backdrop.addEventListener('click', function (e) {
+        if (e.target === self.backdrop) {
+          self.close();
+        }
+      });
+    }
+    if (this.closeBtn) {
+      this.closeBtn.addEventListener('click', function () {
+        self.close();
+      });
+    }
+  }
+
+  LedgerController.prototype.load = function () {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  };
+
+  LedgerController.prototype.save = function () {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.souls));
+    } catch (_err) {
+      // Ignore storage quota errors
+    }
+  };
+
+  LedgerController.prototype.getTotalReaps = function () {
+    return this.souls.reduce(function (acc, item) {
+      return acc + (item.count || 1);
+    }, 0);
+  };
+
+  LedgerController.prototype.record = function (name, ritualId, offense) {
+    var normalized = name.toLowerCase();
+    var existingIdx = -1;
+    for (var i = 0; i < this.souls.length; i++) {
+      if (this.souls[i].name.toLowerCase() === normalized) {
+        existingIdx = i;
+        break;
+      }
+    }
+
+    if (existingIdx >= 0) {
+      var existing = this.souls[existingIdx];
+      this.souls.splice(existingIdx, 1);
+      this.souls.unshift({
+        id: existing.id,
+        name: name,
+        ritualId: ritualId,
+        offense: offense || existing.offense,
+        count: (existing.count || 1) + 1,
+        lastReapedAt: Date.now(),
+      });
+    } else {
+      this.souls.unshift({
+        id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        name: name,
+        ritualId: ritualId,
+        offense: offense || '',
+        count: 1,
+        lastReapedAt: Date.now(),
+      });
+    }
+
+    this.save();
+    this.syncCountBadge();
+    if (this.isOpen()) {
+      this.render();
+    }
+  };
+
+  LedgerController.prototype.release = function (id) {
+    this.souls = this.souls.filter(function (item) {
+      return item.id !== id;
+    });
+    this.save();
+    this.syncCountBadge();
+    this.render();
+    if (this.callbacks.onChange) this.callbacks.onChange();
+  };
+
+  LedgerController.prototype.clearAll = function () {
+    this.souls = [];
+    this.save();
+    this.syncCountBadge();
+    this.render();
+    if (this.callbacks.onChange) this.callbacks.onChange();
+  };
+
+  LedgerController.prototype.syncCountBadge = function () {
+    if (this.countLabel) {
+      this.countLabel.textContent = 'My Souls (' + this.souls.length + ')';
+    }
+  };
+
+  LedgerController.prototype.isOpen = function () {
+    return this.backdrop && !this.backdrop.classList.contains('hidden');
+  };
+
+  LedgerController.prototype.open = function () {
+    this.render();
+    if (this.backdrop) {
+      this.backdrop.classList.remove('hidden');
+    }
+  };
+
+  LedgerController.prototype.close = function () {
+    if (this.backdrop) {
+      this.backdrop.classList.add('hidden');
+    }
+  };
+
+  LedgerController.prototype.render = function () {
+    if (!this.body) return;
+    var self = this;
+
+    if (this.souls.length === 0) {
+      this.body.innerHTML =
+        '<div class="ledger-empty">' +
+        ns.getRitualIconSvg('lantern', 28) +
+        '  <p>Your lantern is hungry.</p>' +
+        '  <span>Enter a tilted teammate&apos;s Riot ID and reap their soul to seal it here.</span>' +
+        '</div>';
+      return;
+    }
+
+    var itemsHtml = this.souls
+      .map(function (entry) {
+        var ritualMeta =
+          ns.RITUALS.find(function (r) {
+            return r.id === entry.ritualId;
+          }) || ns.RITUALS[0];
+
+        var repeatBadge =
+          entry.count > 1 ? '<span class="repeat-badge">&times;' + entry.count + '</span>' : '';
+        var offenseHtml = entry.offense
+          ? '<span class="offense-note">' + ns.escapeHtml(entry.offense) + '</span>'
+          : '';
+
+        return (
+          '<div class="ledger-item" style="--item-accent:' + ritualMeta.accent + '">' +
+          '  <div class="ledger-item-top">' +
+          '    <span class="ledger-name">' + ns.escapeHtml(entry.name) + '</span>' +
+          repeatBadge +
+          '  </div>' +
+          '  <div class="ledger-meta">' +
+          '    <span class="ritual-pill">' + ns.escapeHtml(ritualMeta.shortLabel) + '</span>' +
+          offenseHtml +
+          '    <span class="time-ago">' + formatRelativeTime(entry.lastReapedAt) + '</span>' +
+          '  </div>' +
+          '  <div class="ledger-actions">' +
+          '    <button type="button" class="mini-btn accent" data-action="rereap" data-id="' + ns.escapeHtml(entry.id) + '" title="Harvest again">' +
+          '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>' +
+          '      <span>Re-Reap</span>' +
+          '    </button>' +
+          '    <button type="button" class="mini-btn" data-action="release" data-id="' + ns.escapeHtml(entry.id) + '" title="Forgive and release soul">' +
+          '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>' +
+          '      <span>Release</span>' +
+          '    </button>' +
+          '  </div>' +
+          '</div>'
+        );
+      })
+      .join('');
+
+    this.body.innerHTML =
+      '<div class="ledger-list">' +
+      itemsHtml +
+      '</div>' +
+      '<div class="drawer-footer">' +
+      '  <button type="button" id="clear-all-souls-btn" class="btn-danger-ghost">' +
+      '    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' +
+      '    <span>Release All Souls</span>' +
+      '  </button>' +
+      '</div>';
+
+    this.body.querySelectorAll('[data-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var action = btn.getAttribute('data-action');
+        if (action === 'release') {
+          self.release(id);
+        } else if (action === 'rereap') {
+          var found = self.souls.find(function (s) {
+            return s.id === id;
+          });
+          if (found && self.callbacks.onReReap) {
+            self.callbacks.onReReap(found);
+          }
+        }
+      });
+    });
+
+    var clearBtn = document.getElementById('clear-all-souls-btn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        self.clearAll();
+      });
+    }
+  };
+
+  ns.LedgerController = LedgerController;
+})((window.SoulHarvester = window.SoulHarvester || {}));
