@@ -10,9 +10,10 @@ SoulHarvesting/
 ├── styles.css             # Dark obsidian theme, 4 ritual animations & responsive layout
 ├── functions/
 │   └── api/
-│       └── daily.js       # Cloudflare Pages Function for global daily harvest counter (KV)
+│       ├── daily.js       # Cloudflare Pages Function for global daily harvest counter (KV)
+│       └── reaps.js       # Cloudflare Pages Function for "who reaped whom" profile history (KV)
 ├── js/
-│   ├── data.js            # Ritual definitions, crime pills, tilt tiers, Soul Shield config & cosmetics
+│   ├── data.js            # Ritual definitions, crime pills, tilt tiers, Soul Shield config & reaper ranks
 │   ├── soulStore.js       # Storage/backend adapter (localStorage offline + remote HTTP/Cloudflare/Supabase ready)
 │   ├── soulShield.js      # Riot ID validation, client rate limiting & fixed 20h Soul Shield registry
 │   ├── share.js           # OP.GG profile URL builder & shareable harvest receipt helpers
@@ -21,6 +22,7 @@ SoulHarvesting/
 │   ├── lantern.js         # Interactive SVG Soul Lantern & orbiting wisps
 │   ├── reapStage.js       # 4 bespoke ritual animations + calm-down exhale screen
 │   ├── ledger.js          # localStorage-backed "My Souls" drawer
+│   ├── profile.js         # Sanctum Profile modal: Riot ID sign-in, Who Reaped Me, Blood Feuds & revenge
 │   └── app.js             # App wiring & event handlers
 ├── .vs/launch.vs.json     # Visual Studio 2026 F5 browser preview launcher
 └── Open-VisualStudio.exe  # Double-click to open this folder in Visual Studio 2026
@@ -47,6 +49,16 @@ SoulHarvesting/
   2. In your Cloudflare Pages project, open **Settings → Functions → KV namespace bindings** and add variable name `SOUL_KV` pointing to that namespace.
   3. Redeploy — `functions/api/daily.js` (`/api/daily`) will automatically serve and increment the shared global daily counter across all visitors.
 - When running locally or before `SOUL_KV` is bound, it seamlessly falls back to `localStorage` (`soul_harvester_daily_v1`) with the same `03:00 UTC` daily reset.
+
+## Sanctum Profile & Blood Feuds
+
+- Click **Sign In** in the top bar to claim your Riot ID (`GameName#TAG`) and server shard — no password or Riot OAuth needed.
+- Every harvest records who reaped whom locally (`soul_harvester_reap_graph_v1`) and syncs globally via `functions/api/reaps.js` (`/api/reaps`) using the same `SOUL_KV` Cloudflare KV binding.
+- Inside **Sanctum Profile**, view:
+  - **Who Reaped Me** (with a 1-click **Reap Back** revenge button and top-bar incoming badge)
+  - **Souls I Reaped** (with Reaper Rank titles from *Wandering Wisp* to *Lord of the Black Mist*)
+  - **Blood Feuds** (mutual rivalry scorecards whenever two summoners have reaped each other)
+- Signed-in reaper attribution also appears in **Vault Soul Ward** lookups, the **Soul Shielded** screen, **Blood Feud Revenge** callouts on the calm-down screen, and shareable **Harvest Receipts**.
 
 ## Deploying to Cloudflare Pages
 

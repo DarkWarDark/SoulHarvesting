@@ -2334,6 +2334,439 @@ a.mini-btn {
   to { transform: translateX(0); }
 }
 
+/* Sanctum Profile & Blood Feud Styles */
+.profile-pill.signed-in {
+  border-color: color-mix(in srgb, var(--accent-teal) 45%, transparent);
+  background: rgba(11, 30, 34, 0.88);
+}
+
+.profile-nav-label {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.25);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  color: #fecdd3;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.profile-modal {
+  max-width: 660px;
+  max-height: min(88vh, 760px);
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-accent-icon {
+  color: var(--accent-teal);
+}
+
+.profile-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.profile-signin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.profile-signin-hero {
+  text-align: center;
+  padding: 8px 10px 4px;
+}
+
+.profile-sigil-orb {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, rgba(45, 226, 179, 0.22), rgba(7, 17, 22, 0.92));
+  border: 1px solid var(--border-bright);
+  color: var(--accent-teal);
+  box-shadow: 0 0 24px rgba(45, 226, 179, 0.22);
+}
+
+.profile-signin-hero h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+}
+
+.profile-signin-hero p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.profile-signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(5, 13, 17, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.profile-signin-form label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.profile-submit-btn {
+  justify-content: center;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.profile-perks {
+  margin: 0;
+  padding: 12px 16px 12px 30px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.profile-perks strong {
+  color: var(--text-primary);
+}
+
+/* Signed-In Identity Banner */
+.profile-identity-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ritual-accent) 12%, rgba(5, 13, 17, 0.92)),
+    rgba(5, 13, 17, 0.92)
+  );
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 14px;
+}
+
+.profile-id-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.profile-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.96rem;
+  letter-spacing: 0.06em;
+  color: var(--accent-cyan);
+  background: linear-gradient(145deg, rgba(45, 226, 179, 0.24), rgba(6, 16, 20, 0.95));
+  border: 1px solid var(--border-bright);
+}
+
+.profile-id-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.profile-riot-id {
+  font-family: var(--font-mono);
+  font-size: 0.98rem;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.profile-badges-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.profile-id-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reaper-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(45, 226, 179, 0.14);
+  border: 1px solid rgba(45, 226, 179, 0.35);
+  color: var(--accent-teal);
+}
+
+.reaper-rank-badge.tier-reaper,
+.reaper-rank-badge.tier-lord {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.42);
+  color: var(--accent-gold);
+}
+
+/* Stats Grid */
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.profile-stat-card {
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: rgba(7, 17, 22, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stat-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stat-val.danger {
+  color: var(--danger-rose);
+}
+
+.stat-val.feud {
+  color: #f87171;
+}
+
+.stat-val.stat-small {
+  font-size: 0.78rem;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-nemesis-name {
+  color: #fda4af;
+}
+
+/* Profile Tabs */
+.profile-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.profile-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s;
+}
+
+.profile-tab:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.profile-tab.active {
+  background: color-mix(in srgb, var(--ritual-accent) 16%, transparent);
+  border-color: var(--border-bright);
+  color: var(--text-primary);
+}
+
+.tab-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.profile-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.profile-event-item {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(11, 24, 29, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--item-accent, var(--accent-teal));
+}
+
+.profile-event-item.is-feud {
+  border-left-color: #ef4444;
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.08), rgba(11, 24, 29, 0.9) 42%);
+}
+
+.profile-event-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.profile-event-who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.feud-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.52);
+  color: #fecaca;
+}
+
+.feud-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.feud-score strong {
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+}
+
+.feud-verdict {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fca5a5;
+}
+
+.mini-btn.revenge-btn {
+  border-color: rgba(248, 113, 113, 0.48);
+  background: rgba(239, 68, 68, 0.14);
+  color: #fecaca;
+}
+
+.mini-btn.revenge-btn:hover {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(248, 113, 113, 0.8);
+  color: #ffffff;
+}
+
+.profile-empty {
+  padding: 28px 18px;
+  text-align: center;
+  border-radius: 14px;
+  background: rgba(5, 13, 17, 0.6);
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  color: var(--text-secondary);
+}
+
+.profile-empty p {
+  margin: 0 0 6px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.profile-empty span {
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.registry-name-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.revenge-callout {
+  margin-bottom: 12px;
+}
+
 /* Responsive */
 @media (max-width: 940px) {
   .sanctum-main {
@@ -2374,5 +2807,13 @@ a.mini-btn {
   .ritual-grid,
   .vault-grid {
     grid-template-columns: 1fr;
+  }
+
+  .profile-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-nav-label {
+    max-width: 92px;
   }
 }

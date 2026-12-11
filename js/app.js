@@ -77,6 +77,29 @@
     var mistCanvas = new ns.MistCanvasController(document.getElementById('mist-canvas'));
     var lantern = new ns.LanternController();
 
+    var profile = new ns.ProfileController({
+      store: soulStore,
+      getCurrentRegion: function () {
+        return state.region;
+      },
+      onProfileChange: function (activeProfile) {
+        if (activeProfile && activeProfile.region) {
+          setRegion(activeProfile.region);
+        }
+      },
+      onReapTarget: function (target) {
+        if (!target || !target.riotId) return;
+        summonerInput.value = target.riotId;
+        if (target.region) setRegion(target.region);
+        if (target.offense) {
+          offenseInput.value = target.offense;
+          renderOffensePills();
+        }
+        showReapFeedback('');
+        summonerInput.focus();
+      },
+    });
+
     function getSelectedRitual() {
       return (
         ns.RITUALS.find(function (r) {
@@ -324,10 +347,11 @@
       var cleanName = rawName.trim();
       var cleanOffense = ns.sanitizeCrime ? ns.sanitizeCrime(rawOffense) : rawOffense.trim();
       var region = state.region;
+      var activeProfile = profile.getProfile();
 
       // Soul Shield gate: validate input, enforce rate limit & 20h cooldown via store adapter.
       shield
-        .tryReap(cleanName, ritualObj.id, cleanOffense, region)
+        .tryReap(cleanName, ritualObj.id, cleanOffense, region, activeProfile)
         .then(function (attempt) {
           syncRegistryModeBadge();
           if (!attempt.ok) {
@@ -338,6 +362,7 @@
                 status: attempt.status,
                 ritual: ritualObj,
                 quip: pickShieldQuip(),
+                viewerKey: activeProfile ? activeProfile.key : null,
               });
               syncLantern();
             } else if (attempt.reason === 'rate_limited') {
@@ -351,12 +376,21 @@
           }
 
           var displayName = attempt.record.riotId;
+          var isRevenge = Boolean(activeProfile && profile.hasBeenReapedBy(attempt.record.key));
           state.isReaping = true;
 
           ns.audio.playRitual(ritualObj.id, state.tiltValue);
           mistCanvas.triggerBurst(ritualObj.id);
           ledger.record(displayName, ritualObj.id, cleanOffense, region);
           soulStore.incrementDailyCount().then(applyDailyPayload);
+          profile.recordHarvest({
+            targetKey: attempt.record.key,
+            targetRiotId: displayName,
+            targetRegion: region,
+            ritualId: ritualObj.id,
+            crime: cleanOffense,
+            timestamp: attempt.record.reapedAt,
+          });
           syncLantern();
 
           reapStage.start({
@@ -365,12 +399,16 @@
             ritual: ritualObj,
             tilt: ns.getTiltMeta(state.tiltValue),
             region: region,
+            reaperRiotId: activeProfile ? activeProfile.riotId : null,
+            isRevenge: isRevenge,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
               crime: cleanOffense,
               ritual: ritualObj,
               tiltLevel: state.tiltValue,
               region: region,
+              reaperRiotId: activeProfile ? activeProfile.riotId : null,
+              isRevenge: isRevenge,
             }),
           });
         })
@@ -480,11 +518,18 @@
             }) || null;
           var recRegion = ns.getRegion(rec.region);
           var opggHtml = ns.opggButtonHtml(recRegion ? recRegion.id : state.region, rec.riotId);
+          var isFeud = profile.isBloodFeudWith(rec.key);
+          var claimedByHtml = rec.lastReaperRiotId
+            ? ns.escapeHtml(rec.lastReaperRiotId)
+            : '<span class="muted">Anonymous Reaper</span>';
 
           registryResultEl.innerHTML =
             '<div class="registry-card ' + (shielded ? 'status-shielded' : 'status-vulnerable') + '">' +
             '  <div class="registry-card-top">' +
-            '    <span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span>' +
+            '    <div class="registry-name-group">' +
+            '      <span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span>' +
+            (isFeud ? '      <span class="feud-badge">Blood Feud</span>' : '') +
+            '    </div>' +
             (shielded
               ? '    <span class="status-chip shielded">Warded &middot; Shield Active</span>'
               : '    <span class="status-chip vulnerable">Exposed &middot; Vulnerable</span>') +
@@ -499,6 +544,7 @@
             '    <div><dt>Last Claimed</dt><dd>' + formatTimeAgo(rec.reapedAt) + '</dd></div>' +
             '    <div><dt>Last Ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '—') + '</dd></div>' +
             '    <div><dt>Realm</dt><dd>' + ns.escapeHtml(recRegion ? recRegion.label : '—') + '</dd></div>' +
+            '    <div class="wide"><dt>Claimed By</dt><dd>' + claimedByHtml + '</dd></div>' +
             '    <div class="wide"><dt>Logged Transgression</dt><dd>' + (rec.lastCrime ? ns.escapeHtml(rec.lastCrime) : '<span class="muted">Unspoken</span>') + '</dd></div>' +
             '  </dl>' +
             '  <div class="registry-actions">' +
@@ -639,7 +685,9 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (!vaultBackdrop.classList.contains('hidden')) {
+      if (profile.isOpen()) {
+        profile.close();
+      } else if (!vaultBackdrop.classList.contains('hidden')) {
         closeVault();
       } else if (ledger.isOpen()) {
         ledger.close();

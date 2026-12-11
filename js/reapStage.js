@@ -122,6 +122,13 @@
     var ritual = data.ritual;
     var safeName = ns.escapeHtml(rec.riotId);
     var reapsLabel = rec.reapCount === 1 ? 'once' : rec.reapCount + ' times';
+    var claimedByText = '';
+    if (rec.lastReaperRiotId) {
+      var bySelf = data.viewerKey && rec.lastReaperKey && data.viewerKey === rec.lastReaperKey;
+      claimedByText = bySelf
+        ? ' &middot; last sealed by <strong>you</strong>'
+        : ' &middot; last sealed by <strong>' + ns.escapeHtml(rec.lastReaperRiotId) + '</strong>';
+    }
     var crimeHtml = rec.lastCrime
       ? '<div class="plate-offense">Transgression: ' + ns.escapeHtml(rec.lastCrime) + '</div>'
       : '';
@@ -157,7 +164,7 @@
         '</div>' +
         '<div class="calm-panel">' +
         '  <p class="calm-quote">' + ns.escapeHtml(data.quip) + '</p>' +
-        '  <p class="calm-sub">Claimed <strong>' + reapsLabel + '</strong> &middot; the lantern holds this spirit fast until the ward fades.</p>' +
+        '  <p class="calm-sub">Claimed <strong>' + reapsLabel + '</strong>' + claimedByText + ' &middot; the lantern holds this spirit fast until the ward fades.</p>' +
         '  <div class="calm-actions">' +
         '    <button type="button" id="shield-pick-another" class="btn-primary">' +
         '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>' +
@@ -442,8 +449,13 @@
           ? 'Even the Shadow Isles laughed at <strong>' + tilt.level + '/10</strong> tilt &middot; Take one slow breath before you queue again.'
           : 'Tilt released from <strong>' + ns.escapeHtml(tilt.label) + ' (' + tilt.level + '/10)</strong> &middot; Take one slow breath before you queue again.';
 
+      var revengeBadge = this.currentReap.isRevenge
+        ? '<div class="revenge-callout"><span class="feud-badge">Blood Feud &middot; Revenge Claimed</span></div>'
+        : '';
+
       bottomHtml =
         '<div class="calm-panel">' +
+        revengeBadge +
         '  <div class="breath-guide">' +
         '    <div class="breath-ring"></div>' +
         '    <svg class="breath-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg>' +
