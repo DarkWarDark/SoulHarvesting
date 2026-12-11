@@ -238,7 +238,7 @@
             <form id="reap-form" class="reap-form" novalidate>
               <div class="field-group">
                 <div class="label-row">
-                  <label for="summoner-input">Target Riot ID or Summoner Name</label>
+                  <label for="summoner-input">Target Riot ID &amp; Server</label>
                   <button
                     type="button"
                     id="sample-name-btn"
@@ -257,14 +257,17 @@
                   </button>
                 </div>
 
-                <div id="summoner-input-wrap" class="input-wrap">
-                  <input
-                    id="summoner-input"
-                    type="text"
-                    maxlength="42"
-                    placeholder="e.g. xXMidOrFeedXx #NA1"
-                    autocomplete="off"
-                  />
+                <div class="riot-id-row">
+                  <div id="summoner-input-wrap" class="input-wrap">
+                    <input
+                      id="summoner-input"
+                      type="text"
+                      maxlength="42"
+                      placeholder="e.g. xXMidOrFeedXx #NA1"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <select id="region-select" class="region-select" aria-label="Server region" title="Server region"></select>
                 </div>
               </div>
 
@@ -362,10 +365,10 @@
               <h4 id="registry-title">Soul Registry Lookup</h4>
               <p>Check if a Riot ID is shielded before you sharpen the scythe. Exact matches only &mdash; no hall of shame.</p>
             </div>
-            <label class="registry-cooldown" for="shield-cooldown-select">
+            <span class="registry-cooldown" title="Every reaped soul is protected for 20 hours">
               <span>Soul Shield</span>
-              <select id="shield-cooldown-select" aria-label="Soul Shield cooldown window"></select>
-            </label>
+              <strong>20h per soul</strong>
+            </span>
           </div>
 
           <form id="registry-search-form" class="registry-search" role="search" novalidate>
@@ -400,6 +403,7 @@
 
     <script defer src="./js/data.js"></script>
     <script defer src="./js/soulShield.js"></script>
+    <script defer src="./js/share.js"></script>
     <script defer src="./js/audio.js"></script>
     <script defer src="./js/mistCanvas.js"></script>
     <script defer src="./js/lantern.js"></script>
