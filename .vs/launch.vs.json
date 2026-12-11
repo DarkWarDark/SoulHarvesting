@@ -1,0 +1,15 @@
+{
+  "version": "0.2.1",
+  "defaults": {},
+  "configurations": [
+    {
+      "type": "default",
+      "name": "Run Soul Harvester (Full Stack)",
+      "project": "backend\\.venv\\Scripts\\python.exe",
+      "args": [
+        "run_app.py"
+      ],
+      "currentDir": "${workspaceRoot}"
+    }
+  ]
+}
