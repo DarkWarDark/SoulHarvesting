@@ -63,12 +63,48 @@
     'PingMissingOnly #EUNE',
   ];
 
-  // Soul Shield: anti-spam cooldown for re-reaping the exact same Riot ID
+  // Soul Shield: fixed anti-spam cooldown for re-reaping the exact same Riot ID
   ns.SOUL_SHIELD = {
-    defaultCooldownHours: 6,
-    cooldownOptions: [1, 6, 12, 24],
+    cooldownHours: 20,
     retentionDays: 90,
   };
+
+  // Canonical public link used in shareable receipts
+  ns.SITE_URL = 'https://soulharvesting.pages.dev';
+
+  // Server shards. `opgg` is the region slug used in OP.GG summoner URLs.
+  ns.REGIONS = [
+    { id: 'euw', label: 'EUW', opgg: 'euw' },
+    { id: 'na', label: 'NA', opgg: 'na' },
+    { id: 'eune', label: 'EUNE', opgg: 'eune' },
+    { id: 'kr', label: 'KR', opgg: 'kr' },
+    { id: 'br', label: 'BR', opgg: 'br' },
+    { id: 'lan', label: 'LAN', opgg: 'lan' },
+    { id: 'las', label: 'LAS', opgg: 'las' },
+    { id: 'oce', label: 'OCE', opgg: 'oce' },
+    { id: 'tr', label: 'TR', opgg: 'tr' },
+    { id: 'jp', label: 'JP', opgg: 'jp' },
+    { id: 'ru', label: 'RU', opgg: 'ru' },
+  ];
+  ns.DEFAULT_REGION = 'euw';
+
+  ns.getRegion = function getRegion(id) {
+    var key = String(id || '').toLowerCase();
+    return (
+      ns.REGIONS.find(function (r) {
+        return r.id === key;
+      }) || null
+    );
+  };
+
+  // Shareable receipt one-liners. Tokens: {name} {crime} {ritual} {tilt} {region} {hours} {url}
+  ns.RECEIPT_TEMPLATES = [
+    '\u{1F56F}\uFE0F Sealed {name} ({region}) in the Soul Lantern for "{crime}". Tilt {tilt}/10 \u2192 0. Shielded {hours}h. {url}',
+    '\u2620\uFE0F {name} ({region}) just got {ritual}\u2019d for "{crime}". My LP grieves, my soul is at peace. {url}',
+    '\u{1F47B} Receipt: 1x soul of {name} ({region}), harvested via {ritual}. Crime: "{crime}". No refunds for {hours}h. {url}',
+    '\u26D3\uFE0F Thresh has a new lantern roommate: {name} ({region}). Charges: "{crime}". {url}',
+  ];
+  ns.RECEIPT_NO_CRIME = 'crimes too heinous to type';
 
   ns.SHIELD_QUIPS = [
     'This soul is already rattling around in the lantern. Thresh says one per customer.',

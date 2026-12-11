@@ -1621,15 +1621,16 @@ input {
   color: #c4b5fd;
 }
 
-.registry-cooldown select {
-  padding: 6px 10px;
+.registry-cooldown strong {
+  padding: 5px 10px;
   border-radius: 9px;
   border: 1px solid rgba(167, 139, 250, 0.35);
   background: rgba(3, 9, 12, 0.9);
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  cursor: pointer;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .registry-search {
@@ -1741,7 +1742,7 @@ input {
 .registry-stats {
   margin: 0 0 10px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1777,6 +1778,160 @@ input {
 }
 
 /* Soul Shield stage */
+.riot-id-row {
+  display: flex;
+  gap: 10px;
+}
+
+.riot-id-row .input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.region-select {
+  flex-shrink: 0;
+  width: 92px;
+  padding: 0 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(3, 9, 12, 0.82);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.region-select:focus {
+  border-color: var(--accent-teal);
+  box-shadow: 0 0 0 3px rgba(45, 226, 179, 0.16);
+}
+
+.region-select option {
+  background: #0a151a;
+}
+
+.region-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+
+.ledger-item-top .ledger-name {
+  margin-right: auto;
+}
+
+.ledger-actions {
+  flex-wrap: wrap;
+}
+
+a.mini-btn {
+  text-decoration: none;
+}
+
+.opgg-btn {
+  border-color: rgba(83, 131, 232, 0.4);
+  color: #93b4ff;
+}
+
+.opgg-btn:hover {
+  color: #c7d7ff;
+  border-color: rgba(83, 131, 232, 0.75);
+}
+
+.registry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-unknown .registry-actions {
+  margin-top: 10px;
+}
+
+.phase-calm .reap-stage-card,
+.phase-shielded .reap-stage-card {
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.registry-region-note {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Post-harvest share row */
+.share-actions {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.share-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.share-btn.opgg-btn {
+  border-color: rgba(83, 131, 232, 0.4);
+  color: #93b4ff;
+}
+
+.share-btn.receipt-btn {
+  border-color: rgba(250, 204, 21, 0.4);
+  color: #fde68a;
+}
+
+.share-btn.receipt-btn.copied {
+  border-color: var(--accent-teal);
+  background: rgba(45, 226, 179, 0.16);
+  color: #ffffff;
+}
+
+.share-btn.receipt-btn.copy-failed {
+  border-color: var(--danger-rose);
+  color: #fda4af;
+}
+
+.receipt-preview {
+  margin: 10px auto 0;
+  max-width: 460px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  user-select: all;
+  word-break: break-word;
+}
+
 .shield-card.shield-bounce {
   animation: shieldBounce 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -2,11 +2,24 @@
   'use strict';
 
   document.addEventListener('DOMContentLoaded', function () {
+    var REGION_KEY = 'soul_harvester_region_v1';
+
+    function loadRegion() {
+      try {
+        var stored = localStorage.getItem(REGION_KEY);
+        if (ns.getRegion(stored)) return stored;
+      } catch (_err) {
+        // ignore
+      }
+      return ns.DEFAULT_REGION;
+    }
+
     var state = {
       selectedRitualId: ns.RITUALS[0].id,
       tiltValue: 5,
       muted: false,
       isReaping: false,
+      region: loadRegion(),
     };
 
     var summonerInput = document.getElementById('summoner-input');
@@ -17,6 +30,7 @@
     var reapForm = document.getElementById('reap-form');
     var reapCtaBtn = document.getElementById('reap-submit-btn');
     var sampleNameBtn = document.getElementById('sample-name-btn');
+    var regionSelect = document.getElementById('region-select');
 
     var tiltSlider = document.getElementById('tilt-slider');
     var tiltReadout = document.getElementById('tilt-readout');
@@ -37,7 +51,6 @@
     var registryInput = document.getElementById('registry-search-input');
     var registryInputWrap = document.getElementById('registry-input-wrap');
     var registryResultEl = document.getElementById('registry-result');
-    var cooldownSelect = document.getElementById('shield-cooldown-select');
     var registryTickId = null;
     var registryLastQuery = '';
 
@@ -73,7 +86,9 @@
       },
       onShieldExpired: function (shieldData) {
         if (!shieldData) return;
-        executeReap(shieldData.status.record.riotId, offenseInput.value, shieldData.ritual);
+        var rec = shieldData.status.record;
+        if (rec.region) setRegion(rec.region);
+        executeReap(rec.riotId, offenseInput.value, shieldData.ritual);
       },
     });
 
@@ -91,6 +106,7 @@
         summonerInput.value = entry.name;
         offenseInput.value = entry.offense || '';
         state.selectedRitualId = ritualObj.id;
+        if (entry.region) setRegion(entry.region);
         renderOffensePills();
         renderRitualCards();
         executeReap(entry.name, entry.offense || '', ritualObj);
@@ -238,9 +254,10 @@
       }
 
       var cleanOffense = rawOffense.trim();
+      var region = state.region;
 
-      // Soul Shield gate: block duplicate reaps of the same Riot ID during cooldown.
-      var attempt = shield.tryReap(cleanName, ritualObj.id, cleanOffense);
+      // Soul Shield gate: block duplicate reaps of the same Riot ID during the fixed 20h shield.
+      var attempt = shield.tryReap(cleanName, ritualObj.id, cleanOffense, region);
       if (!attempt.ok) {
         if (attempt.reason === 'shielded') {
           state.isReaping = false;
@@ -262,7 +279,7 @@
 
       ns.audio.playRitual(ritualObj.id, state.tiltValue);
       mistCanvas.triggerBurst(ritualObj.id);
-      ledger.record(displayName, ritualObj.id, cleanOffense);
+      ledger.record(displayName, ritualObj.id, cleanOffense, region);
       syncLantern();
 
       reapStage.start({
@@ -270,7 +287,38 @@
         offense: cleanOffense,
         ritual: ritualObj,
         tilt: ns.getTiltMeta(state.tiltValue),
+        region: region,
+        receiptText: ns.buildHarvestReceipt({
+          riotId: displayName,
+          crime: cleanOffense,
+          ritual: ritualObj,
+          tiltLevel: state.tiltValue,
+          region: region,
+        }),
       });
+    }
+
+    // ---- Region selector ----
+    function renderRegionSelect() {
+      regionSelect.innerHTML = ns.REGIONS.map(function (r) {
+        return (
+          '<option value="' + r.id + '"' + (r.id === state.region ? ' selected' : '') + '>' +
+          ns.escapeHtml(r.label) +
+          '</option>'
+        );
+      }).join('');
+    }
+
+    function setRegion(regionId) {
+      var meta = ns.getRegion(regionId);
+      if (!meta) return;
+      state.region = meta.id;
+      if (regionSelect) regionSelect.value = meta.id;
+      try {
+        localStorage.setItem(REGION_KEY, meta.id);
+      } catch (_err) {
+        // ignore
+      }
     }
 
     // ---- Soul Registry (Vault) ----
@@ -282,20 +330,6 @@
       var diffHr = Math.floor(diffMin / 60);
       if (diffHr < 24) return diffHr + 'h ago';
       return Math.floor(diffHr / 24) + 'd ago';
-    }
-
-    function renderCooldownSelect() {
-      var current = shield.getCooldownHours();
-      cooldownSelect.innerHTML = shield
-        .getCooldownOptions()
-        .map(function (h) {
-          return (
-            '<option value="' + h + '"' + (h === current ? ' selected' : '') + '>' +
-            h + (h === 1 ? ' hour' : ' hours') +
-            '</option>'
-          );
-        })
-        .join('');
     }
 
     function stopRegistryTick() {
@@ -325,6 +359,8 @@
         : '<p class="registry-tip">Tip: add the <code>#TAG</code> &mdash; lookups match the exact Riot ID.</p>';
 
       if (result.status === 'unknown') {
+        // No stored shard: fall back to the altar's selected region for the profile link.
+        var guessOpgg = ns.opggButtonHtml(state.region, id.display);
         registryResultEl.innerHTML =
           '<div class="registry-card status-unknown">' +
           '  <div class="registry-card-top">' +
@@ -332,6 +368,11 @@
           '    <span class="status-chip vulnerable">Vulnerable</span>' +
           '  </div>' +
           '  <p class="registry-empty">No record in the Soul Registry. This soul has never been harvested here.</p>' +
+          (guessOpgg
+            ? '  <div class="registry-actions">' + guessOpgg +
+              '    <span class="registry-region-note">using ' + ns.escapeHtml(ns.getRegion(state.region).label) + ' from the altar</span>' +
+              '  </div>'
+            : '') +
           tagTip +
           '</div>';
         return;
@@ -342,6 +383,8 @@
         ns.RITUALS.find(function (r) {
           return r.id === rec.lastRitual;
         }) || null;
+      var recRegion = ns.getRegion(rec.region);
+      var opggHtml = ns.opggButtonHtml(recRegion ? recRegion.id : state.region, rec.riotId);
 
       registryResultEl.innerHTML =
         '<div class="registry-card ' + (shielded ? 'status-shielded' : 'status-vulnerable') + '">' +
@@ -360,11 +403,15 @@
         '    <div><dt>Times reaped</dt><dd>' + rec.reapCount + '</dd></div>' +
         '    <div><dt>Last reaped</dt><dd>' + formatTimeAgo(rec.reapedAt) + '</dd></div>' +
         '    <div><dt>Last ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '—') + '</dd></div>' +
+        '    <div><dt>Server</dt><dd>' + ns.escapeHtml(recRegion ? recRegion.label : '—') + '</dd></div>' +
         '    <div class="wide"><dt>Latest crime</dt><dd>' + (rec.lastCrime ? ns.escapeHtml(rec.lastCrime) : '<span class="muted">No crime logged</span>') + '</dd></div>' +
         '  </dl>' +
+        '  <div class="registry-actions">' +
         (shielded
           ? ''
-          : '  <button type="button" class="mini-btn accent" data-registry-load>Load into Altar</button>') +
+          : '    <button type="button" class="mini-btn accent" data-registry-load>Load into Altar</button>') +
+        opggHtml +
+        '  </div>' +
         tagTip +
         '</div>';
 
@@ -372,6 +419,7 @@
       if (loadBtn) {
         loadBtn.addEventListener('click', function () {
           summonerInput.value = rec.riotId;
+          if (recRegion) setRegion(recRegion.id);
           closeVault();
           summonerInput.focus();
         });
@@ -392,7 +440,6 @@
 
     function openVault() {
       vaultBackdrop.classList.remove('hidden');
-      renderCooldownSelect();
       if (registryLastQuery) {
         renderRegistryResult(registryLastQuery);
       } else {
@@ -425,6 +472,9 @@
       });
       var pick = candidates[Math.floor(Math.random() * candidates.length)] || ns.SAMPLE_TARGETS[0];
       summonerInput.value = pick;
+      var sampleId = ns.normalizeRiotId(pick);
+      var guessed = sampleId ? ns.guessRegionFromTag(sampleId.tag) : null;
+      if (guessed) setRegion(guessed);
       if (!offenseInput.value) {
         offenseInput.value =
           ns.OFFENSE_TAGS[Math.floor(Math.random() * ns.OFFENSE_TAGS.length)];
@@ -483,8 +533,8 @@
       renderRegistryResult(query);
     });
 
-    cooldownSelect.addEventListener('change', function () {
-      shield.setCooldownHours(cooldownSelect.value);
+    regionSelect.addEventListener('change', function () {
+      setRegion(regionSelect.value);
     });
 
     document.addEventListener('keydown', function (e) {
@@ -502,6 +552,7 @@
     ledger.syncCountBadge();
     renderOffensePills();
     renderRitualCards();
+    renderRegionSelect();
     renderVaultModal();
     syncTiltUI();
   });

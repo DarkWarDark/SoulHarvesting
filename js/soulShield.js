@@ -6,14 +6,17 @@
    * --------------------
    * Tracks every reaped Riot ID by a normalized lookup key so the exact same
    * soul cannot be spam-reaped back-to-back. Each record stores:
-   *   { key, riotId, reapedAt, shieldUntil, reapCount, lastCrime, lastRitual }
+   *   { key, riotId, region, reapedAt, shieldUntil, reapCount, lastCrime, lastRitual }
+ *
+ * Every reap is protected by the same fixed Soul Shield window
+ * (ns.SOUL_SHIELD.cooldownHours, 20h). After it expires the soul can be reaped again.
    *
    * Lookups are exact-key only. The registry intentionally exposes NO
    * "list all / top reaped" API so it can never become a leaderboard.
    */
 
   var REGISTRY_KEY = 'soul_harvester_shield_v1';
-  var COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
+  var LEGACY_COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
   /**
@@ -60,8 +63,9 @@
 
   function SoulShieldRegistry(config) {
     this.config = config || ns.SOUL_SHIELD || {};
+    this.cooldownMs = (this.config.cooldownHours || 20) * HOUR_MS;
     this.records = this.load();
-    this.cooldownHours = this.loadCooldownHours();
+    this.dropLegacySettings();
     this.prune();
   }
 
@@ -84,36 +88,22 @@
     }
   };
 
-  SoulShieldRegistry.prototype.loadCooldownHours = function () {
-    var options = this.getCooldownOptions();
-    var fallback = this.config.defaultCooldownHours || 6;
+  /** The per-user cooldown selector was removed; clean up its old setting. */
+  SoulShieldRegistry.prototype.dropLegacySettings = function () {
     try {
-      var stored = Number(localStorage.getItem(COOLDOWN_KEY));
-      if (options.indexOf(stored) >= 0) return stored;
-    } catch (_err) {
-      // fall through
-    }
-    return fallback;
-  };
-
-  SoulShieldRegistry.prototype.getCooldownOptions = function () {
-    return this.config.cooldownOptions || [1, 6, 12, 24];
-  };
-
-  SoulShieldRegistry.prototype.getCooldownHours = function () {
-    return this.cooldownHours;
-  };
-
-  /** Applies to souls reaped from now on; existing shields keep their original expiry. */
-  SoulShieldRegistry.prototype.setCooldownHours = function (hours) {
-    var h = Number(hours);
-    if (this.getCooldownOptions().indexOf(h) < 0) return;
-    this.cooldownHours = h;
-    try {
-      localStorage.setItem(COOLDOWN_KEY, String(h));
+      localStorage.removeItem(LEGACY_COOLDOWN_KEY);
     } catch (_err) {
       // ignore
     }
+  };
+
+  SoulShieldRegistry.prototype.getCooldownHours = function () {
+    return this.cooldownMs / HOUR_MS;
+  };
+
+  /** Shield expiry is always reapedAt + the fixed window, so every soul gets the same protection. */
+  SoulShieldRegistry.prototype.getShieldUntil = function (rec) {
+    return rec.reapedAt + this.cooldownMs;
   };
 
   /** Drop stale records past the retention window to keep storage tidy. */
@@ -145,6 +135,8 @@
       return { id: id, status: 'unknown', record: null, remainingMs: 0 };
     }
 
+    // Normalize older records (pre-20h rule) to the fixed shield window.
+    rec.shieldUntil = this.getShieldUntil(rec);
     var remainingMs = Math.max(0, rec.shieldUntil - Date.now());
     return {
       id: id,
@@ -159,7 +151,7 @@
    * nothing is written. Otherwise the record is created/updated and a fresh
    * shield window starts.
    */
-  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime) {
+  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region) {
     var status = this.lookup(rawRiotId);
     if (!status) return { ok: false, reason: 'invalid' };
     if (status.status === 'shielded') {
@@ -172,8 +164,9 @@
     var rec = {
       key: status.id.key,
       riotId: status.id.display,
+      region: ns.getRegion(region) ? ns.getRegion(region).id : prev ? prev.region || null : null,
       reapedAt: now,
-      shieldUntil: now + this.cooldownHours * HOUR_MS,
+      shieldUntil: now + this.cooldownMs,
       reapCount: (prev ? prev.reapCount || 0 : 0) + 1,
       lastCrime: cleanCrime || (prev ? prev.lastCrime || '' : ''),
       lastRitual: ritualId,

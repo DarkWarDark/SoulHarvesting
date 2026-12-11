@@ -146,6 +146,7 @@
         '    <button type="button" id="shield-reap-now" class="btn-primary">' + ns.getRitualIconSvg(ritual.id, 16) + '<span>Reap Now</span></button>' +
         '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
+        (rec.region ? '<div class="share-actions">' + ns.opggButtonHtml(rec.region, rec.riotId, 'share-btn opgg-btn') + '</div>' : '') +
         '</div>';
     } else {
       bodyHtml =
@@ -164,6 +165,7 @@
         '    </button>' +
         '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
+        (rec.region ? '<div class="share-actions">' + ns.opggButtonHtml(rec.region, rec.riotId, 'share-btn opgg-btn') + '</div>' : '') +
         '</div>';
     }
 
@@ -333,6 +335,47 @@
     );
   };
 
+  /** Post-harvest share row: OP.GG profile link + Copy Receipt. */
+  ReapStageController.prototype.buildShareActionsHtml = function () {
+    var reap = this.currentReap;
+    if (!reap) return '';
+    var opgg = reap.region ? ns.opggButtonHtml(reap.region, reap.targetName, 'share-btn opgg-btn') : '';
+    var copy = reap.receiptText
+      ? '<button type="button" id="stage-copy-receipt" class="share-btn receipt-btn">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>' +
+        '<span data-copy-label>Copy Receipt</span>' +
+        '</button>'
+      : '';
+    if (!opgg && !copy) return '';
+    return (
+      '<div class="share-actions">' + copy + opgg + '</div>' +
+      (copy
+        ? '<p class="receipt-preview" title="Receipt preview">' + ns.escapeHtml(reap.receiptText) + '</p>'
+        : '')
+    );
+  };
+
+  ReapStageController.prototype.bindCopyReceipt = function () {
+    var reap = this.currentReap;
+    var btn = document.getElementById('stage-copy-receipt');
+    if (!btn || !reap) return;
+    var label = btn.querySelector('[data-copy-label]');
+    var resetId = null;
+
+    btn.addEventListener('click', function () {
+      ns.copyText(reap.receiptText).then(function (ok) {
+        btn.classList.toggle('copied', ok);
+        btn.classList.toggle('copy-failed', !ok);
+        if (label) label.textContent = ok ? 'Copied! Go flex.' : 'Copy failed — select the text below';
+        if (resetId) clearTimeout(resetId);
+        resetId = setTimeout(function () {
+          btn.classList.remove('copied', 'copy-failed');
+          if (label) label.textContent = 'Copy Receipt';
+        }, 2200);
+      });
+    });
+  };
+
   ReapStageController.prototype.render = function () {
     if (!this.currentReap) return;
 
@@ -414,6 +457,7 @@
         '    </button>' +
         '    <button type="button" id="stage-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
+        this.buildShareActionsHtml() +
         '</div>';
     }
 
@@ -432,6 +476,7 @@
       bottomHtml;
 
     if (!isRitual) {
+      this.bindCopyReceipt();
       var reapAnotherBtn = document.getElementById('stage-reap-another');
       var returnBtn = document.getElementById('stage-return-btn');
       if (reapAnotherBtn) {

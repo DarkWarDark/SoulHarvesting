@@ -67,7 +67,7 @@
     return id ? id.key : String(name).trim().toLowerCase();
   }
 
-  LedgerController.prototype.record = function (name, ritualId, offense) {
+  LedgerController.prototype.record = function (name, ritualId, offense, region) {
     var normalized = soulKey(name);
     var existingIdx = -1;
     for (var i = 0; i < this.souls.length; i++) {
@@ -85,6 +85,7 @@
         name: name,
         ritualId: ritualId,
         offense: offense || existing.offense,
+        region: region || existing.region || null,
         count: (existing.count || 1) + 1,
         lastReapedAt: Date.now(),
       });
@@ -94,6 +95,7 @@
         name: name,
         ritualId: ritualId,
         offense: offense || '',
+        region: region || null,
         count: 1,
         lastReapedAt: Date.now(),
       });
@@ -173,11 +175,17 @@
         var offenseHtml = entry.offense
           ? '<span class="offense-note">' + ns.escapeHtml(entry.offense) + '</span>'
           : '';
+        var regionMeta = ns.getRegion(entry.region);
+        var regionHtml = regionMeta
+          ? '<span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>'
+          : '';
+        var opggHtml = regionMeta ? ns.opggButtonHtml(regionMeta.id, entry.name) : '';
 
         return (
           '<div class="ledger-item" style="--item-accent:' + ritualMeta.accent + '">' +
           '  <div class="ledger-item-top">' +
           '    <span class="ledger-name">' + ns.escapeHtml(entry.name) + '</span>' +
+          regionHtml +
           repeatBadge +
           '  </div>' +
           '  <div class="ledger-meta">' +
@@ -194,6 +202,7 @@
           '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>' +
           '      <span>Release</span>' +
           '    </button>' +
+          opggHtml +
           '  </div>' +
           '</div>'
         );
