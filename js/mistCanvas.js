@@ -3,10 +3,23 @@
 
   var MAX_AMBIENT = 55;
 
+  function parseHexRgb(hex) {
+    var clean = String(hex || '#2de2b3').replace('#', '');
+    if (clean.length === 3) {
+      clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+    }
+    var n = parseInt(clean, 16);
+    if (isNaN(n)) return { r: 45, g: 226, b: 179 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
   function MistCanvasController(canvasEl) {
     this.canvas = canvasEl;
     this.ctx = canvasEl ? canvasEl.getContext('2d') : null;
     this.tiltLevel = 5;
+    this.accent = '#2de2b3';
+    this.accentTint = '#5efce8';
+    this.accentFade = 'rgba(45, 226, 179, 0)';
     this.particles = [];
     this.burstParticles = [];
     this.shockwaves = [];
@@ -21,9 +34,25 @@
     this.tiltLevel = level;
   };
 
+  MistCanvasController.prototype.setAccent = function (accent) {
+    var rgb = parseHexRgb(accent);
+    var rTint = Math.min(255, Math.round(rgb.r + (255 - rgb.r) * 0.42));
+    var gTint = Math.min(255, Math.round(rgb.g + (255 - rgb.g) * 0.42));
+    var bTint = Math.min(255, Math.round(rgb.b + (255 - rgb.b) * 0.42));
+
+    this.accent = accent || '#2de2b3';
+    this.accentTint = 'rgb(' + rTint + ', ' + gTint + ', ' + bTint + ')';
+    this.accentFade = 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0)';
+
+    for (var i = 0; i < this.particles.length; i++) {
+      this.particles[i].color = this.particles[i].isTint ? this.accentTint : this.accent;
+    }
+  };
+
   MistCanvasController.prototype.spawnAmbient = function (randomY) {
     var w = this.canvas.width;
     var h = this.canvas.height;
+    var isTint = Math.random() <= 0.3;
     return {
       x: Math.random() * w,
       y: randomY ? Math.random() * h : h + 20,
@@ -32,7 +61,8 @@
       size: 1.5 + Math.random() * 3.5,
       alpha: 0.15 + Math.random() * 0.45,
       phase: Math.random() * Math.PI * 2,
-      color: Math.random() > 0.3 ? '#2de2b3' : '#5efce8',
+      isTint: isTint,
+      color: isTint ? this.accentTint : this.accent,
     };
   };
 
@@ -128,7 +158,7 @@
           size: 2 + Math.random() * 3.5,
           alpha: 0.9,
           decay: 0.02,
-          color: i % 2 === 0 ? '#38bdf8' : '#2de2b3',
+          color: i % 2 === 0 ? '#38bdf8' : '#7dd3fc',
           mode: 'shard',
         });
       }
@@ -177,7 +207,7 @@
 
         var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 4);
         glow.addColorStop(0, p.color);
-        glow.addColorStop(1, 'rgba(45, 226, 179, 0)');
+        glow.addColorStop(1, self.accentFade);
 
         ctx.save();
         ctx.globalAlpha = p.alpha;
