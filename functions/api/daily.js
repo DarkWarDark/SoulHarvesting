@@ -45,14 +45,20 @@ function jsonResponse(body, status = 200) {
   });
 }
 
+function getKv(env) {
+  if (!env) return null;
+  return env.SOUL_KV || env.SOULS_KV || null;
+}
+
 export async function onRequestGet({ env }) {
-  if (!env || !env.SOUL_KV) {
+  const kv = getKv(env);
+  if (!kv) {
     return jsonResponse({ error: 'kv_not_bound', scope: 'offline' }, 503);
   }
 
   const now = Date.now();
   const dayKey = getHarvestDayKey(now);
-  const raw = await env.SOUL_KV.get(`daily:${dayKey}`);
+  const raw = await kv.get(`daily:${dayKey}`);
   const count = Math.max(0, parseInt(raw || '0', 10) || 0);
 
   return jsonResponse({
@@ -65,7 +71,8 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ env }) {
-  if (!env || !env.SOUL_KV) {
+  const kv = getKv(env);
+  if (!kv) {
     return jsonResponse({ error: 'kv_not_bound', scope: 'offline' }, 503);
   }
 
@@ -73,10 +80,10 @@ export async function onRequestPost({ env }) {
   const dayKey = getHarvestDayKey(now);
   const kvKey = `daily:${dayKey}`;
 
-  const raw = await env.SOUL_KV.get(kvKey);
+  const raw = await kv.get(kvKey);
   const nextCount = (Math.max(0, parseInt(raw || '0', 10) || 0)) + 1;
 
-  await env.SOUL_KV.put(kvKey, String(nextCount), {
+  await kv.put(kvKey, String(nextCount), {
     expirationTtl: KV_TTL_SECONDS,
   });
 
