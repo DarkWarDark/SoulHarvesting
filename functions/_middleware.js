@@ -14,7 +14,7 @@ const RITUAL_COLORS = {
   shatter: '#ef4444',
   iron_curse: '#c86d3b',
   perma_mute: '#38bdf8',
-  realm_of_death: '#a855f7',
+  realm_of_death: '#769487',
 };
 
 function sanitizeParam(raw, maxLen) {

@@ -338,8 +338,17 @@
       });
     }
 
+    function syncMordeEventAura() {
+      var morde = ns.RITUALS.find(function (r) {
+        return r.id === 'realm_of_death';
+      });
+      var active = Boolean(morde && isRitualUnlocked(morde));
+      document.body.classList.toggle('morde-event-active', active);
+    }
+
     function syncTimedRituals() {
       if (!ns.getRitualWindowState) return;
+      syncMordeEventAura();
       var needsFullRender = false;
       for (var i = 0; i < ns.RITUALS.length; i++) {
         var ritual = ns.RITUALS[i];
@@ -852,6 +861,7 @@
     ledger.syncCountBadge();
     renderOffensePills();
     renderRitualCards();
+    syncMordeEventAura();
     renderRegionSelect();
     vault.syncRegistryModeBadge();
     vault.renderDailyCounter();

@@ -46,7 +46,96 @@
     this.ribGlow = document.getElementById('lantern-rib-glow');
     this.bottomSpike = document.getElementById('lantern-bottom-spike');
     this.gem = document.getElementById('lantern-gem');
+    this.whisperEl = document.getElementById('lantern-whisper');
+
+    this.pokeCount = 0;
+    this.pokeDir = 1;
+    this.pokeAnimTimerId = null;
+    this.whisperTimerId = null;
+
+    var self = this;
+    if (this.svg) {
+      this.svg.addEventListener('click', function () {
+        self.handlePoke();
+      });
+      this.svg.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          self.handlePoke();
+        }
+      });
+    }
   }
+
+  LanternController.prototype.showWhisper = function (text) {
+    var self = this;
+    if (!this.whisperEl || !text) return;
+    if (this.whisperTimerId) {
+      clearTimeout(this.whisperTimerId);
+      this.whisperTimerId = null;
+    }
+    this.whisperEl.textContent = '\u201C' + text + '\u201D';
+    this.whisperEl.classList.remove('hidden', 'visible');
+    void this.whisperEl.offsetWidth;
+    this.whisperEl.classList.add('visible');
+
+    this.whisperTimerId = setTimeout(function () {
+      self.whisperEl.classList.remove('visible');
+      self.whisperTimerId = setTimeout(function () {
+        self.whisperEl.classList.add('hidden');
+        self.whisperTimerId = null;
+      }, 320);
+    }, 3400);
+  };
+
+  LanternController.prototype.handlePoke = function () {
+    var self = this;
+    var isMordeEvent = Boolean(
+      typeof document !== 'undefined' &&
+        document.body &&
+        document.body.classList.contains('morde-event-active')
+    );
+
+    if (ns.audio && typeof ns.audio.playLanternPoke === 'function') {
+      ns.audio.playLanternPoke();
+    }
+
+    var milestoneQuote = null;
+    if (isMordeEvent) {
+      if (ns.audio && typeof ns.audio.playMordeLanternClick === 'function') {
+        milestoneQuote = ns.audio.playMordeLanternClick();
+      }
+    } else {
+      this.pokeCount += 1;
+      var count = this.pokeCount;
+      if (this.pokeCount >= 23) {
+        this.pokeCount = 0;
+      }
+      if (ns.audio && typeof ns.audio.playLanternMilestone === 'function') {
+        milestoneQuote = ns.audio.playLanternMilestone(count);
+      }
+    }
+
+    if (this.svg) {
+      this.pokeDir = -this.pokeDir;
+      var swingClass = this.pokeDir > 0 ? 'lantern-poke-right' : 'lantern-poke-left';
+      this.svg.classList.remove('lantern-poke-left', 'lantern-poke-right', 'lantern-milestone-flare');
+      void this.svg.offsetWidth;
+      this.svg.classList.add(swingClass);
+      if (milestoneQuote) {
+        this.svg.classList.add('lantern-milestone-flare');
+      }
+      if (this.pokeAnimTimerId) clearTimeout(this.pokeAnimTimerId);
+      this.pokeAnimTimerId = setTimeout(function () {
+        self.svg.classList.remove('lantern-poke-left', 'lantern-poke-right', 'lantern-milestone-flare');
+        self.pokeAnimTimerId = null;
+      }, 650);
+    }
+
+    if (milestoneQuote) {
+      this.showWhisper(milestoneQuote);
+    }
+  };
 
   LanternController.prototype.update = function (opts) {
     var soulCount = opts.soulCount || 0;

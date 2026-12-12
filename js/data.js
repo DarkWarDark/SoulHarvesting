@@ -46,10 +46,10 @@
       id: 'realm_of_death',
       name: 'Realm of Death',
       shortLabel: 'Death Realm',
-      tagline: 'Drag them to Brazil inside Mordekaiser\u2019s iron-violet arena.',
+      tagline: 'Drag them to Brazil inside Mordekaiser\u2019s forged iron Death Realm.',
       verdict: 'BANISHED TO THE DEATH REALM',
       calmQuote: 'They are trapped in the Death Realm for 7 seconds of pure peace. Breathe easy.',
-      accent: '#a855f7',
+      accent: '#769487',
       durationMs: 2900,
       special: true,
       utcWindow: {

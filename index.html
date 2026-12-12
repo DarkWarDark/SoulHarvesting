@@ -45,7 +45,10 @@
   <body>
     <div class="app-shell">
       <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
+      <div class="morde-bg-glimpse" aria-hidden="true"></div>
       <div class="vignette-overlay" aria-hidden="true"></div>
+      <div class="morde-realm-mist morde-realm-left" aria-hidden="true"></div>
+      <div class="morde-realm-mist morde-realm-right" aria-hidden="true"></div>
 
       <!-- Top Navigation Bar -->
       <header class="top-bar">
@@ -122,6 +125,7 @@
       <main class="sanctum-main">
         <section class="lantern-column">
           <div id="lantern-wrap" class="lantern-wrap" style="--lantern-accent: #2de2b3; --pulse-duration: 2.1s;">
+            <div id="lantern-whisper" class="lantern-whisper hidden" aria-live="polite"></div>
             <div class="lantern-halo" aria-hidden="true"></div>
             <svg
               id="lantern-svg"
@@ -129,7 +133,9 @@
               viewBox="0 0 220 280"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              role="img"
+              role="button"
+              tabindex="0"
+              title="Poke the Soul Lantern"
               aria-label="Shadow Isles Soul Lantern"
             >
               <defs>
