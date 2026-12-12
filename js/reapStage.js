@@ -326,6 +326,31 @@
       );
     }
 
+    if (ritualId === 'realm_of_death') {
+      return (
+        '<div class="fx-layer fx-death-realm" aria-hidden="true">' +
+        '  <svg class="fx-svg" viewBox="0 0 600 360">' +
+        '    <defs>' +
+        '      <radialGradient id="realmAbyssGrad" cx="50%" cy="50%" r="50%">' +
+        '        <stop offset="0%" stop-color="#c084fc" stop-opacity="0.45"/>' +
+        '        <stop offset="55%" stop-color="#7e22ce" stop-opacity="0.18"/>' +
+        '        <stop offset="100%" stop-color="#05020a" stop-opacity="0"/>' +
+        '      </radialGradient>' +
+        '    </defs>' +
+        '    <circle cx="300" cy="180" r="165" fill="url(#realmAbyssGrad)" class="realm-abyss-core"/>' +
+        '    <circle cx="300" cy="180" r="146" class="realm-arena-ring outer"/>' +
+        '    <circle cx="300" cy="180" r="108" class="realm-arena-ring inner"/>' +
+        '    <g class="realm-mace-sigil">' +
+        '      <line x1="300" y1="36" x2="300" y2="146" class="realm-mace-shaft"/>' +
+        '      <polygon points="300,104 328,136 300,168 272,136" class="realm-mace-head"/>' +
+        '    </g>' +
+        '  </svg>' +
+        '  <div class="realm-shockwave"></div>' +
+        '  <div class="realm-portal-rift"></div>' +
+        '</div>'
+      );
+    }
+
     var pingsHtml = SPAM_PINGS.map(function (p) {
       return (
         '<span class="spam-ping" style="--px:' + p.x + ';--py:' + p.y + ';--pdelay:' + p.delay + '">?</span>'
@@ -515,6 +540,12 @@
         '<div class="mute-seal">' +
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
         '<span>? PINGS REVOKED</span>' +
+        '</div>';
+    } else if (isRitual && ritual.id === 'realm_of_death') {
+      stampHtml =
+        '<div class="realm-stamp">' +
+        ns.getRitualIconSvg('realm_of_death', 20) +
+        '<span>DEATH REALM</span>' +
         '</div>';
     }
 

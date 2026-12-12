@@ -42,7 +42,49 @@
       accent: '#38bdf8',
       durationMs: 2600,
     },
+    {
+      id: 'realm_of_death',
+      name: 'Realm of Death',
+      shortLabel: 'Death Realm',
+      tagline: 'Drag them to Brazil inside Mordekaiser\u2019s iron-violet arena.',
+      verdict: 'BANISHED TO THE DEATH REALM',
+      calmQuote: 'They are trapped in the Death Realm for 7 seconds of pure peace. Breathe easy.',
+      accent: '#a855f7',
+      durationMs: 2900,
+      special: true,
+      utcWindow: {
+        startHourUtc: 0,
+        endHourUtc: 3,
+      },
+    },
   ];
+
+  ns.getRitualWindowState = function getRitualWindowState(ritual, nowMs) {
+    if (!ritual || !ritual.utcWindow) {
+      return { unlocked: true, remainingMs: 0, untilUnlockMs: 0 };
+    }
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var now = new Date(ts);
+    var startHour = ritual.utcWindow.startHourUtc;
+    var endHour = ritual.utcWindow.endHourUtc;
+    var todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), startHour, 0, 0, 0);
+    var todayEnd = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), endHour, 0, 0, 0);
+
+    if (ts >= todayStart && ts < todayEnd) {
+      return {
+        unlocked: true,
+        remainingMs: Math.max(0, todayEnd - ts),
+        untilUnlockMs: 0,
+      };
+    }
+
+    var nextStart = ts < todayStart ? todayStart : todayStart + 24 * 60 * 60 * 1000;
+    return {
+      unlocked: false,
+      remainingMs: 0,
+      untilUnlockMs: Math.max(0, nextStart - ts),
+    };
+  };
 
   ns.OFFENSE_TAGS = [
     '0/10 Powerspike',
@@ -221,6 +263,16 @@
           '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
           '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>' +
           '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>' +
+          '</svg>'
+        );
+      case 'realm_of_death':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M4 20 14 10"/>' +
+          '<path d="m12 6 6 6"/>' +
+          '<path d="M15 3 21 9 18 12 12 6Z"/>' +
+          '<path d="M18 3v3"/><path d="M21 6h-3"/>' +
+          '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3" stroke-opacity="0.55"/>' +
           '</svg>'
         );
       default:

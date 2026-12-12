@@ -146,6 +146,40 @@
         alpha: 0.75,
         color: '#c86d3b',
       });
+    } else if (ritualId === 'realm_of_death') {
+      for (i = 0; i < 60; i++) {
+        var angleR = (Math.PI * 2 * i) / 60 + Math.random() * 0.25;
+        var distR = 140 + Math.random() * 260;
+        this.burstParticles.push({
+          x: cx + Math.cos(angleR) * distR,
+          y: cy + Math.sin(angleR) * distR,
+          vx: -Math.cos(angleR) * (2.2 + Math.random() * 2.8),
+          vy: -Math.sin(angleR) * (2.2 + Math.random() * 2.8),
+          size: 2.5 + Math.random() * 4.5,
+          alpha: 0.98,
+          decay: 0.013 + Math.random() * 0.01,
+          color: i % 3 === 0 ? '#e9d5ff' : i % 2 === 0 ? '#a855f7' : '#7e22ce',
+          mode: 'vortex',
+          targetX: cx,
+          targetY: cy,
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 300,
+        targetRadius: 24,
+        alpha: 0.9,
+        color: '#a855f7',
+      });
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 18,
+        targetRadius: 320,
+        alpha: 0.72,
+        color: '#c084fc',
+      });
     } else {
       for (i = 0; i < 42; i++) {
         var angleM = (Math.PI * 2 * i) / 42;
@@ -250,7 +284,41 @@
           ctx.lineTo(bp.x, bp.y + bp.size);
           ctx.lineTo(bp.x - bp.size * 0.8, bp.y);
           ctx.closePath();
-        } else {
+        } else if (ritualId === 'realm_of_death') {
+      for (i = 0; i < 60; i++) {
+        var angleR = (Math.PI * 2 * i) / 60 + Math.random() * 0.25;
+        var distR = 140 + Math.random() * 260;
+        this.burstParticles.push({
+          x: cx + Math.cos(angleR) * distR,
+          y: cy + Math.sin(angleR) * distR,
+          vx: -Math.cos(angleR) * (2.2 + Math.random() * 2.8),
+          vy: -Math.sin(angleR) * (2.2 + Math.random() * 2.8),
+          size: 2.5 + Math.random() * 4.5,
+          alpha: 0.98,
+          decay: 0.013 + Math.random() * 0.01,
+          color: i % 3 === 0 ? '#e9d5ff' : i % 2 === 0 ? '#a855f7' : '#7e22ce',
+          mode: 'vortex',
+          targetX: cx,
+          targetY: cy,
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 300,
+        targetRadius: 24,
+        alpha: 0.9,
+        color: '#a855f7',
+      });
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 18,
+        targetRadius: 320,
+        alpha: 0.72,
+        color: '#c084fc',
+      });
+    } else {
           ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2);
         }
         ctx.fill();

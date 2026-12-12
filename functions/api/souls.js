@@ -18,7 +18,7 @@ const HOURLY_REAP_LIMIT = 14;
 const SOUL_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days
 const RATE_TTL_SECONDS = 65 * 60; // 65 minutes (clears right after the hour window)
 
-const VALID_RITUALS = new Set(['lantern', 'shatter', 'iron_curse', 'perma_mute']);
+const VALID_RITUALS = new Set(['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death']);
 const VALID_REGIONS = new Set(['euw', 'na', 'eune', 'kr', 'br', 'lan', 'las', 'oce', 'tr', 'jp', 'ru']);
 
 function jsonResponse(body, status = 200) {
