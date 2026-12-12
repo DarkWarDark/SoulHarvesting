@@ -8,6 +8,25 @@
       name="description"
       content="Satirical League of Legends tilt-relief sanctum. Type a summoner name, pick a Shadow Isles harvest ritual, and let the mist take your tilt."
     />
+    <meta name="theme-color" content="#2de2b3" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Soul Harvester" />
+    <meta property="og:url" content="https://soulharvesting.pages.dev/" />
+    <meta property="og:title" content="Soul Harvester — Shadow Isles Tilt Sanctum" />
+    <meta
+      property="og:description"
+      content="Lost LP to an inting Yasuo or spam-pinging jungler? Seal their Riot ID into the lantern and let the mist take your tilt."
+    />
+    <meta property="og:image" content="https://soulharvesting.pages.dev/og-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Soul Harvester — Shadow Isles Tilt Sanctum" />
+    <meta
+      name="twitter:description"
+      content="Lost LP to an inting Yasuo or spam-pinging jungler? Seal their Riot ID into the lantern and let the mist take your tilt."
+    />
+    <meta name="twitter:image" content="https://soulharvesting.pages.dev/og-card.png" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -339,6 +358,32 @@
           </div>
         </section>
       </main>
+
+      <!-- Live "Whispers from the Mist" Ticker -->
+      <section id="mist-feed-section" class="mist-feed-section" aria-label="Whispers from the Mist">
+        <div class="mist-feed-card">
+          <div class="mist-feed-header">
+            <div class="mist-feed-title-group">
+              <span class="mist-feed-dot" aria-hidden="true"></span>
+              <span class="mist-feed-title">Whispers from the Mist</span>
+              <span id="mist-feed-scope" class="daily-scope-tag">Local</span>
+            </div>
+            <button
+              type="button"
+              id="mist-feed-toggle"
+              class="mist-feed-toggle"
+              aria-expanded="true"
+              aria-controls="mist-feed-list"
+            >
+              <span id="mist-feed-toggle-label">Hide</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m18 15-6-6-6 6" />
+              </svg>
+            </button>
+          </div>
+          <ul id="mist-feed-list" class="mist-feed-list" aria-live="polite"></ul>
+        </div>
+      </section>
 
       <footer class="sanctum-footer">
         <span>

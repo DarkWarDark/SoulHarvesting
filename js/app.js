@@ -55,6 +55,20 @@
     var tributeBackdrop = document.getElementById('tribute-backdrop');
     var closeTributeBtn = document.getElementById('close-tribute-btn');
     var tributeKofiLink = document.getElementById('tribute-kofi-link');
+
+    var mistFeedSection = document.getElementById('mist-feed-section');
+    var mistFeedList = document.getElementById('mist-feed-list');
+    var mistFeedScope = document.getElementById('mist-feed-scope');
+    var mistFeedToggle = document.getElementById('mist-feed-toggle');
+    var mistFeedToggleLabel = document.getElementById('mist-feed-toggle-label');
+    var FEED_COLLAPSED_KEY = 'soul_harvester_feed_collapsed_v1';
+    var feedCollapsed = false;
+    try {
+      feedCollapsed = localStorage.getItem(FEED_COLLAPSED_KEY) === '1';
+    } catch (_err) {
+      feedCollapsed = false;
+    }
+    var feedPollId = null;
     var dailyTickId = null;
 
     var soulStore = new ns.SoulStoreService();
@@ -474,6 +488,17 @@
                 vault.renderLeaderboard(data);
               });
           }
+          if (soulStore.pushFeedEvent) {
+            soulStore
+              .pushFeedEvent({
+                wardenName: activeProfile ? activeProfile.riotId : '',
+                targetRiotId: displayName,
+                region: region,
+                ritualId: ritualObj.id,
+                crime: cleanOffense,
+              })
+              .then(renderMistFeed);
+          }
           profile.recordHarvest({
             targetKey: attempt.record.key,
             targetRiotId: displayName,
@@ -626,6 +651,111 @@
       });
     }
 
+    // ---- Live "Whispers from the Mist" Feed ----
+    function formatFeedAge(ts) {
+      var diffSec = Math.max(1, Math.floor((Date.now() - (ts || Date.now())) / 1000));
+      if (diffSec < 60) return 'just now';
+      var diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return diffMin + 'm ago';
+      var diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return diffHr + 'h ago';
+      return Math.floor(diffHr / 24) + 'd ago';
+    }
+
+    function renderMistFeed(payload) {
+      if (!mistFeedList) return;
+      var items = payload && Array.isArray(payload.items) ? payload.items : [];
+      var isGlobal = payload && payload.scope === 'global';
+
+      if (mistFeedScope) {
+        mistFeedScope.textContent = isGlobal ? 'Global · Live' : 'Local';
+        mistFeedScope.classList.toggle('is-global', isGlobal);
+      }
+
+      if (!items.length) {
+        mistFeedList.innerHTML =
+          '<li class="mist-feed-empty">The Black Mist is quiet... claim a soul to send the first whisper.</li>';
+        return;
+      }
+
+      mistFeedList.innerHTML = items
+        .map(function (item) {
+          var ritual =
+            ns.RITUALS.find(function (r) {
+              return r.id === item.ritualId;
+            }) || ns.RITUALS[0];
+          var regionMeta = ns.getRegion ? ns.getRegion(item.region) : null;
+          var regionLabel = regionMeta ? regionMeta.label : String(item.region || '').toUpperCase();
+          var crimeHtml = item.crime
+            ? '<span class="mist-feed-crime">&ldquo;' + ns.escapeHtml(item.crime) + '&rdquo;</span>'
+            : '';
+
+          return (
+            '<li class="mist-feed-item" style="--feed-accent:' +
+            ritual.accent +
+            '">' +
+            '  <span class="mist-feed-accent-dot" aria-hidden="true"></span>' +
+            '  <span class="mist-feed-target">' +
+            ns.escapeHtml(item.targetRiotId) +
+            '</span>' +
+            (regionLabel ? '  <span class="mist-feed-region">' + ns.escapeHtml(regionLabel) + '</span>' : '') +
+            '  <span class="mist-feed-ritual">' +
+            ns.escapeHtml(ritual.shortLabel) +
+            '</span>' +
+            crimeHtml +
+            '  <span class="mist-feed-age">' +
+            ns.escapeHtml(formatFeedAge(item.timestamp)) +
+            '</span>' +
+            '</li>'
+          );
+        })
+        .join('');
+    }
+
+    function refreshMistFeed() {
+      if (!soulStore.getRecentFeed) return Promise.resolve();
+      return soulStore.getRecentFeed().then(renderMistFeed);
+    }
+
+    function syncMistFeedCollapsed() {
+      if (mistFeedSection) {
+        mistFeedSection.classList.toggle('is-collapsed', feedCollapsed);
+      }
+      if (mistFeedList) {
+        mistFeedList.classList.toggle('hidden', feedCollapsed);
+      }
+      if (mistFeedToggle) {
+        mistFeedToggle.setAttribute('aria-expanded', String(!feedCollapsed));
+      }
+      if (mistFeedToggleLabel) {
+        mistFeedToggleLabel.textContent = feedCollapsed ? 'Show' : 'Hide';
+      }
+    }
+
+    if (mistFeedToggle) {
+      mistFeedToggle.addEventListener('click', function () {
+        feedCollapsed = !feedCollapsed;
+        try {
+          localStorage.setItem(FEED_COLLAPSED_KEY, feedCollapsed ? '1' : '0');
+        } catch (_err) {
+          // ignore
+        }
+        syncMistFeedCollapsed();
+        if (!feedCollapsed) {
+          refreshMistFeed();
+        }
+      });
+    }
+
+    function startMistFeedPoller() {
+      if (feedPollId) clearInterval(feedPollId);
+      feedPollId = setInterval(function () {
+        if (!feedCollapsed && !document.hidden) {
+          refreshMistFeed();
+        }
+      }, 50000);
+    }
+
     summonerInput.addEventListener('input', function () {
       showReapFeedback('');
     });
@@ -727,6 +857,9 @@
     vault.renderDailyCounter();
     renderHourlyQuota();
     vault.refreshDailyCount();
+    syncMistFeedCollapsed();
+    refreshMistFeed();
+    startMistFeedPoller();
     startDailyResetWatcher();
     syncTiltUI();
     applyUrlParams();
