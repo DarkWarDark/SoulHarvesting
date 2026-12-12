@@ -1014,11 +1014,13 @@ a.mini-btn {
 .reap-overlay.kalista-apparition-active .kalista-apparition {
   opacity: 0.62;
   transform: translate3d(0%, 0%, 0) scale(1);
+  will-change: transform, opacity;
 }
 
 .reap-overlay.kalista-apparition-fade .kalista-apparition {
   opacity: 0;
   transform: translate3d(-4%, -2%, 0) scale(1.03);
+  will-change: transform, opacity;
   transition: opacity 1.05s ease-in-out, transform 1.15s ease-out;
 }
 

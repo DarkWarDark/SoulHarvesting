@@ -1,7 +1,39 @@
 (function (ns) {
   'use strict';
 
-  var MAX_AMBIENT = 55;
+  var MAX_AMBIENT_DESKTOP = 44;
+  var MAX_AMBIENT_LOW = 26;
+  var MAX_AMBIENT_REDUCED = 14;
+  var SPRITE_SIZE = 64;
+
+  function prefersReducedMotion() {
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function getAmbientBudget() {
+    if (prefersReducedMotion()) return MAX_AMBIENT_REDUCED;
+    var cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 8;
+    var narrow = typeof window !== 'undefined' && window.innerWidth < 768;
+    return cores <= 4 || narrow ? MAX_AMBIENT_LOW : MAX_AMBIENT_DESKTOP;
+  }
+
+  function buildGlowSprite(color, fadeColor) {
+    var off = document.createElement('canvas');
+    off.width = SPRITE_SIZE;
+    off.height = SPRITE_SIZE;
+    var octx = off.getContext('2d');
+    var half = SPRITE_SIZE * 0.5;
+    var grad = octx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, fadeColor);
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+    return off;
+  }
 
   function parseHexRgb(hex) {
     var clean = String(hex || '#2de2b3').replace('#', '');
@@ -15,20 +47,30 @@
 
   function MistCanvasController(canvasEl) {
     this.canvas = canvasEl;
-    this.ctx = canvasEl ? canvasEl.getContext('2d') : null;
+    this.ctx = canvasEl ? canvasEl.getContext('2d', { alpha: true }) : null;
     this.tiltLevel = 5;
     this.accent = '#2de2b3';
     this.accentTint = '#5efce8';
     this.accentFade = 'rgba(45, 226, 179, 0)';
+    this.spriteMain = null;
+    this.spriteTint = null;
     this.particles = [];
     this.burstParticles = [];
     this.shockwaves = [];
     this.animId = 0;
+    this.lastFrameTime = 0;
+    this.reducedMotion = prefersReducedMotion();
 
     if (this.canvas && this.ctx) {
+      this.rebuildSprites();
       this.init();
     }
   }
+
+  MistCanvasController.prototype.rebuildSprites = function () {
+    this.spriteMain = buildGlowSprite(this.accent, this.accentFade);
+    this.spriteTint = buildGlowSprite(this.accentTint, this.accentFade);
+  };
 
   MistCanvasController.prototype.setTiltLevel = function (level) {
     this.tiltLevel = level;
@@ -43,6 +85,7 @@
     this.accent = accent || '#2de2b3';
     this.accentTint = 'rgb(' + rTint + ', ' + gTint + ', ' + bTint + ')';
     this.accentFade = 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0)';
+    this.rebuildSprites();
 
     for (var i = 0; i < this.particles.length; i++) {
       this.particles[i].color = this.particles[i].isTint ? this.accentTint : this.accent;
@@ -183,7 +226,8 @@
     } else if (ritualId === 'kalista_save') {
       // Swirling mist particles spiraling inward from the left & right edges into the center
       var maxR = Math.hypot(cx, cy) * 1.08;
-      for (i = 0; i < 160; i++) {
+      var swirlCount = this.reducedMotion ? 44 : 110;
+      for (i = 0; i < swirlCount; i++) {
         var fromLeft = i % 2 === 0;
         var baseAngle = fromLeft ? Math.PI : 0;
         var angleSpread = (Math.random() - 0.5) * 1.15;
@@ -263,18 +307,28 @@
     resize();
     window.addEventListener('resize', resize);
 
-    for (var i = 0; i < MAX_AMBIENT; i++) {
+    var targetCount = getAmbientBudget();
+    for (var i = 0; i < targetCount; i++) {
       this.particles.push(this.spawnAmbient(true));
     }
 
-    var draw = function () {
+    var draw = function (now) {
+      var dt = 1;
+      if (self.lastFrameTime > 0 && typeof now === 'number') {
+        dt = Math.min(2.5, Math.max(0.25, (now - self.lastFrameTime) / 16.6667));
+      }
+      self.lastFrameTime = typeof now === 'number' ? now : performance.now();
+
       var w = self.canvas.width;
       var h = self.canvas.height;
       var ctx = self.ctx;
       ctx.clearRect(0, 0, w, h);
 
-      var speedMult = 0.45 + self.tiltLevel * 0.18;
+      var speedMult = (0.45 + self.tiltLevel * 0.18) * dt;
+      var spriteMain = self.spriteMain;
+      var spriteTint = self.spriteTint;
 
+      // 1. Ambient mist particles (zero per-frame gradient allocations — uses cached 64x64 sprites)
       for (var idx = 0; idx < self.particles.length; idx++) {
         var p = self.particles[idx];
         p.phase += 0.02 * speedMult;
@@ -286,41 +340,41 @@
           continue;
         }
 
-        var glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 4);
-        glow.addColorStop(0, p.color);
-        glow.addColorStop(1, self.accentFade);
-
-        ctx.save();
+        var drawR = p.size * 4;
         ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.drawImage(p.isTint ? spriteTint : spriteMain, p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
       }
 
-      self.burstParticles = self.burstParticles.filter(function (bp) {
+      // 2. Burst particles (in-place compaction, delta-time normalized, zero shadowBlur)
+      var writeIdx = 0;
+      var dampVortex = Math.pow(0.94, dt);
+      var dampShard = Math.pow(0.96, dt);
+
+      for (var bi = 0; bi < self.burstParticles.length; bi++) {
+        var bp = self.burstParticles[bi];
+
         if (bp.mode === 'swirl') {
           bp.prevX = bp.x;
           bp.prevY = bp.y;
-          bp.radius = Math.max(0, bp.radius - bp.radialSpeed);
-          bp.angle += bp.angularSpeed * (1 + (1 - Math.min(1, bp.radius / 500)) * 1.4);
+          bp.radius = Math.max(0, bp.radius - bp.radialSpeed * dt);
+          bp.angle += bp.angularSpeed * (1 + (1 - Math.min(1, bp.radius / 500)) * 1.4) * dt;
           bp.x = bp.targetX + Math.cos(bp.angle) * bp.radius;
           bp.y = bp.targetY + Math.sin(bp.angle) * bp.radius;
-          if (bp.radius < 14) {
-            bp.alpha -= bp.decay * 3.2;
-          } else {
-            bp.alpha -= bp.decay;
-          }
-          if (bp.alpha <= 0.02) return false;
+          bp.alpha -= (bp.radius < 14 ? bp.decay * 3.2 : bp.decay) * dt;
+          if (bp.alpha <= 0.02) continue;
 
-          ctx.save();
-          ctx.globalAlpha = bp.alpha;
-          ctx.strokeStyle = bp.color;
-          ctx.lineWidth = bp.size * 0.9;
+          // Fast two-pass glow (soft outer mist trail + crisp core, zero shadowBlur cost)
           ctx.lineCap = 'round';
-          ctx.shadowColor = bp.color;
-          ctx.shadowBlur = 16;
+          ctx.strokeStyle = bp.color;
+          ctx.globalAlpha = bp.alpha * 0.28;
+          ctx.lineWidth = bp.size * 2.2;
+          ctx.beginPath();
+          ctx.moveTo(bp.prevX, bp.prevY);
+          ctx.lineTo(bp.x, bp.y);
+          ctx.stroke();
+
+          ctx.globalAlpha = bp.alpha;
+          ctx.lineWidth = bp.size * 0.85;
           ctx.beginPath();
           ctx.moveTo(bp.prevX, bp.prevY);
           ctx.lineTo(bp.x, bp.y);
@@ -328,68 +382,88 @@
 
           ctx.fillStyle = bp.color;
           ctx.beginPath();
-          ctx.arc(bp.x, bp.y, bp.size * 0.65, 0, Math.PI * 2);
+          ctx.arc(bp.x, bp.y, bp.size * 0.6, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
-          return true;
+
+          self.burstParticles[writeIdx++] = bp;
+          continue;
         }
 
         if (bp.mode === 'vortex') {
           var dx = bp.targetX - bp.x;
           var dy = bp.targetY - bp.y;
-          bp.vx += dx * 0.004;
-          bp.vy += dy * 0.004;
-          bp.vx *= 0.94;
-          bp.vy *= 0.94;
+          bp.vx = (bp.vx + dx * 0.004 * dt) * dampVortex;
+          bp.vy = (bp.vy + dy * 0.004 * dt) * dampVortex;
         } else if (bp.mode === 'shard') {
-          bp.vx *= 0.96;
-          bp.vy *= 0.96;
+          bp.vx *= dampShard;
+          bp.vy *= dampShard;
         } else if (bp.mode === 'fall') {
-          bp.vy += 0.08;
+          bp.vy += 0.08 * dt;
         }
 
-        bp.x += bp.vx;
-        bp.y += bp.vy;
-        bp.alpha -= bp.decay;
-        if (bp.alpha <= 0.02) return false;
+        bp.x += bp.vx * dt;
+        bp.y += bp.vy * dt;
+        bp.alpha -= bp.decay * dt;
+        if (bp.alpha <= 0.02) continue;
 
-        ctx.save();
-        ctx.globalAlpha = bp.alpha;
         ctx.fillStyle = bp.color;
-        ctx.shadowColor = bp.color;
-        ctx.shadowBlur = 12;
-        ctx.beginPath();
         if (bp.mode === 'shard') {
+          ctx.globalAlpha = bp.alpha * 0.3;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, bp.size * 1.9, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = bp.alpha;
+          ctx.beginPath();
           ctx.moveTo(bp.x, bp.y - bp.size);
           ctx.lineTo(bp.x + bp.size * 0.8, bp.y);
           ctx.lineTo(bp.x, bp.y + bp.size);
           ctx.lineTo(bp.x - bp.size * 0.8, bp.y);
           ctx.closePath();
+          ctx.fill();
         } else {
+          ctx.globalAlpha = bp.alpha * 0.28;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, bp.size * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = bp.alpha;
+          ctx.beginPath();
           ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.fill();
-        ctx.restore();
-        return true;
-      });
 
-      self.shockwaves = self.shockwaves.filter(function (sw) {
-        sw.radius += (sw.targetRadius - sw.radius) * 0.1;
-        sw.alpha -= 0.02;
-        if (sw.alpha <= 0.02) return false;
+        self.burstParticles[writeIdx++] = bp;
+      }
+      self.burstParticles.length = writeIdx;
 
-        ctx.save();
-        ctx.globalAlpha = sw.alpha;
+      // 3. Shockwaves (in-place compaction, delta-time normalized, zero shadowBlur)
+      var swWrite = 0;
+      var swLerp = 1 - Math.pow(0.9, dt);
+      for (var si = 0; si < self.shockwaves.length; si++) {
+        var sw = self.shockwaves[si];
+        sw.radius += (sw.targetRadius - sw.radius) * swLerp;
+        sw.alpha -= 0.02 * dt;
+        if (sw.alpha <= 0.02) continue;
+
+        var r = Math.max(2, sw.radius);
         ctx.strokeStyle = sw.color;
-        ctx.lineWidth = 2.5;
-        ctx.shadowColor = sw.color;
-        ctx.shadowBlur = 18;
+        ctx.globalAlpha = sw.alpha * 0.28;
+        ctx.lineWidth = 8;
         ctx.beginPath();
-        ctx.arc(sw.x, sw.y, Math.max(2, sw.radius), 0, Math.PI * 2);
+        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.restore();
-        return true;
-      });
+
+        ctx.globalAlpha = sw.alpha;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        self.shockwaves[swWrite++] = sw;
+      }
+      self.shockwaves.length = swWrite;
+      ctx.globalAlpha = 1;
 
       if (!document.hidden) {
         self.animId = requestAnimationFrame(draw);
@@ -404,7 +478,9 @@
           cancelAnimationFrame(self.animId);
           self.animId = null;
         }
+        self.lastFrameTime = 0;
       } else if (!self.animId) {
+        self.lastFrameTime = 0;
         self.animId = requestAnimationFrame(draw);
       }
     };

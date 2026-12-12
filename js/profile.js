@@ -651,7 +651,6 @@
       '      </div>' +
       '      <div class="profile-badges-row">' +
       '        <span class="reaper-rank-badge tier-' + ns.escapeHtml(rank.tier) + '">' + ns.escapeHtml(rank.title) + '</span>' +
-      '        <span class="mode-badge' + (isGlobal ? ' mode-remote' : '') + '">' + (isGlobal ? 'Global · Synced' : 'Local Sanctum') + '</span>' +
       '      </div>' +
       '    </div>' +
       '  </div>' +

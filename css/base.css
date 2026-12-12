@@ -92,9 +92,9 @@ body.kalista-intervening .mist-canvas {
   position: relative;
   z-index: 5;
   width: 100%;
-  max-width: 1180px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 18px 24px;
+  padding: 12px 24px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -183,12 +183,12 @@ body.kalista-intervening .mist-canvas {
   z-index: 4;
   flex: 1;
   width: 100%;
-  max-width: 1180px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 10px 24px 28px;
+  padding: 6px 24px 12px;
   display: grid;
-  grid-template-columns: 360px 1fr;
-  gap: 36px;
+  grid-template-columns: 330px 1fr;
+  gap: 28px;
   align-items: center;
 }
 
@@ -197,7 +197,7 @@ body.kalista-intervening .mist-canvas {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 14px;
 }
 
 .lantern-wrap {
@@ -536,8 +536,8 @@ body.kalista-intervening .mist-canvas {
 
 /* Altar Card */
 .altar-card {
-  padding: 28px 30px;
-  border-radius: 22px;
+  padding: 20px 24px;
+  border-radius: 20px;
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
   backdrop-filter: blur(18px);
@@ -547,10 +547,10 @@ body.kalista-intervening .mist-canvas {
 }
 
 .altar-intro h1 {
-  margin: 0 0 8px;
+  margin: 0 0 5px;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(1.5rem, 2.5vw, 2.05rem);
+  font-size: clamp(1.28rem, 2vw, 1.62rem);
   letter-spacing: 0.03em;
   line-height: 1.18;
   background: linear-gradient(
@@ -565,22 +565,22 @@ body.kalista-intervening .mist-canvas {
 }
 
 .altar-intro p {
-  margin: 0 0 22px;
-  font-size: 0.94rem;
+  margin: 0 0 14px;
+  font-size: 0.84rem;
   color: var(--text-secondary);
-  line-height: 1.5;
+  line-height: 1.42;
 }
 
 .reap-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
 
 .field-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .label-row {
@@ -631,15 +631,15 @@ body.kalista-intervening .mist-canvas {
 }
 
 .input-wrap input {
-  padding: 15px 16px;
+  padding: 11px 14px;
   font-family: var(--font-mono);
-  font-size: 1.05rem;
+  font-size: 0.98rem;
   font-weight: 600;
 }
 
 .secondary-input {
-  padding: 11px 14px;
-  font-size: 0.9rem;
+  padding: 9px 13px;
+  font-size: 0.86rem;
 }
 
 .input-wrap input:focus,
@@ -666,17 +666,17 @@ body.kalista-intervening .mist-canvas {
 .offense-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 2px;
+  gap: 6px;
+  margin-top: 1px;
 }
 
 .offense-pill {
-  padding: 5px 11px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(6, 15, 19, 0.72);
   color: var(--text-secondary);
-  font-size: 0.76rem;
+  font-size: 0.73rem;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s;
@@ -697,15 +697,15 @@ body.kalista-intervening .mist-canvas {
 .ritual-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .ritual-card {
   position: relative;
   overflow: hidden;
   text-align: left;
-  padding: 13px 14px;
-  border-radius: 14px;
+  padding: 9px 12px;
+  border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(4, 11, 15, 0.76);
   cursor: pointer;
@@ -847,8 +847,8 @@ body.kalista-intervening .mist-canvas {
 .ritual-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
+  gap: 7px;
+  margin-bottom: 3px;
 }
 
 .ritual-icon {
@@ -858,23 +858,23 @@ body.kalista-intervening .mist-canvas {
 
 .ritual-name {
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   color: var(--text-primary);
 }
 
 .ritual-desc {
   margin: 0;
-  font-size: 0.77rem;
-  line-height: 1.38;
+  font-size: 0.73rem;
+  line-height: 1.32;
   color: var(--text-secondary);
 }
 
 /* Main CTA */
 .reap-cta-btn {
-  margin-top: 4px;
+  margin-top: 2px;
   width: 100%;
-  padding: 15px 22px;
-  border-radius: 14px;
+  padding: 12px 20px;
+  border-radius: 13px;
   border: 1px solid color-mix(in srgb, var(--cta-accent, #2de2b3) 70%, white 20%);
   background: linear-gradient(
     135deg,
@@ -884,7 +884,7 @@ body.kalista-intervening .mist-canvas {
   color: #031311;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.04rem;
+  font-size: 0.98rem;
   letter-spacing: 0.14em;
   display: inline-flex;
   align-items: center;
@@ -910,21 +910,21 @@ body.kalista-intervening .mist-canvas {
   position: relative;
   z-index: 4;
   text-align: center;
-  padding: 10px 20px 18px;
-  font-size: 0.76rem;
+  padding: 6px 20px 12px;
+  font-size: 0.73rem;
   color: var(--text-muted);
 }
 
 
 /* Hourly Reap Limit Counter */
 .hourly-quota-card {
-  padding: 10px 13px;
-  border-radius: 12px;
+  padding: 8px 12px;
+  border-radius: 11px;
   background: rgba(5, 13, 17, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 5px;
   transition: border-color 0.2s, background 0.2s;
 }
 
@@ -1068,9 +1068,33 @@ body.kalista-intervening .mist-canvas {
   position: relative;
   z-index: 4;
   width: 100%;
-  max-width: 1180px;
-  margin: 4px auto 6px;
+  max-width: 1240px;
+  margin: 0 auto 4px;
   padding: 0 24px;
+}
+
+/* Compact desktop viewport fit (e.g. 768p–860p laptop screens) */
+@media (min-width: 901px) and (max-height: 860px) {
+  .lantern-svg {
+    width: 190px;
+    height: 232px;
+  }
+
+  .altar-card {
+    padding: 16px 20px;
+  }
+
+  .altar-intro p {
+    margin-bottom: 10px;
+  }
+
+  .reap-form {
+    gap: 9px;
+  }
+
+  .ritual-card {
+    padding: 7px 11px;
+  }
 }
 
 .mist-feed-card {
@@ -1165,6 +1189,12 @@ body.kalista-intervening .mist-canvas {
   font-size: 0.76rem;
   color: var(--text-secondary);
   white-space: nowrap;
+}
+
+.mist-feed-item.is-kalista {
+  border-color: rgba(0, 229, 195, 0.48);
+  background: rgba(4, 28, 30, 0.9);
+  box-shadow: 0 0 14px rgba(0, 229, 195, 0.16);
 }
 
 .mist-feed-accent-dot {

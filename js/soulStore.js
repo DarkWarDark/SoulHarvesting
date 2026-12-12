@@ -27,6 +27,7 @@
   var DAILY_STORAGE_KEY = 'soul_harvester_daily_v1';
   var LEADERBOARD_STORAGE_KEY = 'soul_harvester_leaderboard_v1';
   var REAP_GRAPH_STORAGE_KEY = 'soul_harvester_reap_graph_v1';
+  var LOCAL_FEED_EXTRAS_KEY = 'soul_harvester_feed_extras_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
   /**
@@ -888,8 +889,39 @@
     return window.location.protocol === 'http:' || window.location.protocol === 'https:';
   };
 
+  SoulStoreService.prototype.readLocalFeedExtras = function () {
+    try {
+      var raw = localStorage.getItem(LOCAL_FEED_EXTRAS_KEY);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  };
+
+  SoulStoreService.prototype.recordLocalFeedExtra = function (payload) {
+    if (!payload || !payload.targetRiotId) return;
+    var now = Date.now();
+    var entry = {
+      id: 'local-' + now + '-' + Math.random().toString(36).slice(2, 6),
+      wardenName: payload.wardenName || 'Kalista',
+      targetRiotId: payload.targetRiotId,
+      region: payload.region || 'NA',
+      ritualId: payload.ritualId || 'kalista_save',
+      crime: payload.crime || '',
+      timestamp: now,
+    };
+    var list = [entry].concat(this.readLocalFeedExtras()).slice(0, 15);
+    try {
+      localStorage.setItem(LOCAL_FEED_EXTRAS_KEY, JSON.stringify(list));
+    } catch (_err) {
+      // ignore
+    }
+  };
+
   SoulStoreService.prototype.getLocalFeedItems = function () {
-    return this.readLocalReapEvents()
+    var reaps = this.readLocalReapEvents()
       .slice(0, 15)
       .map(function (ev) {
         return {
@@ -902,6 +934,13 @@
           timestamp: ev.timestamp || Date.now(),
         };
       });
+    var extras = this.readLocalFeedExtras();
+    return reaps
+      .concat(extras)
+      .sort(function (a, b) {
+        return (b.timestamp || 0) - (a.timestamp || 0);
+      })
+      .slice(0, 15);
   };
 
   SoulStoreService.prototype.getRecentFeed = function () {
@@ -949,6 +988,10 @@
     var self = this;
     if (!payload || !payload.targetRiotId) {
       return Promise.resolve({ items: this.getLocalFeedItems(), scope: this.feedScope });
+    }
+
+    if (payload.ritualId === 'kalista_save') {
+      this.recordLocalFeedExtra(payload);
     }
 
     if (!this.canUseRemoteFeed()) {
