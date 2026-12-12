@@ -342,20 +342,33 @@
     );
   };
 
-  /** Post-harvest share row: OP.GG profile link + Copy Receipt. */
+  /** Post-harvest share row: Save Card (PNG), Copy Image, Copy Receipt, and OP.GG link. */
   ReapStageController.prototype.buildShareActionsHtml = function () {
     var reap = this.currentReap;
     if (!reap) return '';
     var opgg = reap.region ? ns.opggButtonHtml(reap.region, reap.targetName, 'share-btn opgg-btn') : '';
+    var hasCard = typeof ns.downloadReceiptCard === 'function';
+    var saveCard = hasCard
+      ? '<button type="button" id="stage-save-card" class="share-btn card-save-btn">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>' +
+        '<span data-save-card-label>Save Card (PNG)</span>' +
+        '</button>'
+      : '';
+    var copyImage = hasCard
+      ? '<button type="button" id="stage-copy-card" class="share-btn card-copy-btn">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>' +
+        '<span data-copy-card-label>Copy Image</span>' +
+        '</button>'
+      : '';
     var copy = reap.receiptText
       ? '<button type="button" id="stage-copy-receipt" class="share-btn receipt-btn">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>' +
         '<span data-copy-label>Copy Receipt</span>' +
         '</button>'
       : '';
-    if (!opgg && !copy) return '';
+    if (!opgg && !copy && !saveCard && !copyImage) return '';
     return (
-      '<div class="share-actions">' + copy + opgg + '</div>' +
+      '<div class="share-actions">' + saveCard + copyImage + copy + opgg + '</div>' +
       (copy
         ? '<p class="receipt-preview" title="Receipt preview">' + ns.escapeHtml(reap.receiptText) + '</p>'
         : '')
@@ -364,23 +377,97 @@
 
   ReapStageController.prototype.bindCopyReceipt = function () {
     var reap = this.currentReap;
-    var btn = document.getElementById('stage-copy-receipt');
-    if (!btn || !reap) return;
-    var label = btn.querySelector('[data-copy-label]');
-    var resetId = null;
+    if (!reap) return;
 
-    btn.addEventListener('click', function () {
-      ns.copyText(reap.receiptText).then(function (ok) {
-        btn.classList.toggle('copied', ok);
-        btn.classList.toggle('copy-failed', !ok);
-        if (label) label.textContent = ok ? 'Copied! Go flex.' : 'Copy failed — select the text below';
-        if (resetId) clearTimeout(resetId);
-        resetId = setTimeout(function () {
-          btn.classList.remove('copied', 'copy-failed');
-          if (label) label.textContent = 'Copy Receipt';
-        }, 2200);
+    var btn = document.getElementById('stage-copy-receipt');
+    if (btn) {
+      var label = btn.querySelector('[data-copy-label]');
+      var resetId = null;
+
+      btn.addEventListener('click', function () {
+        ns.copyText(reap.receiptText).then(function (ok) {
+          btn.classList.toggle('copied', ok);
+          btn.classList.toggle('copy-failed', !ok);
+          if (label) label.textContent = ok ? 'Copied! Go flex.' : 'Copy failed — select the text below';
+          if (resetId) clearTimeout(resetId);
+          resetId = setTimeout(function () {
+            btn.classList.remove('copied', 'copy-failed');
+            if (label) label.textContent = 'Copy Receipt';
+          }, 2200);
+        });
       });
-    });
+    }
+
+    var saveCardBtn = document.getElementById('stage-save-card');
+    if (saveCardBtn && typeof ns.downloadReceiptCard === 'function') {
+      var saveLabel = saveCardBtn.querySelector('[data-save-card-label]');
+      var saveResetId = null;
+
+      saveCardBtn.addEventListener('click', function () {
+        if (saveCardBtn.disabled) return;
+        saveCardBtn.disabled = true;
+        if (saveLabel) saveLabel.textContent = 'Forging PNG...';
+
+        ns.downloadReceiptCard(reap)
+          .then(function () {
+            saveCardBtn.disabled = false;
+            saveCardBtn.classList.add('copied');
+            saveCardBtn.classList.remove('copy-failed');
+            if (saveLabel) saveLabel.textContent = 'Card Saved!';
+          })
+          .catch(function () {
+            saveCardBtn.disabled = false;
+            saveCardBtn.classList.remove('copied');
+            saveCardBtn.classList.add('copy-failed');
+            if (saveLabel) saveLabel.textContent = 'Export Failed';
+          })
+          .then(function () {
+            if (saveResetId) clearTimeout(saveResetId);
+            saveResetId = setTimeout(function () {
+              saveCardBtn.classList.remove('copied', 'copy-failed');
+              if (saveLabel) saveLabel.textContent = 'Save Card (PNG)';
+            }, 2200);
+          });
+      });
+    }
+
+    var copyCardBtn = document.getElementById('stage-copy-card');
+    if (copyCardBtn && typeof ns.copyReceiptCard === 'function') {
+      var copyCardLabel = copyCardBtn.querySelector('[data-copy-card-label]');
+      var copyCardResetId = null;
+
+      copyCardBtn.addEventListener('click', function () {
+        if (copyCardBtn.disabled) return;
+        copyCardBtn.disabled = true;
+        if (copyCardLabel) copyCardLabel.textContent = 'Forging PNG...';
+
+        ns.copyReceiptCard(reap)
+          .then(function (res) {
+            copyCardBtn.disabled = false;
+            var ok = res && res.ok;
+            copyCardBtn.classList.toggle('copied', Boolean(ok));
+            copyCardBtn.classList.toggle('copy-failed', !ok);
+            if (copyCardLabel) {
+              if (!ok) copyCardLabel.textContent = 'Copy Failed';
+              else if (res.method === 'download') copyCardLabel.textContent = 'Saved PNG (Clipboard N/A)';
+              else copyCardLabel.textContent = 'Image Copied!';
+            }
+          })
+          .catch(function () {
+            copyCardBtn.disabled = false;
+            copyCardBtn.classList.remove('copied');
+            copyCardBtn.classList.add('copy-failed');
+            if (copyCardLabel) copyCardLabel.textContent = 'Copy Failed';
+          })
+          .then(function () {
+            if (copyCardResetId) clearTimeout(copyCardResetId);
+            copyCardResetId = setTimeout(function () {
+              copyCardBtn.classList.remove('copied', 'copy-failed');
+              if (copyCardLabel) copyCardLabel.textContent = 'Copy Image';
+            }, 2400);
+          });
+      });
+    }
   };
 
   ReapStageController.prototype.render = function () {

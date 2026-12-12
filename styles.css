@@ -2006,9 +2006,37 @@ a.mini-btn {
   border-color: rgba(255, 255, 255, 0.3);
 }
 
+.share-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .share-btn.opgg-btn {
   border-color: rgba(83, 131, 232, 0.4);
   color: #93b4ff;
+}
+
+.share-btn.card-save-btn {
+  border-color: color-mix(in srgb, var(--ritual-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--ritual-accent) 12%, rgba(255, 255, 255, 0.03));
+  color: var(--text-primary);
+}
+
+.share-btn.card-save-btn:hover {
+  border-color: color-mix(in srgb, var(--ritual-accent) 78%, transparent);
+  background: color-mix(in srgb, var(--ritual-accent) 22%, rgba(255, 255, 255, 0.04));
+}
+
+.share-btn.card-copy-btn {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: rgba(167, 139, 250, 0.08);
+  color: #ddd6fe;
+}
+
+.share-btn.card-copy-btn:hover {
+  border-color: rgba(167, 139, 250, 0.78);
+  background: rgba(167, 139, 250, 0.16);
+  color: #ffffff;
 }
 
 .share-btn.receipt-btn {
@@ -2016,13 +2044,17 @@ a.mini-btn {
   color: #fde68a;
 }
 
-.share-btn.receipt-btn.copied {
+.share-btn.receipt-btn.copied,
+.share-btn.card-save-btn.copied,
+.share-btn.card-copy-btn.copied {
   border-color: var(--accent-teal);
   background: rgba(45, 226, 179, 0.16);
   color: #ffffff;
 }
 
-.share-btn.receipt-btn.copy-failed {
+.share-btn.receipt-btn.copy-failed,
+.share-btn.card-save-btn.copy-failed,
+.share-btn.card-copy-btn.copy-failed {
   border-color: var(--danger-rose);
   color: #fda4af;
 }
