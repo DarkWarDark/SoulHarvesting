@@ -130,10 +130,41 @@
     return ns.getRegion(stripped) ? stripped : null;
   }
 
+  function getBaseShareUrl() {
+    if (
+      typeof window !== 'undefined' &&
+      window.location &&
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+    ) {
+      return window.location.origin + window.location.pathname;
+    }
+    return String(ns.SITE_URL || 'https://soulharvesting.pages.dev').replace(/\/+$/, '') + '/';
+  }
+
+  /**
+   * Build a pre-filled Reap Link (e.g. /?target=Yasuo%23EUW&region=euw&crime=...).
+   */
+  function buildReapLink(opts) {
+    var base = getBaseShareUrl();
+    var params = new URLSearchParams();
+    if (opts && opts.target) params.set('target', String(opts.target).trim());
+    if (opts && opts.region && ns.getRegion(opts.region)) params.set('region', ns.getRegion(opts.region).id);
+    if (opts && opts.crime) params.set('crime', String(opts.crime).trim());
+    var qs = params.toString();
+    return qs ? base + '?' + qs : base;
+  }
+
+  /** Build a direct Profile Check Link (/?check=profile). */
+  function buildProfileCheckLink() {
+    return getBaseShareUrl() + '?check=profile';
+  }
+
   ns.buildOpggUrl = buildOpggUrl;
   ns.openOpgg = openOpgg;
   ns.opggButtonHtml = opggButtonHtml;
   ns.buildHarvestReceipt = buildHarvestReceipt;
   ns.copyText = copyText;
   ns.guessRegionFromTag = guessRegionFromTag;
+  ns.buildReapLink = buildReapLink;
+  ns.buildProfileCheckLink = buildProfileCheckLink;
 })((window.SoulHarvester = window.SoulHarvester || {}));
