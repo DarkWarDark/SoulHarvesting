@@ -219,9 +219,77 @@ input {
 .lantern-svg {
   width: 220px;
   height: 270px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: 50% 8%;
   filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.75))
     drop-shadow(0 0 26px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 32%, transparent));
   transition: transform 0.35s ease, filter 0.3s ease;
+}
+
+.lantern-svg:focus-visible {
+  outline: 2px solid var(--lantern-accent, var(--ritual-accent));
+  outline-offset: 6px;
+  border-radius: 16px;
+}
+
+.lantern-svg.lantern-poke-right {
+  animation: lanternSwingRight 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lantern-svg.lantern-poke-left {
+  animation: lanternSwingLeft 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lantern-svg.lantern-milestone-flare {
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.8))
+    drop-shadow(0 0 42px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 85%, #ffffff));
+}
+
+@keyframes lanternSwingRight {
+  0% { transform: rotate(0deg) scale(1); }
+  22% { transform: rotate(8deg) scale(1.045); }
+  52% { transform: rotate(-4.5deg) scale(1.015); }
+  78% { transform: rotate(2deg) scale(1); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes lanternSwingLeft {
+  0% { transform: rotate(0deg) scale(1); }
+  22% { transform: rotate(-8deg) scale(1.045); }
+  52% { transform: rotate(4.5deg) scale(1.015); }
+  78% { transform: rotate(-2deg) scale(1); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+.lantern-whisper {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translate(-50%, 6px);
+  z-index: 6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(5, 13, 17, 0.92);
+  border: 1px solid color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 60%, transparent);
+  color: #eefaf6;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.65),
+    0 0 18px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 35%, transparent);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.lantern-whisper.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 .lantern-wrap:hover .lantern-svg {
@@ -652,31 +720,33 @@ input {
   box-shadow: 0 0 22px color-mix(in srgb, var(--card-accent, #2de2b3) 26%, transparent);
 }
 
-/* Special Timed 5th Ritual (Mordekaiser Realm of Death) */
+/* Special Timed 5th Ritual (Mordekaiser Realm of Death — Forged Iron Green-Gray) */
 .ritual-card-special {
   grid-column: 1 / -1;
-  border-color: color-mix(in srgb, var(--card-accent, #a855f7) 36%, transparent);
+  border-color: rgba(132, 152, 144, 0.42);
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--card-accent, #a855f7) 12%, rgba(6, 10, 18, 0.92)),
-    rgba(6, 9, 16, 0.92)
+    rgba(30, 38, 35, 0.92),
+    rgba(13, 17, 16, 0.96)
   );
 }
 
 .ritual-card-special.ritual-unlocked {
-  border-color: color-mix(in srgb, var(--card-accent, #a855f7) 68%, transparent);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--card-accent, #a855f7) 22%, transparent);
+  border-color: rgba(138, 168, 154, 0.65);
+  box-shadow:
+    inset 0 0 0 1px rgba(176, 194, 186, 0.18),
+    0 0 24px rgba(118, 148, 135, 0.22);
 }
 
 .ritual-card-special.ritual-locked {
   cursor: not-allowed;
-  border-color: color-mix(in srgb, var(--card-accent, #a855f7) 26%, rgba(148, 163, 184, 0.22));
-  background: linear-gradient(135deg, rgba(16, 9, 28, 0.88), rgba(6, 9, 15, 0.94));
+  border-color: rgba(126, 142, 136, 0.28);
+  background: linear-gradient(135deg, rgba(20, 25, 23, 0.9), rgba(10, 13, 12, 0.95));
 }
 
 .ritual-card-special.ritual-locked:hover {
   transform: none;
-  border-color: color-mix(in srgb, var(--card-accent, #a855f7) 42%, rgba(148, 163, 184, 0.28));
+  border-color: rgba(138, 158, 150, 0.44);
 }
 
 .ritual-card-special.ritual-locked .ritual-card-head,
@@ -697,16 +767,16 @@ input {
 }
 
 .ritual-window-pill.locked-pill {
-  background: rgba(168, 85, 247, 0.14);
-  border: 1px solid rgba(168, 85, 247, 0.34);
-  color: #d8b4fe;
+  background: rgba(118, 148, 135, 0.14);
+  border: 1px solid rgba(132, 152, 144, 0.38);
+  color: #c2d4cc;
 }
 
 .ritual-window-pill.live-pill {
-  background: rgba(168, 85, 247, 0.24);
-  border: 1px solid rgba(192, 132, 252, 0.72);
-  color: #f3e8ff;
-  box-shadow: 0 0 12px rgba(168, 85, 247, 0.35);
+  background: rgba(88, 114, 103, 0.3);
+  border: 1px solid rgba(163, 188, 177, 0.65);
+  color: #e6f0ec;
+  box-shadow: 0 0 12px rgba(118, 148, 135, 0.32);
 }
 
 .ritual-chains-overlay {
@@ -716,7 +786,7 @@ input {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 50%, rgba(12, 6, 22, 0.48), rgba(4, 6, 12, 0.72));
+  background: radial-gradient(circle at 50% 50%, rgba(18, 23, 21, 0.54), rgba(7, 10, 9, 0.78));
   pointer-events: none;
 }
 
@@ -728,19 +798,19 @@ input {
 }
 
 .ritual-chain-core {
-  stroke: #1e293b;
+  stroke: #222927;
   stroke-width: 7;
   stroke-linecap: round;
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 .ritual-chain-links {
-  stroke: #a855f7;
+  stroke: #859e93;
   stroke-width: 3.2;
   stroke-dasharray: 8 7;
   stroke-linecap: round;
-  opacity: 0.68;
-  filter: drop-shadow(0 0 5px rgba(168, 85, 247, 0.5));
+  opacity: 0.72;
+  filter: drop-shadow(0 0 5px rgba(118, 148, 135, 0.45));
 }
 
 .ritual-lock-banner {
@@ -751,19 +821,19 @@ input {
   gap: 7px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(14, 7, 26, 0.94);
-  border: 1px solid rgba(192, 132, 252, 0.6);
-  color: #e9d5ff;
+  background: rgba(16, 21, 19, 0.95);
+  border: 1px solid rgba(154, 178, 168, 0.52);
+  color: #dbe7e2;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), 0 0 18px rgba(168, 85, 247, 0.28);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), 0 0 18px rgba(118, 148, 135, 0.24);
   font-variant-numeric: tabular-nums;
 }
 
 .ritual-lock-banner svg {
-  color: #c084fc;
+  color: #9fb8ad;
   flex-shrink: 0;
 }
 
@@ -1143,6 +1213,151 @@ input {
 @media (max-width: 620px) {
   .mist-feed-section {
     padding: 0 16px;
+  }
+}
+
+/* Mordekaiser Event Active: Background Silhouette Glimpse + Green-Gray Iron Mist */
+.morde-bg-glimpse {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background-image: url('../img/morde-glimpse.jpg');
+  background-size: auto 108%;
+  background-position: -14% 6%;
+  background-repeat: no-repeat;
+  mix-blend-mode: lighten;
+  filter: grayscale(48%) contrast(1.18) brightness(0.72);
+  -webkit-mask-image: radial-gradient(ellipse 46% 68% at 24% 38%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 44%, transparent 78%);
+  mask-image: radial-gradient(ellipse 46% 68% at 24% 38%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 44%, transparent 78%);
+  transition: opacity 1.4s ease;
+}
+
+body.morde-event-active .morde-bg-glimpse {
+  opacity: 0.36;
+  animation: mordeGlimpseLoom 16s ease-in-out infinite alternate;
+}
+
+@keyframes mordeGlimpseLoom {
+  0% {
+    transform: scale(1.01) translateY(0);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1.05) translateY(-1%);
+    opacity: 0.4;
+  }
+}
+
+.morde-realm-mist {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: clamp(140px, 22vw, 340px);
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity 1.1s ease;
+}
+
+body.morde-event-active .morde-realm-mist {
+  opacity: 1;
+}
+
+.morde-realm-left {
+  left: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(34, 46, 41, 0.56) 0%,
+      rgba(74, 96, 87, 0.24) 38%,
+      rgba(118, 148, 135, 0.06) 70%,
+      transparent 100%
+    );
+  border-left: 2px solid rgba(154, 174, 165, 0.45);
+  box-shadow: inset 16px 0 38px rgba(84, 108, 97, 0.24);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 32%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 32%, transparent 100%);
+}
+
+.morde-realm-right {
+  right: 0;
+  background:
+    linear-gradient(
+      270deg,
+      rgba(34, 46, 41, 0.56) 0%,
+      rgba(74, 96, 87, 0.24) 38%,
+      rgba(118, 148, 135, 0.06) 70%,
+      transparent 100%
+    );
+  border-right: 2px solid rgba(154, 174, 165, 0.45);
+  box-shadow: inset -16px 0 38px rgba(84, 108, 97, 0.24);
+  -webkit-mask-image: linear-gradient(270deg, #000 0%, #000 32%, transparent 100%);
+  mask-image: linear-gradient(270deg, #000 0%, #000 32%, transparent 100%);
+}
+
+.morde-realm-mist::before,
+.morde-realm-mist::after {
+  content: '';
+  position: absolute;
+  inset: -20% -15%;
+  pointer-events: none;
+}
+
+.morde-realm-left::before {
+  background:
+    radial-gradient(ellipse 90% 34% at 0% 22%, rgba(118, 148, 135, 0.34), transparent 72%),
+    radial-gradient(ellipse 85% 38% at 0% 76%, rgba(74, 88, 82, 0.46), transparent 74%);
+  animation: mordeMistRise 11s ease-in-out infinite alternate;
+}
+
+.morde-realm-right::before {
+  background:
+    radial-gradient(ellipse 90% 34% at 100% 30%, rgba(118, 148, 135, 0.34), transparent 72%),
+    radial-gradient(ellipse 85% 38% at 100% 82%, rgba(74, 88, 82, 0.46), transparent 74%);
+  animation: mordeMistRise 12.5s ease-in-out infinite alternate-reverse;
+}
+
+.morde-realm-left::after {
+  background:
+    radial-gradient(ellipse 70% 26% at 8% 50%, rgba(176, 196, 188, 0.22), transparent 70%);
+  animation: mordeMistPulse 5.4s ease-in-out infinite;
+}
+
+.morde-realm-right::after {
+  background:
+    radial-gradient(ellipse 70% 26% at 92% 52%, rgba(176, 196, 188, 0.22), transparent 70%);
+  animation: mordeMistPulse 6.1s ease-in-out infinite reverse;
+}
+
+@keyframes mordeMistRise {
+  0% {
+    transform: translateY(4%) scaleX(0.96);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateY(-6%) scaleX(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes mordeMistPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scaleY(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scaleY(1.06);
+  }
+}
+
+@media (max-width: 620px) {
+  .morde-realm-mist {
+    width: 68px;
   }
 }
 

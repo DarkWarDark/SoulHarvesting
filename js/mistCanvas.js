@@ -158,7 +158,7 @@
           size: 2.5 + Math.random() * 4.5,
           alpha: 0.98,
           decay: 0.013 + Math.random() * 0.01,
-          color: i % 3 === 0 ? '#e9d5ff' : i % 2 === 0 ? '#a855f7' : '#7e22ce',
+          color: i % 3 === 0 ? '#c4d4cd' : i % 2 === 0 ? '#769487' : '#596661',
           mode: 'vortex',
           targetX: cx,
           targetY: cy,
@@ -170,7 +170,7 @@
         radius: 300,
         targetRadius: 24,
         alpha: 0.9,
-        color: '#a855f7',
+        color: '#769487',
       });
       this.shockwaves.push({
         x: cx,

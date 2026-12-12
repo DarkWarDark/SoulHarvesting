@@ -22,6 +22,33 @@
   var VOICE_VOLUME = 0.35;
   var VOICE_DELAY_SEC = 1.05;
 
+  // Interactive lantern poke Easter Egg (triggers at 23 pokes, random clip from 3)
+  var LANTERN_POKE_VOICES = [
+    { src: './audio/lantern-poke-18.mp3', quote: 'Come out and play.' },
+    { src: './audio/lantern-poke-20.mp3', quote: 'I own you.' },
+    { src: './audio/lantern-poke-23.mp3', quote: 'Flesh is a prison.' },
+  ];
+  var LANTERN_POKE_TRIGGER = 23;
+
+  // Mordekaiser event & Realm of Death voice pools
+  var MORDE_LANTERN_VOICE = {
+    src: './audio/morde-click-once.mp3',
+    quote: 'You only need to click once, fool.',
+  };
+  var MORDE_LANTERN_COOLDOWN_CLICKS = 35;
+  var MORDE_HIGH_TILT_VOICES = [
+    { src: './audio/morde-laugh-1.mp3', quote: 'Mmh-heh-heh-heh...' },
+    { src: './audio/morde-laugh-2.mp3', quote: 'Heh-ha-ha-ha!' },
+  ];
+  var MORDE_CYCLE_TILT_VOICES = [
+    './audio/morde-voice-shred.mp3',
+    './audio/morde-voice-affliction.mp3',
+    './audio/morde-voice-torment.mp3',
+    './audio/morde-voice-painful.mp3',
+    './audio/morde-voice-suffering.mp3',
+    './audio/morde-voice-roar.mp3',
+  ];
+
   // Trigger probability by tilt score (1-8 scales up; 9-10 is guaranteed 100%)
   var TILT_TRIGGER_CHANCES = {
     1: 0.08,
@@ -45,6 +72,10 @@
     this.voicePlayToken = 0;
     this.cycleDeck = [];
     this.lastCycleClip = null;
+    this.mordeCycleDeck = [];
+    this.lastMordeCycleClip = null;
+    this.mordeLanternCooldown = 0;
+    this.lastHighTiltQuote = null;
   }
 
   SoulAudioEngine.prototype.ensureContext = function () {
@@ -234,10 +265,50 @@
     this.playVoiceWithElement(src, delay, token, fallbackFn);
   };
 
-  SoulAudioEngine.prototype.triggerTiltVoice = function (tiltLevel) {
+  SoulAudioEngine.prototype.pickMordeCycleVoice = function () {
+    if (!this.mordeCycleDeck.length) {
+      var deck = MORDE_CYCLE_TILT_VOICES.slice();
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+      }
+      if (deck.length > 1 && deck[deck.length - 1] === this.lastMordeCycleClip) {
+        var swap = deck[0];
+        deck[0] = deck[deck.length - 1];
+        deck[deck.length - 1] = swap;
+      }
+      this.mordeCycleDeck = deck;
+    }
+    var next = this.mordeCycleDeck.pop();
+    this.lastMordeCycleClip = next;
+    return next;
+  };
+
+  SoulAudioEngine.prototype.triggerTiltVoice = function (tiltLevel, ritualId) {
     if (this.muted) return;
     var level = Math.max(1, Math.min(10, Math.round(Number(tiltLevel) || 5)));
     var self = this;
+
+    // Mordekaiser Realm of Death uses Mordekaiser's own voice lines (ignoring Thresh)
+    if (ritualId === 'realm_of_death') {
+      if (level >= 9) {
+        var mordeHigh =
+          MORDE_HIGH_TILT_VOICES[Math.random() < 0.5 ? 0 : 1] || MORDE_HIGH_TILT_VOICES[0];
+        this.lastHighTiltQuote = mordeHigh.quote;
+        this.playVoiceClip(mordeHigh.src, VOICE_DELAY_SEC);
+        return;
+      }
+      this.lastHighTiltQuote = null;
+      var mordeChance = TILT_TRIGGER_CHANCES[level] || 0.08;
+      if (Math.random() < mordeChance) {
+        this.playVoiceClip(this.pickMordeCycleVoice(), VOICE_DELAY_SEC);
+      }
+      return;
+    }
+
+    this.lastHighTiltQuote = null;
 
     if (level >= 9) {
       var highSrc = this.pickHighTiltVoice();
@@ -296,6 +367,78 @@
     this.playTone(ctx, { type: 'triangle', freqStart: 880, freqEnd: 620, duration: 0.18, gain: 0.12 });
     this.playTone(ctx, { type: 'sine', freqStart: 1320, freqEnd: 990, duration: 0.32, gain: 0.06, startOffset: 0.02 });
     this.playTone(ctx, { type: 'sine', freqStart: 196, freqEnd: 140, duration: 0.5, gain: 0.1, startOffset: 0.04 });
+  };
+
+  /** Metallic iron-lantern clink & light chain jingle when poking the lantern. */
+  SoulAudioEngine.prototype.playLanternPoke = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var jitter = 0.92 + Math.random() * 0.18;
+    // Iron cage tap + glass harmonic
+    this.playTone(ctx, {
+      type: 'triangle',
+      freqStart: 1180 * jitter,
+      freqEnd: 820 * jitter,
+      duration: 0.11,
+      gain: 0.09,
+    });
+    this.playTone(ctx, {
+      type: 'sine',
+      freqStart: 1860 * jitter,
+      freqEnd: 1520 * jitter,
+      duration: 0.22,
+      gain: 0.045,
+      startOffset: 0.015,
+    });
+    // Subtle chain link clink
+    this.playTone(ctx, {
+      type: 'triangle',
+      freqStart: 960 * jitter,
+      freqEnd: 740 * jitter,
+      duration: 0.09,
+      gain: 0.06,
+      startOffset: 0.065,
+    });
+    this.playTone(ctx, {
+      type: 'sine',
+      freqStart: 220 * jitter,
+      freqEnd: 165 * jitter,
+      duration: 0.18,
+      gain: 0.05,
+      startOffset: 0.01,
+    });
+  };
+
+  SoulAudioEngine.prototype.getLastHighTiltQuote = function () {
+    return this.lastHighTiltQuote || null;
+  };
+
+  /** Plays Mordekaiser's iconic line on 1st lantern click during his event, then a 35-click cooldown. */
+  SoulAudioEngine.prototype.playMordeLanternClick = function () {
+    if (this.mordeLanternCooldown > 0) {
+      this.mordeLanternCooldown -= 1;
+      return null;
+    }
+    this.mordeLanternCooldown = MORDE_LANTERN_COOLDOWN_CLICKS;
+    if (!this.muted) {
+      this.playVoiceClip(MORDE_LANTERN_VOICE.src, 0.08);
+    }
+    return MORDE_LANTERN_VOICE.quote;
+  };
+
+  /** Plays a random Thresh whisper from the 3 clips when lantern pokes reach 23. */
+  SoulAudioEngine.prototype.playLanternMilestone = function (pokeCount) {
+    if (pokeCount !== LANTERN_POKE_TRIGGER || !LANTERN_POKE_VOICES.length) return null;
+    var pool = LANTERN_POKE_VOICES.filter(function (item) {
+      return item.src !== this.lastLanternPokeSrc;
+    }, this);
+    var candidates = pool.length ? pool : LANTERN_POKE_VOICES;
+    var entry = candidates[Math.floor(Math.random() * candidates.length)];
+    this.lastLanternPokeSrc = entry.src;
+    if (!this.muted) {
+      this.playVoiceClip(entry.src, 0.12);
+    }
+    return entry.quote;
   };
 
   SoulAudioEngine.prototype.playChainRattle = function (startOffset, count) {
@@ -711,7 +854,7 @@
         this.playLanternCapture();
     }
 
-    this.triggerTiltVoice(tiltLevel);
+    this.triggerTiltVoice(tiltLevel, ritualId);
   };
 
   ns.audio = new SoulAudioEngine();

@@ -332,9 +332,9 @@
         '  <svg class="fx-svg" viewBox="0 0 600 360">' +
         '    <defs>' +
         '      <radialGradient id="realmAbyssGrad" cx="50%" cy="50%" r="50%">' +
-        '        <stop offset="0%" stop-color="#c084fc" stop-opacity="0.45"/>' +
-        '        <stop offset="55%" stop-color="#7e22ce" stop-opacity="0.18"/>' +
-        '        <stop offset="100%" stop-color="#05020a" stop-opacity="0"/>' +
+        '        <stop offset="0%" stop-color="#9fb8ad" stop-opacity="0.38"/>' +
+        '        <stop offset="55%" stop-color="#3c4c46" stop-opacity="0.24"/>' +
+        '        <stop offset="100%" stop-color="#0a0e0d" stop-opacity="0"/>' +
         '      </radialGradient>' +
         '    </defs>' +
         '    <circle cx="300" cy="180" r="165" fill="url(#realmAbyssGrad)" class="realm-abyss-core"/>' +
@@ -549,9 +549,15 @@
         '</div>';
     }
 
+    var chuckleQuote =
+      ritual.id === 'realm_of_death'
+        ? (ns.audio && typeof ns.audio.getLastHighTiltQuote === 'function' && ns.audio.getLastHighTiltQuote()) ||
+          'Mmh-heh-heh-heh...'
+        : 'Heh... heh-heh... ha-ha-ha...';
+
     var chuckleHtml =
       isRitual && tilt.level >= 9
-        ? '<div class="demon-chuckle-banner" aria-hidden="true">&ldquo;Heh... heh-heh... ha-ha-ha...&rdquo;</div>'
+        ? '<div class="demon-chuckle-banner" aria-hidden="true">&ldquo;' + ns.escapeHtml(chuckleQuote) + '&rdquo;</div>'
         : '';
 
     var bottomHtml;
