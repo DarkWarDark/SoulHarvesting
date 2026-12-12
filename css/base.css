@@ -177,6 +177,101 @@ body.kalista-intervening .mist-canvas {
   color: var(--text-muted);
 }
 
+/* Compact Volume Control Pill (Mute + Slider) */
+.volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(9, 20, 25, 0.75);
+  backdrop-filter: blur(10px);
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.volume-control:hover,
+.volume-control:focus-within {
+  border-color: var(--border-bright);
+  background: rgba(14, 30, 36, 0.92);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ritual-accent) 20%, transparent);
+}
+
+.volume-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: color 0.16s, transform 0.14s;
+}
+
+.volume-mute-btn:hover {
+  color: var(--ritual-accent);
+  transform: scale(1.06);
+}
+
+.volume-mute-btn.muted {
+  color: var(--text-muted);
+}
+
+.volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 68px;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--ritual-accent) 0%,
+    var(--ritual-accent) var(--vol-pct, 85%),
+    rgba(255, 255, 255, 0.16) var(--vol-pct, 85%),
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--ritual-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ritual-accent) 70%, transparent);
+  cursor: pointer;
+  transition: transform 0.14s;
+}
+
+.volume-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--ritual-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--ritual-accent) 70%, transparent);
+  cursor: pointer;
+}
+
+@media (max-width: 620px) {
+  .volume-control {
+    padding: 7px 9px;
+  }
+
+  .volume-slider {
+    display: none;
+  }
+}
+
 /* Main Sanctum Grid */
 .sanctum-main {
   position: relative;
@@ -587,7 +682,15 @@ body.kalista-intervening .mist-canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.label-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
 }
 
 .field-group label,
@@ -617,6 +720,29 @@ body.kalista-intervening .mist-canvas {
 .sample-btn:hover {
   background: color-mix(in srgb, var(--ritual-accent) 20%, transparent);
   border-color: var(--ritual-accent);
+}
+
+.sample-btn.bounty-link-btn {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+}
+
+.sample-btn.bounty-link-btn:hover {
+  border-color: color-mix(in srgb, var(--ritual-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--ritual-accent) 12%, rgba(255, 255, 255, 0.04));
+  color: var(--text-primary);
+}
+
+.sample-btn.bounty-link-btn.copied {
+  border-color: var(--accent-teal);
+  background: rgba(45, 226, 179, 0.18);
+  color: #ffffff;
+}
+
+.region-select.region-auto-flash {
+  border-color: var(--ritual-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ritual-accent) 28%, transparent);
 }
 
 .input-wrap input,
@@ -1395,6 +1521,26 @@ body.morde-event-active .morde-realm-mist {
 @media (max-width: 620px) {
   .morde-realm-mist {
     width: 68px;
+  }
+}
+
+/* Reduced Motion Accessibility Polish */
+@media (prefers-reduced-motion: reduce) {
+  .lantern-wrap,
+  .lantern-halo,
+  .lantern-core-pulse,
+  .morde-bg-glimpse,
+  .morde-realm-mist::before,
+  .morde-realm-mist::after,
+  .tribute-fab-icon {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.12s !important;
   }
 }
 

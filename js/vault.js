@@ -106,6 +106,19 @@
       });
     }
 
+    if (this.registryInput) {
+      this.registryInput.addEventListener('paste', function (e) {
+        if (!ns.cleanLeagueChatPaste || !e.clipboardData) return;
+        var rawText = e.clipboardData.getData('text');
+        if (!rawText) return;
+        var cleaned = ns.cleanLeagueChatPaste(rawText);
+        if (cleaned && cleaned !== rawText.trim()) {
+          e.preventDefault();
+          self.registryInput.value = cleaned.slice(0, 42);
+        }
+      });
+    }
+
     if (this.registryForm) {
       this.registryForm.addEventListener('submit', function (e) {
         e.preventDefault();

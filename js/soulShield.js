@@ -452,6 +452,7 @@
             if (saved && saved.kalistaSaved) {
               return {
                 ok: false,
+                prevented: true,
                 reason: 'kalista_saved',
                 record: saved,
                 status: self.buildStatus(id, saved),
@@ -508,6 +509,41 @@
       );
   };
 
+  /**
+   * Clean pasted League of Legends lobby / chat lines into a bare Riot ID:
+   *   "Yasuo010Spike #EUW joined the lobby"   -> "Yasuo010Spike#EUW"
+   *   "[12:34] Faker #KR1 (Ahri): ff15"       -> "Faker#KR1"
+   *   "TheBausffs #EUW left the lobby"        -> "TheBausffs#EUW"
+   */
+  function cleanLeagueChatPaste(raw) {
+    if (raw === null || raw === undefined) return '';
+    var text = String(raw);
+    if (typeof text.normalize === 'function') text = text.normalize('NFKC');
+    // Take first non-empty line if multiple lines were copied from lobby chat
+    var lines = text.split(/\r?\n/);
+    var line = '';
+    for (var i = 0; i < lines.length; i++) {
+      var trimmed = lines[i].replace(CONTROL_CHARS, '').trim();
+      if (trimmed) {
+        line = trimmed;
+        break;
+      }
+    }
+    if (!line) return '';
+
+    // Strip optional chat timestamp prefix like "[12:34]" or "12:34 "
+    line = line.replace(/^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/, '');
+    // Strip League lobby join/leave/system suffixes
+    line = line.replace(/\s+(joined|left)\s+the\s+(lobby|room|chat).*$/i, '');
+    // Strip champion tag + chat message (e.g. "Faker #KR1 (Ahri): ff15" or "Faker #KR1: ff15")
+    line = line.replace(/\s*\([^)]*\)\s*:.*$/, '');
+    line = line.replace(/\s*:.*$/, '');
+    // Collapse whitespace around #TAG (e.g. "TheBausffs  #EUW" -> "TheBausffs#EUW")
+    line = line.replace(/\s*#\s*([a-zA-Z0-9]{1,10})\b.*$/, '#$1');
+    return line.replace(/\s+/g, ' ').trim();
+  }
+
+  ns.cleanLeagueChatPaste = cleanLeagueChatPaste;
   ns.normalizeRiotId = normalizeRiotId;
   ns.validateRiotId = validateRiotId;
   ns.sanitizeCrime = sanitizeCrime;
