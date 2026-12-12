@@ -1,0 +1,32 @@
+{
+  "name": "Soul Harvest — Shadow Isles Tilt Sanctum",
+  "short_name": "Soul Harvest",
+  "description": "Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#050a0e",
+  "theme_color": "#2de2b3",
+  "categories": ["entertainment", "games"],
+  "icons": [
+    {
+      "src": "./img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

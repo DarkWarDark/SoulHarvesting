@@ -13,6 +13,9 @@ Implementation blueprint for upcoming sessions. Everything below is designed for
 - [x] **Ko-fi "Tribute to the Lantern" (Support / Donations)** — `ns.KOFI` in `js/data.js` (`https://ko-fi.com/trefla`), bottom-left floating **"Feed the Lantern"** gold/obsidian pill + **"Support the Reap Master"** Tribute modal in `index.html` / `js/app.js` / `css/modals.css`, and subtle post-harvest calm-down support link in `js/reapStage.js`.
 - [x] **Live "Mist Feed" (Recent Global Harvests Ticker)** — `functions/api/feed.js` (single KV key `feed:recent`, 15-item cap, 24h TTL), `getRecentFeed()` / `pushFeedEvent()` in `js/soulStore.js` with local fallback, and collapsible **"Whispers from the Mist"** ticker bar in `index.html` / `js/app.js` / `css/base.css` (auto-refreshes every 50s while visible).
 - [x] **Dynamic Discord / OpenGraph Embeds for Shared Links** — `og-card.png` (`1200×630` Shadow Isles banner), OG & Twitter Card meta tags in `index.html`, and `functions/_middleware.js` using Cloudflare `HTMLRewriter` to dynamically rewrite embed title, description, URL, and ritual `theme-color` for `?target=` and `?check=profile` links.
+- [x] **Interactive Lantern Easter Egg & Mordekaiser Voicelines** — Clickable lantern pokes with custom audio cues (`audio/lantern-poke-*.mp3`, `audio/morde-*.mp3`) and Mordekaiser background glimpse (`img/morde-glimpse.jpg`) while the event is active.
+- [x] **SEO, Structured Data & Search Engine Indexing** — Canonical URL, `robots.txt`, `sitemap.xml`, JSON-LD `WebApplication` schema, Google Search Console & Bing Webmaster Tools verification, and crawler-friendly static HTML copy in `index.html`.
+- [x] **PWA App Manifest & Cloudflare Web Analytics** — `manifest.json`, Shadow Isles lantern app icons (`img/icon.svg`, `img/icon-192.png`, `img/icon-512.png`), Apple/mobile web app meta tags, and privacy-friendly Cloudflare Web Analytics.
 
 ---
 
