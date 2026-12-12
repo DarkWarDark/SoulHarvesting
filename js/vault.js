@@ -236,7 +236,7 @@
     }
 
     var activeProfile = this.profile ? this.profile.getProfile() : null;
-    var myWarden = activeProfile ? String(activeProfile.riotId || '').slice(0, 18).toLowerCase() : '';
+    var myWarden = activeProfile ? String(activeProfile.username || '').slice(0, 18).toLowerCase() : '';
 
     if (this.leaderboardHarvestersEl) {
       if (!this.leaderboardState.harvesters.length) {
@@ -337,8 +337,7 @@
 
   VaultController.prototype.renderRegistryIdle = function () {
     if (!this.registryResultEl) return;
-    this.registryResultEl.innerHTML =
-      '<p class="registry-hint">Speak a full Riot ID into the mist to see if its spirit is <strong>Warded</strong> or <strong>Exposed</strong>.</p>';
+    this.registryResultEl.innerHTML = '';
   };
 
   VaultController.prototype.renderRegistryFeedback = function (message, tone) {
@@ -376,19 +375,13 @@
           : '<p class="registry-tip">Include the <code>#TAG</code> &mdash; the Sanctum matches exact Riot IDs only.</p>';
 
         if (result.status === 'unknown') {
-          var guessOpgg = ns.opggButtonHtml(currentRegion, id.display);
           self.registryResultEl.innerHTML =
             '<div class="registry-card status-unknown">' +
             '  <div class="registry-card-top">' +
             '    <span class="registry-name">' + ns.escapeHtml(id.display) + '</span>' +
             '    <span class="status-chip vulnerable">Exposed &middot; Vulnerable</span>' +
             '  </div>' +
-            '  <p class="registry-empty">The Black Mist holds no echo of this Riot ID. Their soul walks unwarded.</p>' +
-            (guessOpgg
-              ? '  <div class="registry-actions">' + guessOpgg +
-                '    <span class="registry-region-note">using ' + ns.escapeHtml(ns.getRegion(currentRegion).label) + ' from the altar</span>' +
-                '  </div>'
-              : '') +
+            '  <p class="registry-empty">The Black Mist holds no active ward for this Riot ID. Their soul walks unwarded.</p>' +
             tagTip +
             '</div>';
           return;
@@ -403,15 +396,10 @@
             return r.id === rec.lastRitual;
           }) || null;
         var recRegion = ns.getRegion(rec.region);
-        var opggHtml = ns.opggButtonHtml(recRegion ? recRegion.id : currentRegion, rec.riotId);
-        var isFeud = self.profile ? self.profile.isBloodFeudWith(rec.key) : false;
-        var claimedByHtml = rec.lastReaperRiotId
-          ? ns.escapeHtml(rec.lastReaperRiotId)
-          : isKalistaWard && rec.reapCount === 0
-            ? '<span class="muted">Saved by Kalista</span>'
-            : '<span class="muted">Anonymous Reaper</span>';
         var lastClaimedLabel =
-          isKalistaWard && rec.reapCount === 0 ? 'Prevented' : formatTimeAgo(rec.reapedAt);
+          isKalistaWard && (!rec.reapCount || rec.reapCount === 0)
+            ? 'Prevented'
+            : formatTimeAgo(rec.reapedAt);
         var statusCardClass = isKalistaWard
           ? 'status-shielded status-kalista'
           : shielded
@@ -431,7 +419,6 @@
           '  <div class="registry-card-top">' +
           '    <div class="registry-name-group">' +
           '      <span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span>' +
-          (isFeud ? '      <span class="feud-badge">Blood Feud</span>' : '') +
           '    </div>' +
           statusChipHtml +
           '  </div>' +
@@ -441,19 +428,15 @@
               '</strong></div>'
             : '') +
           '  <dl class="registry-stats">' +
-          '    <div><dt>Souls Claimed</dt><dd>' + rec.reapCount + '</dd></div>' +
-          '    <div><dt>Last Claimed</dt><dd>' + lastClaimedLabel + '</dd></div>' +
+          '    <div><dt>Last Warded</dt><dd>' + lastClaimedLabel + '</dd></div>' +
           '    <div><dt>Last Ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '—') + '</dd></div>' +
           '    <div><dt>Realm</dt><dd>' + ns.escapeHtml(recRegion ? recRegion.label : '—') + '</dd></div>' +
-          '    <div class="wide"><dt>Claimed By</dt><dd>' + claimedByHtml + '</dd></div>' +
-          '    <div class="wide"><dt>Logged Transgression</dt><dd>' + (rec.lastCrime ? ns.escapeHtml(rec.lastCrime) : '<span class="muted">Unspoken</span>') + '</dd></div>' +
           '  </dl>' +
-          '  <div class="registry-actions">' +
           (shielded
             ? ''
-            : '    <button type="button" class="mini-btn accent" data-registry-load>Bind to Altar</button>') +
-          opggHtml +
-          '  </div>' +
+            : '  <div class="registry-actions">' +
+              '    <button type="button" class="mini-btn accent" data-registry-load>Bind to Altar</button>' +
+              '  </div>') +
           tagTip +
           '</div>';
 

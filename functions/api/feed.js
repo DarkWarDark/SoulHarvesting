@@ -10,7 +10,28 @@ import { enforceWriteGuards } from './daily.js';
 const FEED_KEY = 'feed:recent';
 const MAX_FEED_ITEMS = 15;
 const FEED_TTL_SECONDS = 24 * 60 * 60; // 24 hours
-const VALID_RITUALS = new Set(['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death', 'kalista_save']);
+const VALID_RITUALS = new Set([
+  'lantern',
+  'shatter',
+  'iron_curse',
+  'perma_mute',
+  'realm_of_death',
+  'kalista_save',
+  'karthus_requiem',
+]);
+
+const ALLOWED_PUBLIC_SINS = new Map([
+  ['0/10 powerspike', '0/10 Powerspike'],
+  ['pings ? 20x', 'Pings ? 20x'],
+  ['never rotates', 'Never Rotates'],
+  ['stole cannon', 'Stole Cannon'],
+  ['ff@15 merchant', 'FF@15 Merchant'],
+  ['blames jungler', 'Blames Jungler'],
+  ['first-time ranked', 'First-Time Ranked'],
+  ['afk under tower', 'AFK Under Tower'],
+]);
+const KALISTA_PUBLIC_MSG = 'Saved by Kalista (12h Ward)';
+const KARTHUS_PUBLIC_MSG = 'Marked by Requiem (+3)';
 
 const URL_PATTERN = /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i;
 const HTML_PATTERN = /<[^>]*>/g;
@@ -43,12 +64,33 @@ function sanitizeText(raw, maxLen, fallback = '') {
   return cleaned.slice(0, maxLen).trim() || fallback;
 }
 
+function sanitizePublicSin(raw, ritualId) {
+  if (ritualId === 'kalista_save') return KALISTA_PUBLIC_MSG;
+  if (ritualId === 'karthus_requiem') return KARTHUS_PUBLIC_MSG;
+  const cleaned = sanitizeText(raw, 60, '').toLowerCase();
+  if (!cleaned) return '';
+  return ALLOWED_PUBLIC_SINS.get(cleaned) || '';
+}
+
+function maskFeedEntry(ev) {
+  if (!ev || typeof ev !== 'object') return null;
+  const ritualId = VALID_RITUALS.has(ev.ritualId) ? ev.ritualId : 'lantern';
+  return {
+    id: ev.id || `${ev.timestamp || Date.now()}`,
+    region: sanitizeText(ev.region, 8, 'NA').toUpperCase(),
+    ritualId,
+    crime: sanitizePublicSin(ev.crime, ritualId),
+    timestamp: typeof ev.timestamp === 'number' ? ev.timestamp : Date.now(),
+  };
+}
+
 async function readFeed(kv) {
   try {
     const raw = await kv.get(FEED_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0, MAX_FEED_ITEMS) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, MAX_FEED_ITEMS).map(maskFeedEntry).filter(Boolean);
   } catch (_err) {
     return [];
   }
@@ -79,22 +121,14 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'invalid_json' }, 400);
   }
 
-  const targetRiotId = sanitizeText(body && body.targetRiotId, 36, '');
-  if (!targetRiotId) {
-    return jsonResponse({ error: 'missing_target' }, 400);
-  }
-
-  const wardenName = sanitizeText(body && body.wardenName, 22, 'Anonymous Warden');
   const region = sanitizeText(body && body.region, 8, 'NA').toUpperCase();
   const rawRitual = sanitizeText(body && body.ritualId, 24, 'lantern').toLowerCase();
   const ritualId = VALID_RITUALS.has(rawRitual) ? rawRitual : 'lantern';
-  const crime = sanitizeText(body && body.crime, 60, '');
+  const crime = sanitizePublicSin(body && body.crime, ritualId);
 
   const now = Date.now();
   const entry = {
     id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
-    wardenName,
-    targetRiotId,
     region,
     ritualId,
     crime,

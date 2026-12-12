@@ -15,6 +15,8 @@ const HOUR_MS = 60 * 60 * 1000;
 const COOLDOWN_HOURS = 1;
 const COOLDOWN_MS = COOLDOWN_HOURS * HOUR_MS;
 const KALISTA_CHANCE = 0.01;
+const KARTHUS_CHANCE = 0.01;
+const KARTHUS_BONUS_SOULS = 3;
 const KALISTA_COOLDOWN_HOURS = 12;
 const KALISTA_COOLDOWN_MS = KALISTA_COOLDOWN_HOURS * HOUR_MS;
 const HOURLY_REAP_LIMIT = 14;
@@ -128,14 +130,23 @@ export async function handleSoulGet(request, env, keyParam) {
   }
 
   const record = await readSoulRecord(kv, key);
-  if (record) {
-    record.shieldUntil = getRecordShieldUntil(record);
-  }
+  const publicRecord = record
+    ? {
+        key: record.key,
+        riotId: record.riotId,
+        region: record.region || null,
+        reapedAt: record.reapedAt,
+        shieldUntil: getRecordShieldUntil(record),
+        shieldType: record.shieldType || 'standard',
+        protectedBy: record.protectedBy || null,
+        lastRitual: record.lastRitual || 'lantern',
+      }
+    : null;
 
   return jsonResponse({
     key,
-    record: record || null,
-    records: record ? [record] : [],
+    record: publicRecord,
+    records: publicRecord ? [publicRecord] : [],
     scope: 'global',
   });
 }
@@ -210,8 +221,12 @@ export async function handleSoulPut(request, env, keyParam) {
   const lastReaperRiotId = sanitizeText(body && body.lastReaperRiotId, 48) || null;
   const lastReaperRegion = sanitizeRegion(body && body.lastReaperRegion);
 
-  // 3. Rare 1% Boss Intervention: Kalista's Fate's Call prevents reaping & grants 12h protection
-  if (Math.random() < KALISTA_CHANCE) {
+  // 3. Mutually Exclusive Partitioned 1% Rare Encounters:
+  //    [0.00, 0.01) Kalista's Fate's Call (prevents reaping, 12h ward)
+  //    [0.01, 0.02) Karthus's Requiem (detonates for +3 Souls)
+  //    [0.02, 1.00) Standard harvest
+  const rareRoll = Math.random();
+  if (rareRoll < KALISTA_CHANCE) {
     const kalistaRecord = {
       key,
       riotId,
@@ -246,6 +261,9 @@ export async function handleSoulPut(request, env, keyParam) {
     });
   }
 
+  const isKarthusRequiem = rareRoll < KALISTA_CHANCE + KARTHUS_CHANCE;
+  const bonusSouls = isKarthusRequiem ? KARTHUS_BONUS_SOULS : 1;
+
   const record = {
     key,
     riotId,
@@ -255,9 +273,9 @@ export async function handleSoulPut(request, env, keyParam) {
     shieldType: 'standard',
     protectedBy: null,
     protectedAt: null,
-    reapCount: (existing && typeof existing.reapCount === 'number' ? existing.reapCount : 0) + 1,
+    reapCount: (existing && typeof existing.reapCount === 'number' ? existing.reapCount : 0) + bonusSouls,
     lastCrime,
-    lastRitual,
+    lastRitual: isKarthusRequiem ? 'karthus_requiem' : lastRitual,
     lastReaperKey: reaperKey,
     lastReaperRiotId,
     lastReaperRegion,
@@ -274,6 +292,8 @@ export async function handleSoulPut(request, env, keyParam) {
 
   return jsonResponse({
     ok: true,
+    karthusRequiem: isKarthusRequiem,
+    bonusSouls,
     record,
     hourly: {
       used: usedThisHour + 1,

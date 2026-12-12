@@ -74,9 +74,9 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/base.css?v=20261212" />
-    <link rel="stylesheet" href="./css/rituals.css?v=20261212" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261212" />
+    <link rel="stylesheet" href="./css/base.css?v=20261212k" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261212k" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261212k" />
   </head>
   <body>
     <div class="app-shell">
@@ -105,7 +105,7 @@
             type="button"
             id="open-profile-btn"
             class="nav-pill profile-pill"
-            title="Sign in with your Riot ID to track who reaped whom"
+            title="Sign in or register a Sanctum account"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
@@ -387,7 +387,7 @@
                 <input
                   id="offense-input"
                   type="text"
-                  maxlength="160"
+                  maxlength="60"
                   class="secondary-input"
                   placeholder="Optional note (e.g. Smited my cannon minion)"
                 />
@@ -456,9 +456,10 @@
 
       <footer class="sanctum-footer">
         <span>
-          Soul Harvest &middot; Satirical League of Legends tilt relief &amp; Shadow Isles lantern
-          fan project with Riot ID Soul Shield lookup. Not affiliated with Riot Games &mdash; zero
-          real-world harm, only LP vibes harvested.
+          Soul Harvest isn&rsquo;t endorsed by Riot Games and doesn&rsquo;t reflect the views or
+          opinions of Riot Games or anyone officially involved in producing or managing Riot Games
+          properties. Riot Games, and all associated properties are trademarks or registered
+          trademarks of Riot Games, Inc.
         </span>
       </footer>
     </div>
@@ -483,6 +484,8 @@
     <div id="reap-overlay" class="reap-overlay hidden" role="dialog" aria-modal="true" aria-label="Soul harvest ritual">
       <div id="reap-backdrop" class="reap-backdrop"></div>
       <div id="kalista-apparition" class="kalista-apparition" aria-hidden="true"></div>
+      <div id="karthus-apparition" class="karthus-apparition" aria-hidden="true"></div>
+      <div id="karthus-sky-beam" class="karthus-sky-beam" aria-hidden="true"></div>
       <svg
         id="kalista-page-swirl"
         class="kalista-page-swirl"
@@ -499,15 +502,15 @@
             </feMerge>
           </filter>
           <linearGradient id="kalistaSwirlLeft" x1="0%" y1="50%" x2="100%" y2="50%">
-            <stop offset="0%" stop-color="#0d9488" stop-opacity="0" />
-            <stop offset="35%" stop-color="#00e5c3" stop-opacity="0.78" />
-            <stop offset="80%" stop-color="#5eead4" stop-opacity="0.92" />
+            <stop offset="0%" stop-color="#0891b2" stop-opacity="0" />
+            <stop offset="35%" stop-color="#17c3d1" stop-opacity="0.78" />
+            <stop offset="80%" stop-color="#67e8f9" stop-opacity="0.92" />
             <stop offset="100%" stop-color="#ecfeff" stop-opacity="0.2" />
           </linearGradient>
           <linearGradient id="kalistaSwirlRight" x1="100%" y1="50%" x2="0%" y2="50%">
-            <stop offset="0%" stop-color="#0d9488" stop-opacity="0" />
-            <stop offset="35%" stop-color="#00e5c3" stop-opacity="0.78" />
-            <stop offset="80%" stop-color="#5eead4" stop-opacity="0.92" />
+            <stop offset="0%" stop-color="#0891b2" stop-opacity="0" />
+            <stop offset="35%" stop-color="#17c3d1" stop-opacity="0.78" />
+            <stop offset="80%" stop-color="#67e8f9" stop-opacity="0.92" />
             <stop offset="100%" stop-color="#ecfeff" stop-opacity="0.2" />
           </linearGradient>
         </defs>
@@ -643,7 +646,7 @@
               <div class="registry-title-row">
                 <h4 id="registry-title">Sanctum Soul Ward</h4>
               </div>
-              <p>Peer into the Black Mist to see whether a Riot ID is already warded or exposed. Exact Riot IDs only &mdash; the Sanctum keeps no hall of shame.</p>
+              <p>Check whether an exact Riot ID is currently warded or exposed.</p>
             </div>
             <span class="registry-cooldown" title="Every claimed soul is warded for 1 hour">
               <span>Soul Ward</span>
@@ -684,8 +687,8 @@
               <circle cx="12" cy="7" r="4" />
             </svg>
             <div>
-              <h3>Sanctum Profile</h3>
-              <p>Riot ID identity, soul hunters &amp; Blood Feuds</p>
+              <h3>Sanctum Account</h3>
+              <p>Sign in, Soul Alerts &amp; Riot ID binding</p>
             </div>
           </div>
           <button type="button" id="close-profile-btn" class="icon-btn" aria-label="Close Profile">

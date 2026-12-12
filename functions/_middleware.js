@@ -62,20 +62,18 @@ export async function onRequest(context) {
     return response;
   }
 
-  let title = 'Soul Harvester — Shadow Isles Tilt Sanctum';
+  let title = 'Soul Harvest — Shadow Isles Tilt Sanctum';
   let description =
-    'Lost LP to an inting Yasuo or spam-pinging jungler? Seal their Riot ID into the lantern and let the mist take your tilt.';
+    'Satirical League of Legends tilt relief in the Shadow Isles lantern. Choose a ritual, seal away post-game tilt, and check the Sanctum Vault.';
 
   if (target) {
-    const regionTag = region ? ` [${region}]` : '';
-    title = `Harvest ${target}'s Soul — Soul Harvester`;
-    description = crime
-      ? `Bounty on ${target}${regionTag}: "${crime}" — Open the Sanctum to seal their soul into the lantern.`
-      : `Bounty placed on ${target}${regionTag} — Open the Sanctum to choose a Shadow Isles harvest ritual.`;
-  } else if (rawCheck === 'profile') {
-    title = 'Check Your Soul Bounty — Soul Harvester';
+    title = 'Shadow Isles Ritual Awaits — Soul Harvest';
     description =
-      'Someone challenged your Sanctum Profile. Sign in with your Riot ID to see who harvested your soul.';
+      'Someone opened a Shadow Isles lantern ritual. Step into the Sanctum to cool off between queues.';
+  } else if (rawCheck === 'profile') {
+    title = 'Sanctum Account — Soul Harvest';
+    description =
+      'Sign in to your Soul Harvest account to check your harvests, Daily Leaderboard rank, and Soul Alerts.';
   }
 
   const themeColor = RITUAL_COLORS[ritual] || '#2de2b3';

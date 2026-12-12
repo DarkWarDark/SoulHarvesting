@@ -75,6 +75,10 @@
     if (rec.kalistaSaved) {
       cloned.kalistaSaved = true;
     }
+    if (rec.karthusRequiem) {
+      cloned.karthusRequiem = true;
+      cloned.bonusSouls = Number(rec.bonusSouls) || 3;
+    }
     return cloned;
   }
 
@@ -131,12 +135,18 @@
     var map = this.readAll();
     var rec = cloneRecord(payload);
     delete rec.kalistaSaved;
+    delete rec.karthusRequiem;
+    delete rec.bonusSouls;
     rec.key = key;
     map[key] = rec;
     this.writeAll(map);
     var out = cloneRecord(rec);
     if (payload && payload.kalistaSaved) {
       out.kalistaSaved = true;
+    }
+    if (payload && payload.karthusRequiem) {
+      out.karthusRequiem = true;
+      out.bonusSouls = Number(payload.bonusSouls) || 3;
     }
     return Promise.resolve(out);
   };
@@ -250,6 +260,10 @@
       var rec = cloneRecord((data && data.record) || data || payload);
       if (data && data.kalistaSaved) {
         rec.kalistaSaved = true;
+      }
+      if (data && data.karthusRequiem) {
+        rec.karthusRequiem = true;
+        rec.bonusSouls = Number(data.bonusSouls) || 3;
       }
       return rec;
     });
@@ -431,7 +445,7 @@
     }
   };
 
-  SoulStoreService.prototype.fetchRemoteDaily = function (method) {
+  SoulStoreService.prototype.fetchRemoteDaily = function (method, bodyPayload) {
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timerId = null;
     if (controller) {
@@ -440,12 +454,19 @@
       }, this.dailyTimeoutMs);
     }
 
-    return fetch(this.dailyEndpoint, {
+    var headers = { Accept: 'application/json' };
+    var fetchOpts = {
       method: method,
-      headers: { Accept: 'application/json' },
+      headers: headers,
       cache: 'no-store',
       signal: controller ? controller.signal : undefined,
-    })
+    };
+    if (bodyPayload !== undefined && method !== 'GET') {
+      headers['Content-Type'] = 'application/json';
+      fetchOpts.body = JSON.stringify(bodyPayload);
+    }
+
+    return fetch(this.dailyEndpoint, fetchOpts)
       .then(function (res) {
         if (timerId) clearTimeout(timerId);
         if (!res.ok) throw new Error('Daily HTTP ' + res.status);
@@ -483,12 +504,13 @@
       });
   };
 
-  SoulStoreService.prototype.incrementDailyCount = function () {
+  SoulStoreService.prototype.incrementDailyCount = function (amount) {
     var self = this;
+    var addBy = typeof amount === 'number' && amount >= 1 && amount <= 3 ? Math.floor(amount) : 1;
     var fallbackIncrement = function () {
       self.dailyScope = 'local';
       var cur = self.readLocalDaily();
-      var nextCount = cur.count + 1;
+      var nextCount = cur.count + addBy;
       self.writeLocalDaily(cur.dayKey, nextCount);
       return {
         dayKey: cur.dayKey,
@@ -503,7 +525,7 @@
       return Promise.resolve(fallbackIncrement());
     }
 
-    return this.fetchRemoteDaily('POST')
+    return this.fetchRemoteDaily('POST', { amount: addBy })
       .then(function (data) {
         if (!data || typeof data.count !== 'number') throw new Error('Invalid daily payload');
         self.dailyScope = data.scope === 'global' ? 'global' : 'local';
@@ -575,14 +597,18 @@
     var self = this;
     var event = {
       id: eventPayload.id || Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-      reaperKey: eventPayload.reaperKey || null,
-      reaperRiotId: eventPayload.reaperRiotId || null,
-      reaperRegion: eventPayload.reaperRegion || null,
+      accountKey: eventPayload.accountKey || null,
       targetKey: eventPayload.targetKey,
       targetRiotId: eventPayload.targetRiotId,
       targetRegion: eventPayload.targetRegion || null,
       ritualId: eventPayload.ritualId || 'lantern',
       crime: eventPayload.crime || '',
+      bonusSouls:
+        typeof eventPayload.bonusSouls === 'number' && eventPayload.bonusSouls >= 1
+          ? Math.floor(eventPayload.bonusSouls)
+          : eventPayload.ritualId === 'karthus_requiem'
+            ? 3
+            : 1,
       timestamp: typeof eventPayload.timestamp === 'number' ? eventPayload.timestamp : Date.now(),
     };
 
@@ -626,21 +652,44 @@
       });
   };
 
-  SoulStoreService.prototype.getReapHistory = function (key) {
-    var self = this;
-    var normalizedKey = String(key || '').trim().toLowerCase();
-    var allLocal = this.readLocalReapEvents();
-    var localIncoming = allLocal.filter(function (ev) {
-      return ev.targetKey === normalizedKey;
-    });
-    var localOutgoing = allLocal.filter(function (ev) {
-      return ev.reaperKey === normalizedKey;
-    });
+  function stripReaperIdentity(ev) {
+    return {
+      id: ev.id,
+      targetKey: ev.targetKey,
+      targetRegion: ev.targetRegion || null,
+      ritualId: ev.ritualId || 'lantern',
+      crime: ev.crime || '',
+      timestamp: ev.timestamp || Date.now(),
+    };
+  }
 
-    if (!normalizedKey || !this.canUseRemoteReaps()) {
+  SoulStoreService.prototype.getReapHistory = function (optsOrKey) {
+    var self = this;
+    var opts =
+      optsOrKey && typeof optsOrKey === 'object'
+        ? optsOrKey
+        : { boundKey: String(optsOrKey || ''), accountKey: '' };
+    var boundKey = String(opts.boundKey || '').trim().toLowerCase();
+    var accountKey = String(opts.accountKey || '').trim().toLowerCase();
+
+    var allLocal = this.readLocalReapEvents();
+    var localIncoming = boundKey
+      ? allLocal
+          .filter(function (ev) {
+            return ev.targetKey === boundKey;
+          })
+          .map(stripReaperIdentity)
+      : [];
+    var localOutgoing = accountKey
+      ? allLocal.filter(function (ev) {
+          return ev.accountKey === accountKey;
+        })
+      : [];
+
+    if ((!boundKey && !accountKey) || !this.canUseRemoteReaps()) {
       this.reapsScope = 'local';
       return Promise.resolve({
-        key: normalizedKey,
+        key: boundKey || accountKey,
         incoming: localIncoming,
         outgoing: localOutgoing,
         scope: 'local',
@@ -655,7 +704,11 @@
       }, this.reapsTimeoutMs);
     }
 
-    return fetch(this.reapsEndpoint + '?key=' + encodeURIComponent(normalizedKey), {
+    var params = [];
+    if (boundKey) params.push('key=' + encodeURIComponent(boundKey));
+    if (accountKey) params.push('account=' + encodeURIComponent(accountKey));
+
+    return fetch(this.reapsEndpoint + '?' + params.join('&'), {
       method: 'GET',
       headers: { Accept: 'application/json' },
       cache: 'no-store',
@@ -668,10 +721,13 @@
       })
       .then(function (data) {
         self.reapsScope = data && data.scope === 'global' ? 'global' : 'local';
+        var remoteIncoming = Array.isArray(data && data.incoming)
+          ? data.incoming.map(stripReaperIdentity)
+          : [];
         return {
-          key: normalizedKey,
-          incoming: mergeReapEventLists(data && data.incoming, localIncoming),
-          outgoing: mergeReapEventLists(data && data.outgoing, localOutgoing),
+          key: boundKey || accountKey,
+          incoming: boundKey ? mergeReapEventLists(remoteIncoming, localIncoming) : [],
+          outgoing: accountKey ? mergeReapEventLists(data && data.outgoing, localOutgoing) : [],
           scope: self.reapsScope,
         };
       })
@@ -679,7 +735,7 @@
         if (timerId) clearTimeout(timerId);
         self.reapsScope = 'local';
         return {
-          key: normalizedKey,
+          key: boundKey || accountKey,
           incoming: localIncoming,
           outgoing: localOutgoing,
           scope: 'local',
@@ -823,12 +879,15 @@
   SoulStoreService.prototype.recordLeaderboardHarvest = function (payload) {
     var self = this;
     var wardenName = sanitizeWardenNameLocal(payload && payload.wardenName);
-    var crime = ns.sanitizeCrime ? ns.sanitizeCrime(payload && payload.crime) : String((payload && payload.crime) || '').trim();
-    if (crime.length > 48) crime = crime.slice(0, 48).trim();
+    var crime = ns.getPublicSin ? ns.getPublicSin(payload && payload.crime) : '';
+    var addBy =
+      payload && typeof payload.amount === 'number' && payload.amount >= 1 && payload.amount <= 3
+        ? Math.floor(payload.amount)
+        : 1;
 
     // Always update local cache so offline mode stays accurate
     var local = this.readLocalLeaderboardRaw();
-    local.board.harvesters[wardenName] = (Number(local.board.harvesters[wardenName]) || 0) + 1;
+    local.board.harvesters[wardenName] = (Number(local.board.harvesters[wardenName]) || 0) + addBy;
     if (crime) {
       local.board.sins[crime] = (Number(local.board.sins[crime]) || 0) + 1;
     }
@@ -850,7 +909,7 @@
     return fetch(this.leaderboardEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ wardenName: wardenName, crime: crime }),
+      body: JSON.stringify({ wardenName: wardenName, crime: crime, amount: addBy }),
       cache: 'no-store',
       signal: controller ? controller.signal : undefined,
     })
@@ -901,12 +960,10 @@
   };
 
   SoulStoreService.prototype.recordLocalFeedExtra = function (payload) {
-    if (!payload || !payload.targetRiotId) return;
+    if (!payload) return;
     var now = Date.now();
     var entry = {
       id: 'local-' + now + '-' + Math.random().toString(36).slice(2, 6),
-      wardenName: payload.wardenName || 'Kalista',
-      targetRiotId: payload.targetRiotId,
       region: payload.region || 'NA',
       ritualId: payload.ritualId || 'kalista_save',
       crime: payload.crime || '',
@@ -921,20 +978,33 @@
   };
 
   SoulStoreService.prototype.getLocalFeedItems = function () {
+    var toPublicSin = function (raw, ritualId) {
+      if (ritualId === 'kalista_save') return 'Saved by Kalista (12h Ward)';
+      if (ritualId === 'karthus_requiem') return 'Marked by Requiem (+3)';
+      return ns.getPublicSin ? ns.getPublicSin(raw) : '';
+    };
     var reaps = this.readLocalReapEvents()
       .slice(0, 15)
       .map(function (ev) {
+        var rId = ev.ritualId || 'lantern';
         return {
           id: ev.id,
-          wardenName: ev.reaperRiotId || 'Anonymous Warden',
-          targetRiotId: ev.targetRiotId,
           region: ev.targetRegion || 'NA',
-          ritualId: ev.ritualId || 'lantern',
-          crime: ev.crime || '',
+          ritualId: rId,
+          crime: toPublicSin(ev.crime, rId),
           timestamp: ev.timestamp || Date.now(),
         };
       });
-    var extras = this.readLocalFeedExtras();
+    var extras = this.readLocalFeedExtras().map(function (ev) {
+      var rId = ev.ritualId || 'lantern';
+      return {
+        id: ev.id,
+        region: ev.region || 'NA',
+        ritualId: rId,
+        crime: toPublicSin(ev.crime, rId),
+        timestamp: ev.timestamp || Date.now(),
+      };
+    });
     return reaps
       .concat(extras)
       .sort(function (a, b) {
@@ -986,7 +1056,7 @@
 
   SoulStoreService.prototype.pushFeedEvent = function (payload) {
     var self = this;
-    if (!payload || !payload.targetRiotId) {
+    if (!payload) {
       return Promise.resolve({ items: this.getLocalFeedItems(), scope: this.feedScope });
     }
 
@@ -1011,8 +1081,6 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
-        wardenName: payload.wardenName || '',
-        targetRiotId: payload.targetRiotId,
         region: payload.region || 'NA',
         ritualId: payload.ritualId || 'lantern',
         crime: payload.crime || '',

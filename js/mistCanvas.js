@@ -249,7 +249,7 @@
           size: 3.5 + Math.random() * 6.5,
           alpha: 0.98,
           decay: 0.0085 + Math.random() * 0.006,
-          color: i % 4 === 0 ? '#ecfeff' : i % 2 === 0 ? '#00e5c3' : '#2dd4bf',
+          color: i % 4 === 0 ? '#ecfeff' : i % 2 === 0 ? '#17c3d1' : '#0891b2',
           mode: 'swirl',
           targetX: cx,
           targetY: cy,
@@ -261,7 +261,7 @@
         radius: 26,
         targetRadius: Math.max(this.width, this.height) * 0.52,
         alpha: 0.92,
-        color: '#00e5c3',
+        color: '#17c3d1',
       });
       this.shockwaves.push({
         x: cx,
@@ -269,7 +269,58 @@
         radius: 14,
         targetRadius: Math.max(this.width, this.height) * 0.34,
         alpha: 0.8,
-        color: '#ccfbf1',
+        color: '#a5f3fc',
+      });
+    } else if (ritualId === 'karthus_requiem') {
+      // Vertical Requiem sky-beam descent + deep necrotic detonation burst
+      var beamCount = this.reducedMotion ? 46 : 115;
+      for (i = 0; i < beamCount; i++) {
+        var isPillar = i < beamCount * 0.55;
+        if (isPillar) {
+          var spreadX = (Math.random() - 0.5) * Math.min(220, this.width * 0.28);
+          var startY = -20 - Math.random() * (this.height * 0.45);
+          this.burstParticles.push({
+            x: cx + spreadX,
+            y: startY,
+            vx: (Math.random() - 0.5) * 1.4,
+            vy: 9 + Math.random() * 14,
+            size: 2.8 + Math.random() * 5.2,
+            alpha: 0.96,
+            decay: 0.011 + Math.random() * 0.008,
+            color: i % 4 === 0 ? '#bbf7d0' : i % 2 === 0 ? '#16804a' : '#0b4a2b',
+            mode: 'spark',
+          });
+        } else {
+          var radAngle = Math.random() * Math.PI * 2;
+          var radSpeed = 3.2 + Math.random() * 11.5;
+          this.burstParticles.push({
+            x: cx + (Math.random() - 0.5) * 32,
+            y: cy + (Math.random() - 0.5) * 32,
+            vx: Math.cos(radAngle) * radSpeed,
+            vy: Math.sin(radAngle) * radSpeed,
+            size: 2.6 + Math.random() * 4.8,
+            alpha: 0.95,
+            decay: 0.013 + Math.random() * 0.01,
+            color: i % 3 === 0 ? '#dcfce7' : i % 2 === 0 ? '#16804a' : '#062e1a',
+            mode: 'spark',
+          });
+        }
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 22,
+        targetRadius: Math.max(this.width, this.height) * 0.56,
+        alpha: 0.95,
+        color: '#16804a',
+      });
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 10,
+        targetRadius: Math.max(this.width, this.height) * 0.36,
+        alpha: 0.8,
+        color: '#86efac',
       });
     } else {
       for (i = 0; i < 42; i++) {

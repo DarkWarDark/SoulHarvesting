@@ -33,6 +33,7 @@
     this.timerId = null;
     this.kalistaFadeTimerId = null;
     this.kalistaTailTimerId = null;
+    this.karthusFadeTimerId = null;
     this.countdownId = null;
     this.currentReap = null;
     this.currentShield = null;
@@ -180,6 +181,115 @@
   };
 
   /**
+   * Rare 1% Boss Encounter: Karthus's Requiem locks a vertical sky-beam onto the target
+   * and detonates for a Multiple Harvest (+3 Souls), then transitions to the calm-down screen.
+   */
+  ReapStageController.prototype.startKarthusRequiem = function (reapData) {
+    var self = this;
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    this.clearKalistaTimers();
+    this.clearCountdown();
+
+    var karthusCfg = ns.KARTHUS_EVENT || {
+      accent: '#16804a',
+      durationMs: 4600,
+      bonusSouls: 3,
+      headline: 'MARKED BY REQUIEM',
+      verdict: 'REQUIEM DETONATED \u00B7 +3 SOULS',
+      ritualNotes: ['The Deathsinger channels Requiem across the Shadow Isles...'],
+      calmQuotes: ['The Deathsinger answered your tilt with a triple harvest (+3 Souls).'],
+    };
+
+    var notes = karthusCfg.ritualNotes || [];
+    var calms = karthusCfg.calmQuotes || [];
+    var pickedNote = notes[Math.floor(Math.random() * notes.length)] || 'Channeling Requiem...';
+    var pickedCalm = calms[Math.floor(Math.random() * calms.length)] || 'Requiem detonated (+3 Souls).';
+
+    var karthusRitual = {
+      id: 'karthus_requiem',
+      name: 'Requiem',
+      shortLabel: 'Requiem',
+      accent: karthusCfg.accent || '#16804a',
+      verdict: karthusCfg.verdict || 'REQUIEM DETONATED \u00B7 +3 SOULS',
+      calmQuote: pickedCalm,
+      durationMs: karthusCfg.durationMs || 4600,
+    };
+
+    this.currentShield = null;
+    this.currentReap = Object.assign({}, reapData, {
+      ritual: karthusRitual,
+      ritualNote: pickedNote,
+      verdict: karthusRitual.verdict,
+      calmQuote: pickedCalm,
+      karthusBonusSouls: reapData.bonusSouls || karthusCfg.bonusSouls || 3,
+    });
+    this.phase = 'karthus_requiem';
+
+    var safeName = ns.escapeHtml(reapData.targetName);
+    var safeOffense = reapData.offense ? ns.escapeHtml(reapData.offense) : '';
+    var crimeHtml = safeOffense ? '<div class="plate-offense">Crime: ' + safeOffense + '</div>' : '';
+
+    var requiemIcon =
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M12 2v20"/><path d="M5 12h14"/><circle cx="12" cy="12" r="5"/>' +
+      '</svg>';
+
+    this.overlay.className = 'reap-overlay ritual-karthus_requiem phase-ritual';
+    this.overlay.style.setProperty('--ritual-accent', karthusRitual.accent);
+    this.overlay.setAttribute('aria-label', "Karthus's Requiem detonates for +3 Souls");
+    this.card.className = 'reap-stage-card stage-impact-karthus';
+
+    this.card.innerHTML =
+      '<div class="fx-layer fx-karthus-stage" aria-hidden="true">' +
+      '  <div class="karthus-beam-core"></div>' +
+      '  <div class="karthus-detonation-ring"></div>' +
+      '  <div class="karthus-requiem-banner">MARKED BY REQUIEM &middot; +3 SOULS</div>' +
+      '</div>' +
+      '<div class="reap-target-plate">' +
+      '  <div class="plate-eyebrow">' + requiemIcon + '<span>RARE ENCOUNTER &middot; KARTHUS</span></div>' +
+      '  <div class="plate-name-wrap">' +
+      '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
+      '  </div>' +
+      '</div>' +
+      '<div class="ritual-progress">' +
+      '  <span class="progress-label">' + ns.escapeHtml(pickedNote) + '</span>' +
+      '  <div class="progress-track"><span class="progress-fill" style="animation-duration:' + karthusRitual.durationMs + 'ms"></span></div>' +
+      '</div>';
+
+    this.overlay.classList.remove('hidden');
+    void this.overlay.offsetWidth;
+    if (document.body) {
+      document.body.classList.add('karthus-intervening');
+    }
+
+    requestAnimationFrame(function () {
+      if (self.phase === 'karthus_requiem') {
+        self.overlay.classList.add('karthus-apparition-active');
+      }
+    });
+
+    var durationMs = karthusRitual.durationMs;
+    this.karthusFadeTimerId = setTimeout(function () {
+      self.karthusFadeTimerId = null;
+      if (self.overlay) {
+        self.overlay.classList.remove('karthus-apparition-active');
+        self.overlay.classList.add('karthus-apparition-fade');
+      }
+    }, Math.max(2450, durationMs - 1850));
+
+    this.timerId = setTimeout(function () {
+      self.timerId = null;
+      if (self.phase === 'karthus_requiem') {
+        self.phase = 'calm';
+        self.render();
+      }
+    }, durationMs);
+  };
+
+  /**
    * Rare 1% Boss Intervention: Kalista's Fate's Call pulls the soul out of the
    * lantern into 12 hours of spectral Oathsworn protection, then displays the
    * Kalista shielded screen.
@@ -193,6 +303,14 @@
       clearTimeout(this.kalistaTailTimerId);
       this.kalistaTailTimerId = null;
     }
+    if (this.karthusFadeTimerId) {
+      clearTimeout(this.karthusFadeTimerId);
+      this.karthusFadeTimerId = null;
+    }
+    if (document.body) {
+      document.body.classList.remove('kalista-intervening');
+      document.body.classList.remove('karthus-intervening');
+    }
   };
 
   ReapStageController.prototype.startKalistaSave = function (saveData) {
@@ -205,7 +323,7 @@
     this.clearCountdown();
 
     var kalistaCfg = ns.KALISTA_EVENT || {
-      accent: '#00e5c3',
+      accent: '#17c3d1',
       durationMs: 2800,
       headline: 'Reaping prevented by Kalista',
       quips: ['Kalista pulled this Oathsworn soul beyond your reach for 12 hours.'],
@@ -408,6 +526,39 @@
         ? 'Saved by <strong>Kalista&rsquo;s Fate&rsquo;s Call</strong> &middot; your hourly reap quota was <strong>not</strong> spent.'
         : 'Claimed <strong>' + reapsLabel + '</strong>' + claimedByText + ' &middot; the lantern holds this spirit fast until the ward fades.';
 
+      var kalistaShareHtml = '';
+      if (isKalista) {
+        var kalistaRegionMeta = rec.region && ns.getRegion ? ns.getRegion(rec.region) : null;
+        var kalistaRegionTag = kalistaRegionMeta ? ' [' + kalistaRegionMeta.label + ']' : '';
+        var kalistaCrime = data.offense || rec.lastCrime || 'Unspoken transgression';
+        this.currentReap = {
+          targetName: rec.riotId,
+          offense: kalistaCrime,
+          ritual: {
+            id: 'kalista_save',
+            name: "Fate's Call",
+            shortLabel: "Fate's Call",
+            accent: kalistaCfg.accent || '#17c3d1',
+            verdict: 'REAPING PREVENTED BY KALISTA',
+            calmQuote: data.quip,
+          },
+          verdict: 'REAPING PREVENTED BY KALISTA',
+          calmQuote: data.quip,
+          tilt: ns.getTiltMeta ? ns.getTiltMeta(8) : { level: 8, label: 'Feral', tier: 'high' },
+          region: rec.region || null,
+          timestamp: rec.protectedAt || Date.now(),
+          receiptText:
+            'Kalista intervened with Fate\u2019s Call and saved ' +
+            rec.riotId +
+            kalistaRegionTag +
+            ' (12h Oathsworn Ward) \u2014 ' +
+            (ns.SITE_URL || 'https://soulharvesting.pages.dev'),
+        };
+        kalistaShareHtml = this.buildShareActionsHtml();
+      } else {
+        this.currentReap = null;
+      }
+
       bodyHtml =
         kalistaBannerHtml +
         '<div class="shield-timer-block" role="timer" aria-live="off">' +
@@ -425,7 +576,11 @@
         '    </button>' +
         '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
-        (rec.region ? '<div class="share-actions">' + ns.opggButtonHtml(rec.region, rec.riotId, 'share-btn opgg-btn') + '</div>' : '') +
+        (isKalista
+          ? kalistaShareHtml
+          : rec.region
+            ? '<div class="share-actions">' + ns.opggButtonHtml(rec.region, rec.riotId, 'share-btn opgg-btn') + '</div>'
+            : '') +
         '</div>';
     }
 
@@ -468,6 +623,9 @@
         if (self.callbacks.onShieldExpired) self.callbacks.onShieldExpired(shield);
       });
     }
+    if (isKalista && !expired && this.currentReap) {
+      this.bindCopyReceipt();
+    }
   };
 
   ReapStageController.prototype.start = function (reapData) {
@@ -508,7 +666,12 @@
     if (document.body) {
       document.body.classList.remove('kalista-intervening');
     }
-    this.overlay.classList.remove('kalista-apparition-active', 'kalista-apparition-fade');
+    this.overlay.classList.remove(
+      'kalista-apparition-active',
+      'kalista-apparition-fade',
+      'karthus-apparition-active',
+      'karthus-apparition-fade'
+    );
     this.overlay.classList.add('hidden');
     this.card.innerHTML = '';
     if (this.callbacks.onClose) {
@@ -828,7 +991,8 @@
     var safeOffense = this.currentReap.offense ? ns.escapeHtml(this.currentReap.offense) : '';
     var isRitual = this.phase === 'ritual';
 
-    this.overlay.className = 'reap-overlay ritual-' + ritual.id + ' phase-' + this.phase;
+    var keepKarthusFade = !isRitual && ritual.id === 'karthus_requiem' ? ' karthus-apparition-fade' : '';
+    this.overlay.className = 'reap-overlay ritual-' + ritual.id + ' phase-' + this.phase + keepKarthusFade;
     this.overlay.style.setProperty('--ritual-accent', ritual.accent);
     this.overlay.setAttribute('aria-label', 'Soul harvest ritual: ' + ritual.name);
 
@@ -896,6 +1060,12 @@
           ? 'Even the Shadow Isles laughed at <strong>' + tilt.level + '/10</strong> tilt &middot; Take one slow breath before you queue again.'
           : 'Tilt released from <strong>' + ns.escapeHtml(tilt.label) + ' (' + tilt.level + '/10)</strong> &middot; Take one slow breath before you queue again.';
 
+      var karthusBadge = this.currentReap.karthusBonusSouls
+        ? '<div class="karthus-bonus-callout"><span class="karthus-bonus-badge">MARKED BY REQUIEM &middot; +' +
+          this.currentReap.karthusBonusSouls +
+          ' SOULS MULTIPLE HARVEST</span></div>'
+        : '';
+
       var revengeBadge = this.currentReap.isRevenge
         ? '<div class="revenge-callout"><span class="feud-badge">Blood Feud &middot; Revenge Claimed</span></div>'
         : '';
@@ -913,6 +1083,7 @@
 
       bottomHtml =
         '<div class="calm-panel">' +
+        karthusBadge +
         revengeBadge +
         '  <div class="breath-guide">' +
         '    <div class="breath-ring"></div>' +
