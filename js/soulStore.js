@@ -295,6 +295,10 @@
     this.reapsMaxLocal = graphCfg.maxLocalEvents || 500;
     this.reapsTimeoutMs = cfg.reapsTimeoutMs || 4000;
     this.reapsScope = 'local';
+
+    this.feedEndpoint = cfg.feedEndpoint || '/api/feed';
+    this.feedTimeoutMs = cfg.feedTimeoutMs || 3500;
+    this.feedScope = 'local';
   }
 
   SoulStoreService.prototype.getMode = function () {
@@ -857,6 +861,123 @@
         if (timerId) clearTimeout(timerId);
         self.leaderboardScope = 'local';
         return self.formatLocalLeaderboard();
+      });
+  };
+
+  /* ---- Live Mist Feed (/api/feed with local fallback) ---- */
+
+  SoulStoreService.prototype.canUseRemoteFeed = function () {
+    if (typeof fetch !== 'function' || !this.feedEndpoint) return false;
+    if (typeof window === 'undefined' || !window.location) return false;
+    return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+  };
+
+  SoulStoreService.prototype.getLocalFeedItems = function () {
+    return this.readLocalReapEvents()
+      .slice(0, 15)
+      .map(function (ev) {
+        return {
+          id: ev.id,
+          wardenName: ev.reaperRiotId || 'Anonymous Warden',
+          targetRiotId: ev.targetRiotId,
+          region: ev.targetRegion || 'NA',
+          ritualId: ev.ritualId || 'lantern',
+          crime: ev.crime || '',
+          timestamp: ev.timestamp || Date.now(),
+        };
+      });
+  };
+
+  SoulStoreService.prototype.getRecentFeed = function () {
+    var self = this;
+    if (!this.canUseRemoteFeed()) {
+      this.feedScope = 'local';
+      return Promise.resolve({ items: this.getLocalFeedItems(), scope: 'local' });
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.feedTimeoutMs);
+    }
+
+    return fetch(this.feedEndpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        var ct = (res.headers && res.headers.get('content-type')) || '';
+        if (!res.ok || ct.toLowerCase().indexOf('application/json') < 0) {
+          throw new Error('Feed HTTP ' + res.status);
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.items)) throw new Error('Invalid feed payload');
+        self.feedScope = data.scope === 'global' ? 'global' : 'local';
+        return { items: data.items, scope: self.feedScope };
+      })
+      .catch(function () {
+        if (timerId) clearTimeout(timerId);
+        self.feedScope = 'local';
+        return { items: self.getLocalFeedItems(), scope: 'local' };
+      });
+  };
+
+  SoulStoreService.prototype.pushFeedEvent = function (payload) {
+    var self = this;
+    if (!payload || !payload.targetRiotId) {
+      return Promise.resolve({ items: this.getLocalFeedItems(), scope: this.feedScope });
+    }
+
+    if (!this.canUseRemoteFeed()) {
+      this.feedScope = 'local';
+      return Promise.resolve({ items: this.getLocalFeedItems(), scope: 'local' });
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.feedTimeoutMs);
+    }
+
+    return fetch(this.feedEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        wardenName: payload.wardenName || '',
+        targetRiotId: payload.targetRiotId,
+        region: payload.region || 'NA',
+        ritualId: payload.ritualId || 'lantern',
+        crime: payload.crime || '',
+      }),
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        var ct = (res.headers && res.headers.get('content-type')) || '';
+        if (!res.ok || ct.toLowerCase().indexOf('application/json') < 0) {
+          throw new Error('Feed HTTP ' + res.status);
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.items)) throw new Error('Invalid feed payload');
+        self.feedScope = data.scope === 'global' ? 'global' : 'local';
+        return { items: data.items, scope: self.feedScope };
+      })
+      .catch(function () {
+        if (timerId) clearTimeout(timerId);
+        self.feedScope = 'local';
+        return { items: self.getLocalFeedItems(), scope: 'local' };
       });
   };
 

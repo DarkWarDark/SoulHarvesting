@@ -986,3 +986,163 @@ input {
   color: #ffffff;
 }
 
+/* Live "Whispers from the Mist" Ticker */
+.mist-feed-section {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  max-width: 1180px;
+  margin: 4px auto 6px;
+  padding: 0 24px;
+}
+
+.mist-feed-card {
+  border-radius: 16px;
+  background: rgba(7, 16, 20, 0.78);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(10px);
+  padding: 11px 16px;
+}
+
+.mist-feed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mist-feed-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mist-feed-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ritual-accent);
+  box-shadow: 0 0 10px var(--ritual-accent);
+  animation: pulseDot 2.2s ease-in-out infinite;
+}
+
+.mist-feed-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.mist-feed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.mist-feed-toggle:hover {
+  border-color: var(--border-bright);
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mist-feed-toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.mist-feed-section.is-collapsed .mist-feed-toggle svg {
+  transform: rotate(180deg);
+}
+
+.mist-feed-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 2px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+
+.mist-feed-item {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(4, 10, 14, 0.82);
+  border: 1px solid color-mix(in srgb, var(--feed-accent, var(--ritual-accent)) 28%, transparent);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.mist-feed-accent-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--feed-accent, var(--ritual-accent));
+  box-shadow: 0 0 8px var(--feed-accent, var(--ritual-accent));
+}
+
+.mist-feed-target {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.mist-feed-region {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+
+.mist-feed-ritual {
+  font-weight: 600;
+  color: var(--feed-accent, var(--ritual-accent));
+}
+
+.mist-feed-crime {
+  color: var(--text-muted);
+  font-style: italic;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mist-feed-age {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  padding-left: 2px;
+}
+
+.mist-feed-empty {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 4px 2px;
+}
+
+@media (max-width: 620px) {
+  .mist-feed-section {
+    padding: 0 16px;
+  }
+}
+
