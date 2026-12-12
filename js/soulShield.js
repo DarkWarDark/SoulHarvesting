@@ -4,14 +4,15 @@
   /*
    * Soul Shield Registry
    * --------------------
-   * Validates Riot IDs, enforces client-side rate limits, and guards every
-   * harvest with a fixed 20-hour Soul Shield cooldown before reapCount can
-   * ever increment. Persistence is delegated to ns.SoulStoreService so the app
-   * works offline (localStorage) on Cloudflare Pages and can switch to a
-   * shared database later.
+   * Validates Riot IDs, enforces client-side rate limits (including the 14
+   * souls/hour user quota), and guards every harvest with a fixed 1-hour Soul
+   * Shield cooldown before reapCount can ever increment. Persistence is
+   * delegated to ns.SoulStoreService so the app syncs globally via /api/souls
+   * and falls back cleanly to localStorage offline.
    */
 
   var LEGACY_COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
+  var HOURLY_QUOTA_KEY = 'soul_harvester_hourly_limit_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
   var LIMITS = {
@@ -164,13 +165,77 @@
 
   function SoulShieldRegistry(config, store) {
     this.config = config || ns.SOUL_SHIELD || {};
-    this.cooldownMs = (this.config.cooldownHours || 20) * HOUR_MS;
+    this.cooldownMs = (this.config.cooldownHours || 1) * HOUR_MS;
+    this.hourlyLimit = Math.max(1, Number(this.config.hourlyReapLimit) || 14);
     this.store = store || new ns.SoulStoreService();
     this.reapLimiter = new RateLimiter(LIMITS.reapMinGapMs, LIMITS.reapWindowMs, LIMITS.reapMaxPerWindow);
     this.searchLimiter = new RateLimiter(LIMITS.searchMinGapMs, LIMITS.searchWindowMs, LIMITS.searchMaxPerWindow);
     this.inFlight = {};
     this.dropLegacySettings();
   }
+
+  SoulShieldRegistry.prototype.getHourlyQuotaStatus = function (nowMs) {
+    var ts = nowMs || Date.now();
+    var hourBucket = Math.floor(ts / HOUR_MS);
+    var resetAt = (hourBucket + 1) * HOUR_MS;
+    var used = 0;
+
+    try {
+      var raw = localStorage.getItem(HOURLY_QUOTA_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.hourBucket === hourBucket && typeof parsed.count === 'number') {
+          used = Math.max(0, Math.floor(parsed.count));
+        }
+      }
+    } catch (_err) {
+      // ignore
+    }
+
+    return {
+      hourBucket: hourBucket,
+      used: used,
+      limit: this.hourlyLimit,
+      remaining: Math.max(0, this.hourlyLimit - used),
+      resetAt: resetAt,
+      retryAfterMs: Math.max(1000, resetAt - ts),
+    };
+  };
+
+  SoulShieldRegistry.prototype.recordHourlyReap = function (nowMs) {
+    var status = this.getHourlyQuotaStatus(nowMs);
+    var nextUsed = status.used + 1;
+    try {
+      localStorage.setItem(
+        HOURLY_QUOTA_KEY,
+        JSON.stringify({ hourBucket: status.hourBucket, count: nextUsed })
+      );
+    } catch (_err) {
+      // ignore
+    }
+    return {
+      hourBucket: status.hourBucket,
+      used: nextUsed,
+      limit: status.limit,
+      remaining: Math.max(0, status.limit - nextUsed),
+      resetAt: status.resetAt,
+      retryAfterMs: status.retryAfterMs,
+    };
+  };
+
+  SoulShieldRegistry.prototype.syncHourlyQuotaFromServer = function (used, resetAt) {
+    if (typeof used !== 'number') return;
+    var ts = Date.now();
+    var hourBucket = typeof resetAt === 'number' ? Math.floor((resetAt - 1) / HOUR_MS) : Math.floor(ts / HOUR_MS);
+    try {
+      localStorage.setItem(
+        HOURLY_QUOTA_KEY,
+        JSON.stringify({ hourBucket: hourBucket, count: Math.max(0, Math.floor(used)) })
+      );
+    } catch (_err) {
+      // ignore
+    }
+  };
 
   SoulShieldRegistry.prototype.dropLegacySettings = function () {
     try {
@@ -253,8 +318,8 @@
   /**
    * Attempt to reap a soul.
    * 1) Validates Riot ID, ritual, region, and crime text
-   * 2) Enforces client-side rate limit + per-key in-flight lock
-   * 3) Reads current record via getSoulRecord(key) and enforces 20h cooldown
+   * 2) Enforces client-side rate limit, 14/hour user quota & per-key in-flight lock
+   * 3) Reads current record via getSoulRecord(key) and enforces 1h cooldown
    *    BEFORE incrementing reapCount or calling upsertSoulRecord
    */
   SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region, reaper) {
@@ -270,6 +335,24 @@
         reason: 'rate_limited',
         retryAfterMs: 1000,
         message: 'A ritual for this soul is already underway.',
+      });
+    }
+
+    var hourly = this.getHourlyQuotaStatus();
+    if (hourly.used >= hourly.limit) {
+      return Promise.resolve({
+        ok: false,
+        reason: 'hourly_limit',
+        retryAfterMs: hourly.retryAfterMs,
+        hourly: hourly,
+        message:
+          'Hourly harvest limit reached (' +
+          hourly.limit +
+          '/' +
+          hourly.limit +
+          '). The lantern resets in ' +
+          formatCountdown(hourly.retryAfterMs) +
+          '.',
       });
     }
 
@@ -327,13 +410,45 @@
           lastReaperRegion: safeReaperRegion,
         };
 
-        return self.store.upsertSoulRecord(id.key, payload).then(function (saved) {
-          return {
-            ok: true,
-            record: saved,
-            status: self.buildStatus(id, saved),
-          };
-        });
+        return self.store.upsertSoulRecord(id.key, payload).then(
+          function (saved) {
+            var nextHourly = self.recordHourlyReap(now);
+            return {
+              ok: true,
+              record: saved,
+              status: self.buildStatus(id, saved),
+              hourly: nextHourly,
+            };
+          },
+          function (err) {
+            if (err && err.isDomainError && err.code === 'shielded' && err.record) {
+              return {
+                ok: false,
+                reason: 'shielded',
+                status: self.buildStatus(id, err.record),
+              };
+            }
+            if (err && err.isDomainError && err.code === 'hourly_limit') {
+              var retryMs = Math.max(1000, Number(err.retryAfterMs) || hourly.retryAfterMs);
+              var lim = Number(err.limit) || self.hourlyLimit;
+              self.syncHourlyQuotaFromServer(Number(err.used) || lim, err.resetAt);
+              return {
+                ok: false,
+                reason: 'hourly_limit',
+                retryAfterMs: retryMs,
+                message:
+                  'Hourly harvest limit reached (' +
+                  lim +
+                  '/' +
+                  lim +
+                  '). The lantern resets in ' +
+                  formatCountdown(retryMs) +
+                  '.',
+              };
+            }
+            throw err;
+          }
+        );
       })
       .then(
         function (result) {

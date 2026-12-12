@@ -72,7 +72,7 @@
       ritual: data.ritual ? data.ritual.name : 'the Shadow Isles',
       tilt: data.tiltLevel !== undefined ? data.tiltLevel : '?',
       region: regionMeta ? regionMeta.label : '??',
-      hours: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 20,
+      hours: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 1,
       url: ns.SITE_URL,
     };
     var line = tpl.replace(/\{(\w+)\}/g, function (match, key) {

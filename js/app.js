@@ -349,7 +349,7 @@
       var region = state.region;
       var activeProfile = profile.getProfile();
 
-      // Soul Shield gate: validate input, enforce rate limit & 20h cooldown via store adapter.
+      // Soul Shield gate: validate input, enforce rate/hourly limit & 1h cooldown via store adapter.
       shield
         .tryReap(cleanName, ritualObj.id, cleanOffense, region, activeProfile)
         .then(function (attempt) {
@@ -365,7 +365,7 @@
                 viewerKey: activeProfile ? activeProfile.key : null,
               });
               syncLantern();
-            } else if (attempt.reason === 'rate_limited') {
+            } else if (attempt.reason === 'rate_limited' || attempt.reason === 'hourly_limit') {
               showReapFeedback(attempt.message, 'warn');
               shakeInput(summonerInputWrap, summonerInput);
             } else {
