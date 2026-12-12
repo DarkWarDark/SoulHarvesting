@@ -30,6 +30,8 @@
     var reapForm = document.getElementById('reap-form');
     var reapCtaBtn = document.getElementById('reap-submit-btn');
     var sampleNameBtn = document.getElementById('sample-name-btn');
+    var copyBountyLinkBtn = document.getElementById('copy-bounty-link-btn');
+    var copyBountyLinkLabel = document.getElementById('copy-bounty-link-label');
     var regionSelect = document.getElementById('region-select');
     var reapFeedbackEl = document.getElementById('reap-feedback');
     var reapFeedbackTimerId = null;
@@ -46,6 +48,7 @@
     var muteBtn = document.getElementById('mute-btn');
     var muteIconOn = document.getElementById('mute-icon-on');
     var muteIconOff = document.getElementById('mute-icon-off');
+    var volumeSlider = document.getElementById('volume-slider');
 
     var openLedgerBtn = document.getElementById('open-ledger-btn');
     var openVaultBtn = document.getElementById('open-vault-btn');
@@ -641,18 +644,85 @@
       executeReap(summonerInput.value, offenseInput.value, getSelectedRitual());
     });
 
-    muteBtn.addEventListener('click', function () {
-      state.muted = !state.muted;
+    var VOLUME_KEY = 'soul_harvester_volume_v1';
+    var MUTED_KEY = 'soul_harvester_muted_v1';
+
+    function loadSavedVolume() {
+      try {
+        var raw = localStorage.getItem(VOLUME_KEY);
+        if (raw !== null) {
+          var parsed = Number(raw);
+          if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) return Math.round(parsed);
+        }
+      } catch (_err) {
+        // ignore
+      }
+      return 85;
+    }
+
+    function loadSavedMuted() {
+      try {
+        return localStorage.getItem(MUTED_KEY) === '1';
+      } catch (_err) {
+        return false;
+      }
+    }
+
+    var savedVol = loadSavedVolume();
+    var lastNonZeroVolume = savedVol > 0 ? savedVol : 85;
+    state.volume = savedVol;
+    state.muted = loadSavedMuted() || savedVol === 0;
+
+    function syncAudioControls() {
+      var effectiveVol = state.muted ? 0 : state.volume;
+      ns.audio.setVolume(state.volume / 100);
       ns.audio.setMuted(state.muted);
+
       muteBtn.classList.toggle('muted', state.muted);
-      muteBtn.setAttribute(
-        'aria-label',
-        state.muted ? 'Unmute sound effects' : 'Mute sound effects'
-      );
+      muteBtn.setAttribute('aria-label', state.muted ? 'Unmute sound effects' : 'Mute sound effects');
       muteBtn.title = state.muted ? 'Unmute SFX' : 'Mute SFX';
       muteIconOn.classList.toggle('hidden', state.muted);
       muteIconOff.classList.toggle('hidden', !state.muted);
+
+      if (volumeSlider) {
+        volumeSlider.value = String(effectiveVol);
+        volumeSlider.style.setProperty('--vol-pct', effectiveVol + '%');
+        volumeSlider.title = state.muted ? 'Muted (0%)' : 'Volume: ' + effectiveVol + '%';
+      }
+
+      try {
+        localStorage.setItem(VOLUME_KEY, String(state.volume));
+        localStorage.setItem(MUTED_KEY, state.muted ? '1' : '0');
+      } catch (_err) {
+        // ignore
+      }
+    }
+
+    syncAudioControls();
+
+    muteBtn.addEventListener('click', function () {
+      if (state.muted) {
+        state.muted = false;
+        if (state.volume === 0) state.volume = lastNonZeroVolume || 85;
+      } else {
+        state.muted = true;
+      }
+      syncAudioControls();
     });
+
+    if (volumeSlider) {
+      volumeSlider.addEventListener('input', function (e) {
+        var nextVol = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+        state.volume = nextVol;
+        if (nextVol > 0) {
+          lastNonZeroVolume = nextVol;
+          state.muted = false;
+        } else {
+          state.muted = true;
+        }
+        syncAudioControls();
+      });
+    }
 
     openLedgerBtn.addEventListener('click', function () {
       ledger.open();
@@ -814,9 +884,80 @@
       }, 50000);
     }
 
+    var regionFlashTimerId = null;
+
+    function autoDetectRegionFromInput(rawVal) {
+      if (!rawVal || !ns.normalizeRiotId || !ns.guessRegionFromTag) return;
+      var parsed = ns.normalizeRiotId(rawVal);
+      if (!parsed || !parsed.hasTag || !parsed.tag) return;
+      var guessed = ns.guessRegionFromTag(parsed.tag);
+      if (guessed && guessed !== state.region) {
+        setRegion(guessed);
+        if (regionSelect) {
+          regionSelect.classList.remove('region-auto-flash');
+          void regionSelect.offsetWidth;
+          regionSelect.classList.add('region-auto-flash');
+          if (regionFlashTimerId) clearTimeout(regionFlashTimerId);
+          regionFlashTimerId = setTimeout(function () {
+            regionSelect.classList.remove('region-auto-flash');
+          }, 900);
+        }
+      }
+    }
+
     summonerInput.addEventListener('input', function () {
       showReapFeedback('');
+      autoDetectRegionFromInput(summonerInput.value);
     });
+
+    summonerInput.addEventListener('paste', function (e) {
+      if (!ns.cleanLeagueChatPaste || !e.clipboardData) return;
+      var rawText = e.clipboardData.getData('text');
+      if (!rawText) return;
+      var cleaned = ns.cleanLeagueChatPaste(rawText);
+      if (!cleaned) return;
+      if (cleaned !== rawText.trim()) {
+        e.preventDefault();
+        summonerInput.value = cleaned.slice(0, 42);
+        showReapFeedback('');
+        autoDetectRegionFromInput(summonerInput.value);
+      } else {
+        setTimeout(function () {
+          autoDetectRegionFromInput(summonerInput.value);
+        }, 0);
+      }
+    });
+
+    if (copyBountyLinkBtn) {
+      var bountyResetId = null;
+      copyBountyLinkBtn.addEventListener('click', function () {
+        var validation = ns.validateRiotId ? ns.validateRiotId(summonerInput.value) : { ok: Boolean(summonerInput.value.trim()), id: { display: summonerInput.value.trim() } };
+        if (!validation.ok || !validation.id) {
+          showReapFeedback(validation.message || 'Enter a Riot ID first to copy a bounty link.', 'error');
+          shakeInput(summonerInputWrap, summonerInput);
+          return;
+        }
+        var cleanCrime = ns.sanitizeCrime ? ns.sanitizeCrime(offenseInput.value) : offenseInput.value.trim();
+        var ritualObj = getSelectedRitual();
+        var link = ns.buildReapLink({
+          target: validation.id.display,
+          region: state.region,
+          crime: cleanCrime,
+          ritual: ritualObj ? ritualObj.id : undefined,
+        });
+        ns.copyText(link).then(function (ok) {
+          copyBountyLinkBtn.classList.toggle('copied', ok);
+          if (copyBountyLinkLabel) {
+            copyBountyLinkLabel.textContent = ok ? 'Bounty Copied!' : 'Copy Failed';
+          }
+          if (bountyResetId) clearTimeout(bountyResetId);
+          bountyResetId = setTimeout(function () {
+            copyBountyLinkBtn.classList.remove('copied');
+            if (copyBountyLinkLabel) copyBountyLinkLabel.textContent = 'Copy Bounty Link';
+          }, 2200);
+        });
+      });
+    }
 
     regionSelect.addEventListener('change', function () {
       setRegion(regionSelect.value);

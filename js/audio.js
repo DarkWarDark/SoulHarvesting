@@ -75,7 +75,9 @@
 
   function SoulAudioEngine() {
     this.ctx = null;
+    this.masterGain = null;
     this.muted = false;
+    this.volume = 0.85;
     this.decodedBuffers = {};
     this.audioElements = {};
     this.activeVoiceNode = null;
@@ -93,12 +95,15 @@
   }
 
   SoulAudioEngine.prototype.ensureContext = function () {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (this.muted || this.volume <= 0 || typeof window === 'undefined') return null;
     var AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
 
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.setValueAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime);
+      this.masterGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(function () {});
@@ -106,8 +111,43 @@
     return this.ctx;
   };
 
+  SoulAudioEngine.prototype.getMasterOutput = function (ctx) {
+    if (this.masterGain) return this.masterGain;
+    return ctx ? ctx.destination : null;
+  };
+
+  SoulAudioEngine.prototype.syncMasterGain = function () {
+    var effective = this.muted ? 0 : this.volume;
+    if (this.masterGain && this.ctx) {
+      try {
+        this.masterGain.gain.setTargetAtTime(effective, this.ctx.currentTime, 0.015);
+      } catch (_err) {
+        this.masterGain.gain.value = effective;
+      }
+    }
+    if (this.activeVoiceEl) {
+      try {
+        this.activeVoiceEl.volume = Math.max(0, Math.min(1, VOICE_VOLUME * effective));
+      } catch (_err) {
+        // ignore
+      }
+    }
+  };
+
+  SoulAudioEngine.prototype.setVolume = function (vol) {
+    var num = Number(vol);
+    if (isNaN(num)) return;
+    this.volume = Math.max(0, Math.min(1, num));
+    this.syncMasterGain();
+  };
+
+  SoulAudioEngine.prototype.getVolume = function () {
+    return this.volume;
+  };
+
   SoulAudioEngine.prototype.setMuted = function (muted) {
     this.muted = Boolean(muted);
+    this.syncMasterGain();
     if (this.muted) {
       this.stopVoiceLine();
     }
@@ -187,7 +227,7 @@
           self.audioElements[src] = el;
         }
         el.currentTime = 0;
-        el.volume = VOICE_VOLUME;
+        el.volume = Math.max(0, Math.min(1, VOICE_VOLUME * (self.muted ? 0 : self.volume)));
         self.activeVoiceEl = el;
         var p = el.play();
         if (p && typeof p.catch === 'function') {
@@ -225,7 +265,7 @@
       var gainNode = ctx.createGain();
       gainNode.gain.setValueAtTime(VOICE_VOLUME, ctx.currentTime);
       source.connect(gainNode);
-      gainNode.connect(ctx.destination);
+      gainNode.connect(self.getMasterOutput(ctx));
       source.onended = function () {
         if (self.activeVoiceNode === source) {
           self.activeVoiceNode = null;
@@ -390,7 +430,7 @@
     amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(amp);
-    amp.connect(ctx.destination);
+    amp.connect(this.getMasterOutput(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.03);
   };
@@ -574,7 +614,7 @@
 
     noise.connect(filter);
     filter.connect(amp);
-    amp.connect(ctx.destination);
+    amp.connect(this.getMasterOutput(ctx));
     noise.start(now);
     noise.stop(now + duration + 0.04);
   };
@@ -813,7 +853,7 @@
     echoTone.connect(feedback);
     feedback.connect(delay);
     echoTone.connect(echoOut);
-    echoOut.connect(ctx.destination);
+    echoOut.connect(this.getMasterOutput(ctx));
 
     // Thresh-style wry spectral cadence: "Heh... heh-heh... ha-ha-ha..."
     var beats = [
@@ -844,7 +884,7 @@
 
       noise.connect(raspFilter);
       raspFilter.connect(raspAmp);
-      raspAmp.connect(ctx.destination);
+      raspAmp.connect(this.getMasterOutput(ctx));
       raspAmp.connect(delay);
       noise.start(t0);
       noise.stop(t0 + b.dur + 0.03);
@@ -873,7 +913,7 @@
       oscA.connect(formant);
       oscB.connect(formant);
       formant.connect(voiceAmp);
-      voiceAmp.connect(ctx.destination);
+      voiceAmp.connect(this.getMasterOutput(ctx));
       voiceAmp.connect(delay);
 
       oscA.start(t0);

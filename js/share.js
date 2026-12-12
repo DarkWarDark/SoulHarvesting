@@ -125,8 +125,42 @@
   }
 
   /** Guess a region from a Riot tag like "EUW", "NA1", "KR" (used for sample names). */
+  var REGION_TAG_ALIASES = {
+    eun: 'eune',
+    eun1: 'eune',
+    eune: 'eune',
+    euw: 'euw',
+    euw1: 'euw',
+    na: 'na',
+    na1: 'na',
+    kr: 'kr',
+    kr1: 'kr',
+    br: 'br',
+    br1: 'br',
+    la1: 'lan',
+    lan: 'lan',
+    la2: 'las',
+    las: 'las',
+    oc1: 'oce',
+    oce: 'oce',
+    tr: 'tr',
+    tr1: 'tr',
+    jp: 'jp',
+    jp1: 'jp',
+    ru: 'ru',
+    ru1: 'ru',
+  };
+
   function guessRegionFromTag(tag) {
-    var stripped = String(tag || '').replace(/\d+$/, '').toLowerCase();
+    var raw = String(tag || '').trim().toLowerCase();
+    if (!raw) return null;
+    if (REGION_TAG_ALIASES[raw] && ns.getRegion(REGION_TAG_ALIASES[raw])) {
+      return REGION_TAG_ALIASES[raw];
+    }
+    var stripped = raw.replace(/\d+$/, '');
+    if (REGION_TAG_ALIASES[stripped] && ns.getRegion(REGION_TAG_ALIASES[stripped])) {
+      return REGION_TAG_ALIASES[stripped];
+    }
     return ns.getRegion(stripped) ? stripped : null;
   }
 
@@ -142,7 +176,7 @@
   }
 
   /**
-   * Build a pre-filled Reap Link (e.g. /?target=Yasuo%23EUW&region=euw&crime=...).
+   * Build a pre-filled Reap Link (e.g. /?target=Yasuo%23EUW&region=euw&crime=...&ritual=...).
    */
   function buildReapLink(opts) {
     var base = getBaseShareUrl();
@@ -150,6 +184,7 @@
     if (opts && opts.target) params.set('target', String(opts.target).trim());
     if (opts && opts.region && ns.getRegion(opts.region)) params.set('region', ns.getRegion(opts.region).id);
     if (opts && opts.crime) params.set('crime', String(opts.crime).trim());
+    if (opts && opts.ritual) params.set('ritual', String(opts.ritual).trim().toLowerCase());
     var qs = params.toString();
     return qs ? base + '?' + qs : base;
   }
