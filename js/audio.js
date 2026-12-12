@@ -444,6 +444,15 @@
     this.playTone(ctx, { type: 'sine', freqStart: 196, freqEnd: 140, duration: 0.5, gain: 0.1, startOffset: 0.04 });
   };
 
+  /** Hollow monochrome mirror chime when a signed-in user tries to reap themselves. */
+  SoulAudioEngine.prototype.playSelfReapBlock = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, { type: 'sine', freqStart: 1046.5, freqEnd: 987.77, duration: 0.34, gain: 0.08 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 783.99, freqEnd: 698.46, duration: 0.48, gain: 0.065, startOffset: 0.09 });
+    this.playTone(ctx, { type: 'sine', freqStart: 220, freqEnd: 196, duration: 0.65, gain: 0.075, startOffset: 0.03 });
+  };
+
   /** Kalista's Fate's Call (1% rare intervention): Black Spear pierce + spectral tether pull + Oathsworn ward chime. */
   SoulAudioEngine.prototype.playKalistaFatesCall = function () {
     var ctx = this.ensureContext();

@@ -51,9 +51,9 @@
     return this.phase !== 'idle';
   };
 
-  /** Calm and Soul-Shield screens can be dismissed; the ritual animation cannot. */
+  /** Calm, Soul-Shield, and Self-Reap screens can be dismissed; the ritual animation cannot. */
   ReapStageController.prototype.isDismissable = function () {
-    return this.phase === 'calm' || this.phase === 'shielded';
+    return this.phase === 'calm' || this.phase === 'shielded' || this.phase === 'self_reap';
   };
 
   ReapStageController.prototype.clearCountdown = function () {
@@ -85,6 +85,68 @@
     this.countdownId = setInterval(function () {
       self.tickShieldCountdown();
     }, 1000);
+  };
+
+  /**
+   * Easter Egg: White-dark monochrome popup when a signed-in user tries to reap themselves.
+   * data: { riotId, quip }
+   */
+  ReapStageController.prototype.showSelfReap = function (data) {
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    this.clearKalistaTimers();
+    this.clearCountdown();
+
+    this.currentReap = null;
+    this.currentShield = null;
+    this.phase = 'self_reap';
+
+    var self = this;
+    var safeName = ns.escapeHtml((data && data.riotId) || 'Your Own Soul');
+    var safeQuip = ns.escapeHtml(
+      (data && data.quip) || 'The Black Mist stares back. You cannot seal your own soul.'
+    );
+
+    this.overlay.className = 'reap-overlay phase-self_reap';
+    this.overlay.style.setProperty('--ritual-accent', '#f8fafc');
+    this.overlay.setAttribute('aria-label', 'You cannot reap yourself');
+    this.card.className = 'reap-stage-card self-reap-card';
+
+    this.card.innerHTML =
+      '<div class="self-reap-emblem" aria-hidden="true">' +
+      '  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '    <circle cx="12" cy="12" r="9"/>' +
+      '    <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/>' +
+      '  </svg>' +
+      '</div>' +
+      '<div class="self-reap-badge">MIRROR WARD &middot; SELF-HARVEST DENIED</div>' +
+      '<h2 class="self-reap-title">You Cannot Reap Yourself</h2>' +
+      '<div class="self-reap-id">' + safeName + '</div>' +
+      '<p class="self-reap-quip">&ldquo;' + safeQuip + '&rdquo;</p>' +
+      '<p class="self-reap-sub">Your hourly harvest quota was <strong>not</strong> spent.</p>' +
+      '<div class="self-reap-actions">' +
+      '  <button type="button" id="self-reap-pick-other" class="self-reap-btn-primary">Fair Enough</button>' +
+      '  <button type="button" id="self-reap-close-btn" class="self-reap-btn-ghost">Return to Sanctum</button>' +
+      '</div>';
+
+    this.overlay.classList.remove('hidden');
+
+    var fairBtn = document.getElementById('self-reap-pick-other');
+    var closeBtn = document.getElementById('self-reap-close-btn');
+    if (fairBtn) {
+      fairBtn.focus();
+      fairBtn.addEventListener('click', function () {
+        self.close();
+        if (self.callbacks.onReapAnother) self.callbacks.onReapAnother();
+      });
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        self.close();
+      });
+    }
   };
 
   ReapStageController.prototype.getShieldRemainingMs = function () {

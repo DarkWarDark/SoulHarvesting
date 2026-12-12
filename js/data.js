@@ -363,6 +363,15 @@
     'The Shadow Isles keep stricter timers than your Flash. Their soul cannot be claimed again just yet.',
   ];
 
+  ns.SELF_REAP_QUIPS = [
+    'Nice try. Blame the jungler like everyone else.',
+    'The Black Mist stares back. You cannot seal your own soul behind emerald glass.',
+    'Even the Chain Warden refuses to collect your own LP. Take a breath and go next.',
+    'Trying to banish yourself won\u2019t refund that rough lane phase. Queue fresh instead.',
+    'A cracked mirror reflects only tilt. Save the lantern for someone who actually smited your cannon.',
+    'Self-harvesting is forbidden in the Sanctum. Unclench your jaw and let the grey screen fade.',
+  ];
+
   // Rare 1% boss intervention: Kalista's Fate's Call prevents reaping and grants 12h protection
   ns.KALISTA_EVENT = {
     chance: 0.01,
