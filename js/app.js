@@ -104,12 +104,21 @@
       },
     });
 
+    function isRitualUnlocked(ritual) {
+      if (!ritual || !ritual.utcWindow || !ns.getRitualWindowState) return true;
+      return ns.getRitualWindowState(ritual).unlocked;
+    }
+
     function getSelectedRitual() {
-      return (
+      var found =
         ns.RITUALS.find(function (r) {
           return r.id === state.selectedRitualId;
-        }) || ns.RITUALS[0]
-      );
+        }) || ns.RITUALS[0];
+      if (!isRitualUnlocked(found)) {
+        state.selectedRitualId = ns.RITUALS[0].id;
+        return ns.RITUALS[0];
+      }
+      return found;
     }
 
     var ledger;
@@ -146,6 +155,9 @@
           ns.RITUALS.find(function (r) {
             return r.id === entry.ritualId;
           }) || getSelectedRitual();
+        if (!isRitualUnlocked(ritualObj)) {
+          ritualObj = getSelectedRitual();
+        }
 
         ledger.close();
         summonerInput.value = entry.name;
@@ -211,20 +223,75 @@
       });
     }
 
+    var timedRitualLockCache = {};
+
+    function buildTimedRitualCountdownText(ritual, winState) {
+      var fmt = ns.formatCountdown || function (ms) { return Math.ceil(ms / 1000) + 's'; };
+      if (winState.unlocked) {
+        return 'Active until 03:00 UTC · ' + fmt(winState.remainingMs) + ' left';
+      }
+      return 'Mordekaiser is coming in ' + fmt(winState.untilUnlockMs);
+    }
+
     function renderRitualCards() {
       var selected = getSelectedRitual();
       reapCtaBtn.style.setProperty('--cta-accent', selected.accent);
 
       ritualGridEl.innerHTML = ns.RITUALS.map(function (ritual) {
-        var active = ritual.id === state.selectedRitualId ? ' active' : '';
+        var winState = ns.getRitualWindowState ? ns.getRitualWindowState(ritual) : { unlocked: true, remainingMs: 0, untilUnlockMs: 0 };
+        var locked = Boolean(ritual.utcWindow && !winState.unlocked);
+        if (ritual.utcWindow) {
+          timedRitualLockCache[ritual.id] = locked;
+        }
+        var active = !locked && ritual.id === state.selectedRitualId ? ' active' : '';
+        var specialClass = ritual.special ? ' ritual-card-special' : '';
+        var lockClass = locked ? ' ritual-locked' : ritual.utcWindow ? ' ritual-unlocked' : '';
+
+        var specialBadge = '';
+        if (ritual.utcWindow) {
+          if (locked) {
+            specialBadge = '<span class="ritual-window-pill locked-pill">00:00–03:00 UTC</span>';
+          } else {
+            specialBadge =
+              '<span class="ritual-window-pill live-pill" data-ritual-countdown="' +
+              ritual.id +
+              '">' +
+              ns.escapeHtml(buildTimedRitualCountdownText(ritual, winState)) +
+              '</span>';
+          }
+        }
+
+        var chainsOverlay = locked
+          ? '<div class="ritual-chains-overlay" aria-hidden="true">' +
+            '  <svg class="ritual-chains-svg" viewBox="0 0 400 120" preserveAspectRatio="none">' +
+            '    <line x1="-10" y1="14" x2="410" y2="106" class="ritual-chain-core"/>' +
+            '    <line x1="-10" y1="14" x2="410" y2="106" class="ritual-chain-links"/>' +
+            '    <line x1="410" y1="14" x2="-10" y2="106" class="ritual-chain-core"/>' +
+            '    <line x1="410" y1="14" x2="-10" y2="106" class="ritual-chain-links"/>' +
+            '  </svg>' +
+            '  <div class="ritual-lock-banner">' +
+            '    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>' +
+            '    <span data-ritual-countdown="' +
+            ritual.id +
+            '">' +
+            ns.escapeHtml(buildTimedRitualCountdownText(ritual, winState)) +
+            '</span>' +
+            '  </div>' +
+            '</div>'
+          : '';
+
         return (
           '<button type="button" class="ritual-card' +
           active +
+          specialClass +
+          lockClass +
           '" data-ritual="' +
           ritual.id +
           '" style="--card-accent:' +
           ritual.accent +
-          '">' +
+          '"' +
+          (locked ? ' aria-disabled="true" title="' + ns.escapeHtml(buildTimedRitualCountdownText(ritual, winState)) + '"' : '') +
+          '>' +
           '  <div class="ritual-card-head">' +
           '    <span class="ritual-icon">' +
           ns.getRitualIconSvg(ritual.id, 18) +
@@ -232,21 +299,56 @@
           '    <span class="ritual-name">' +
           ns.escapeHtml(ritual.name) +
           '</span>' +
+          specialBadge +
           '  </div>' +
           '  <p class="ritual-desc">' +
           ns.escapeHtml(ritual.tagline) +
           '</p>' +
+          chainsOverlay +
           '</button>'
         );
       }).join('');
 
       ritualGridEl.querySelectorAll('.ritual-card').forEach(function (card) {
         card.addEventListener('click', function () {
-          state.selectedRitualId = card.getAttribute('data-ritual');
+          var id = card.getAttribute('data-ritual');
+          var ritual = ns.RITUALS.find(function (r) {
+            return r.id === id;
+          });
+          if (!ritual) return;
+          if (!isRitualUnlocked(ritual)) {
+            var winState = ns.getRitualWindowState(ritual);
+            showReapFeedback(buildTimedRitualCountdownText(ritual, winState) + ' (00:00–03:00 UTC).', 'warn');
+            return;
+          }
+          state.selectedRitualId = id;
           renderRitualCards();
           syncLantern();
         });
       });
+    }
+
+    function syncTimedRituals() {
+      if (!ns.getRitualWindowState) return;
+      var needsFullRender = false;
+      for (var i = 0; i < ns.RITUALS.length; i++) {
+        var ritual = ns.RITUALS[i];
+        if (!ritual.utcWindow) continue;
+        var winState = ns.getRitualWindowState(ritual);
+        var locked = !winState.unlocked;
+        if (timedRitualLockCache[ritual.id] !== locked) {
+          needsFullRender = true;
+          break;
+        }
+        var el = ritualGridEl.querySelector('[data-ritual-countdown="' + ritual.id + '"]');
+        if (el) {
+          el.textContent = buildTimedRitualCountdownText(ritual, winState);
+        }
+      }
+      if (needsFullRender) {
+        renderRitualCards();
+        syncLantern();
+      }
     }
 
     function renderDailyCounter() {
@@ -331,6 +433,7 @@
           renderDailyCounter();
         }
         renderHourlyQuota();
+        syncTimedRituals();
       }, 1000);
     }
 
@@ -773,7 +876,7 @@
         var matchedRitual = ns.RITUALS.find(function (r) {
           return r.id === String(rawRitual).trim().toLowerCase();
         });
-        if (matchedRitual) {
+        if (matchedRitual && isRitualUnlocked(matchedRitual)) {
           state.selectedRitualId = matchedRitual.id;
           renderRitualCards();
           syncLantern();

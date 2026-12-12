@@ -300,6 +300,48 @@
     });
   };
 
+  SoulAudioEngine.prototype.playRealmOfDeath = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // Heavy iron chains + ominous purple arena lock
+    this.playChainRattle(0, 3);
+
+    // Deep metallic gong harmonics
+    var gongFreqs = [73.42, 110.0, 155.56, 233.08, 369.99];
+    var self = this;
+    gongFreqs.forEach(function (freq, idx) {
+      self.playTone(ctx, {
+        freqStart: freq * 1.03,
+        freqEnd: freq * 0.92,
+        type: idx < 2 ? 'sawtooth' : 'triangle',
+        startOffset: 0.28 + idx * 0.015,
+        duration: 1.65 - idx * 0.14,
+        gain: idx === 0 ? 0.2 : 0.085,
+      });
+    });
+
+    // Nightfall mace slam sub-bass drop
+    this.playTone(ctx, {
+      freqStart: 120,
+      freqEnd: 28,
+      type: 'sine',
+      startOffset: 0.52,
+      duration: 1.1,
+      gain: 0.34,
+    });
+
+    // Distorted iron-void sweep
+    this.playNoiseSweep({
+      startOffset: 0.48,
+      duration: 0.95,
+      filterStart: 2200,
+      filterEnd: 110,
+      q: 4.2,
+      gain: 0.24,
+    });
+  };
+
   SoulAudioEngine.prototype.playThreshLaugh = function (startOffset) {
     var ctx = this.ensureContext();
     if (!ctx) return;
@@ -431,6 +473,9 @@
         break;
       case 'perma_mute':
         this.playPermaMute();
+        break;
+      case 'realm_of_death':
+        this.playRealmOfDeath();
         break;
       default:
         this.playLanternCapture();
