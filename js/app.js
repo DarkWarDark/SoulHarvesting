@@ -401,6 +401,7 @@
             region: region,
             reaperRiotId: activeProfile ? activeProfile.riotId : null,
             isRevenge: isRevenge,
+            timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
               crime: cleanOffense,
