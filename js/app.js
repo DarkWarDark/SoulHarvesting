@@ -430,6 +430,31 @@
       return quips[Math.floor(Math.random() * quips.length)] || 'Soul Shielded. Already sealed.';
     }
 
+    var selfReapDeck = [];
+    var lastSelfReapQuip = null;
+    function pickSelfReapQuip() {
+      var pool = ns.SELF_REAP_QUIPS || [];
+      if (!pool.length) return 'The Black Mist stares back. You cannot seal your own soul.';
+      if (!selfReapDeck.length) {
+        var copy = pool.slice();
+        for (var i = copy.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        if (copy.length > 1 && copy[copy.length - 1] === lastSelfReapQuip) {
+          var swap = copy[0];
+          copy[0] = copy[copy.length - 1];
+          copy[copy.length - 1] = swap;
+        }
+        selfReapDeck = copy;
+      }
+      var picked = selfReapDeck.pop();
+      lastSelfReapQuip = picked;
+      return picked;
+    }
+
     function showReapFeedback(message, tone) {
       if (!reapFeedbackEl) return;
       if (reapFeedbackTimerId) {
@@ -456,6 +481,21 @@
       var cleanOffense = ns.sanitizeCrime ? ns.sanitizeCrime(rawOffense) : rawOffense.trim();
       var region = state.region;
       var activeProfile = profile.getProfile();
+
+      // Self-reap Easter egg: block signed-in users from reaping their own Riot ID
+      if (activeProfile && activeProfile.key && cleanName) {
+        var parsedTarget = ns.normalizeRiotId ? ns.normalizeRiotId(cleanName) : null;
+        if (parsedTarget && parsedTarget.key && parsedTarget.key === activeProfile.key) {
+          if (ns.audio && typeof ns.audio.playSelfReapBlock === 'function') {
+            ns.audio.playSelfReapBlock();
+          }
+          reapStage.showSelfReap({
+            riotId: activeProfile.riotId || parsedTarget.display || cleanName,
+            quip: pickSelfReapQuip(),
+          });
+          return;
+        }
+      }
 
       // Soul Shield gate: validate input, enforce rate/hourly limit & 1h cooldown via store adapter.
       shield

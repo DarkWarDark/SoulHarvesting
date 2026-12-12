@@ -924,6 +924,151 @@ a.mini-btn {
   animation: shieldBounce 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Self-Reap Easter Egg: Stark White-Dark Monochrome Popup */
+.reap-overlay.phase-self_reap .reap-backdrop {
+  background: rgba(3, 4, 6, 0.86);
+  backdrop-filter: blur(10px) grayscale(1);
+}
+
+.reap-stage-card.self-reap-card {
+  max-width: 480px;
+  padding: 36px 30px 30px;
+  text-align: center;
+  background: linear-gradient(168deg, #17191f 0%, #0a0b0e 58%, #040507 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 26px 76px rgba(0, 0, 0, 0.88),
+    0 0 46px rgba(255, 255, 255, 0.08);
+  animation: selfReapAppear 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes selfReapAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.self-reap-emblem {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #f8fafc;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.16), rgba(10, 11, 14, 0.95));
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 24px rgba(255, 255, 255, 0.16);
+}
+
+.self-reap-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #090a0d;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.self-reap-title {
+  margin: 16px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.self-reap-id {
+  display: inline-block;
+  margin-bottom: 16px;
+  padding: 5px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #e5e7eb;
+}
+
+.self-reap-quip {
+  margin: 0 auto 12px;
+  max-width: 390px;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: #d4d8e0;
+}
+
+.self-reap-sub {
+  margin: 0 0 22px;
+  font-size: 0.78rem;
+  color: #8b929e;
+}
+
+.self-reap-sub strong {
+  color: #f8fafc;
+}
+
+.self-reap-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.self-reap-btn-primary {
+  padding: 11px 22px;
+  border-radius: 11px;
+  border: 1px solid #ffffff;
+  background: #f8fafc;
+  color: #090a0d;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.self-reap-btn-primary:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.32);
+}
+
+.self-reap-btn-ghost {
+  padding: 11px 18px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d4d8e0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+
+.self-reap-btn-ghost:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.self-reap-btn-primary:focus-visible,
+.self-reap-btn-ghost:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
 .phase-shielded .plate-eyebrow {
   background: color-mix(in srgb, var(--ritual-accent) 14%, transparent);
 }
