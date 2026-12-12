@@ -579,10 +579,17 @@
     if (!reap) return '';
     var opgg = reap.region ? ns.opggButtonHtml(reap.region, reap.targetName, 'share-btn opgg-btn') : '';
     var hasCard = typeof ns.downloadReceiptCard === 'function';
+    var hasPoster = typeof ns.downloadStoryPoster === 'function';
     var saveCard = hasCard
-      ? '<button type="button" id="stage-save-card" class="share-btn card-save-btn">' +
+      ? '<button type="button" id="stage-save-card" class="share-btn card-save-btn" title="Download 1200×630 Soul Receipt PNG">' +
         '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>' +
         '<span data-save-card-label>Save Card (PNG)</span>' +
+        '</button>'
+      : '';
+    var savePoster = hasPoster
+      ? '<button type="button" id="stage-save-poster" class="share-btn poster-save-btn" title="Download 9:16 Wanted by the Black Mist Story Poster (1080×1920 PNG)">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>' +
+        '<span data-save-poster-label>Story Poster (9:16)</span>' +
         '</button>'
       : '';
     var copyImage = hasCard
@@ -597,9 +604,9 @@
         '<span data-copy-label>Copy Receipt</span>' +
         '</button>'
       : '';
-    if (!opgg && !copy && !saveCard && !copyImage) return '';
+    if (!opgg && !copy && !saveCard && !savePoster && !copyImage) return '';
     return (
-      '<div class="share-actions">' + saveCard + copyImage + copy + opgg + '</div>' +
+      '<div class="share-actions">' + saveCard + savePoster + copyImage + copy + opgg + '</div>' +
       (copy
         ? '<p class="receipt-preview" title="Receipt preview">' + ns.escapeHtml(reap.receiptText) + '</p>'
         : '')
@@ -657,6 +664,54 @@
             saveResetId = setTimeout(function () {
               saveCardBtn.classList.remove('copied', 'copy-failed');
               if (saveLabel) saveLabel.textContent = 'Save Card (PNG)';
+            }, 2200);
+          });
+      });
+    }
+
+    var savePosterBtn = document.getElementById('stage-save-poster');
+    if (savePosterBtn && (typeof ns.shareOrDownloadStoryPoster === 'function' || typeof ns.downloadStoryPoster === 'function')) {
+      var posterLabel = savePosterBtn.querySelector('[data-save-poster-label]');
+      var posterResetId = null;
+
+      savePosterBtn.addEventListener('click', function () {
+        if (savePosterBtn.disabled) return;
+        savePosterBtn.disabled = true;
+        if (posterLabel) posterLabel.textContent = 'Forging Poster...';
+
+        var posterAction =
+          typeof ns.shareOrDownloadStoryPoster === 'function'
+            ? ns.shareOrDownloadStoryPoster(reap)
+            : ns.downloadStoryPoster(reap).then(function () {
+                return { ok: true, method: 'download' };
+              });
+
+        posterAction
+          .then(function (res) {
+            savePosterBtn.disabled = false;
+            var method = res && res.method;
+            if (method === 'cancelled') {
+              savePosterBtn.classList.remove('copied', 'copy-failed');
+              if (posterLabel) posterLabel.textContent = 'Story Poster (9:16)';
+              return;
+            }
+            savePosterBtn.classList.add('copied');
+            savePosterBtn.classList.remove('copy-failed');
+            if (posterLabel) {
+              posterLabel.textContent = method === 'share' ? 'Poster Shared!' : 'Poster Saved!';
+            }
+          })
+          .catch(function () {
+            savePosterBtn.disabled = false;
+            savePosterBtn.classList.remove('copied');
+            savePosterBtn.classList.add('copy-failed');
+            if (posterLabel) posterLabel.textContent = 'Export Failed';
+          })
+          .then(function () {
+            if (posterResetId) clearTimeout(posterResetId);
+            posterResetId = setTimeout(function () {
+              savePosterBtn.classList.remove('copied', 'copy-failed');
+              if (posterLabel) posterLabel.textContent = 'Story Poster (9:16)';
             }, 2200);
           });
       });

@@ -3,6 +3,8 @@
 
   var CARD_W = 1200;
   var CARD_H = 630;
+  var POSTER_W = 1080;
+  var POSTER_H = 1920;
 
   var TILT_TIER_COLORS = {
     low: ['#2de2b3', '#5efce8'],
@@ -421,7 +423,7 @@
     ctx.fillText('SHADOW ISLES BOUNTY RECEIPT', 121, 86);
 
     // Verdict pill (top right)
-    var verdictText = String(ritual.verdict || 'SOUL CLAIMED').toUpperCase();
+    var verdictText = String(data.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase();
     ctx.font = '700 13px "JetBrains Mono", monospace';
     var verdictW = ctx.measureText(verdictText).width + 38;
     var verdictX = CARD_W - 64 - verdictW;
@@ -549,7 +551,7 @@
     ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText('TILT-O-METER', contentX, tiltY);
 
-    var tiltSummary = level + '/10 · ' + String(tilt.label || 'Tilted').toUpperCase() + '  →  0/10 RELEASED';
+    var tiltSummary = 'TILT: ' + level + '/10 · ' + String(tilt.label || 'Tilted').toUpperCase();
     ctx.textAlign = 'right';
     ctx.fillStyle = tierColors[1];
     ctx.font = '700 13px "JetBrains Mono", monospace';
@@ -582,7 +584,7 @@
     // Calm quote subtle whisper
     ctx.fillStyle = '#8ea9a4';
     ctx.font = 'italic 500 14px "Plus Jakarta Sans", system-ui, sans-serif';
-    var calmText = truncateToWidth(ctx, ritual.calmQuote || '', tiltW);
+    var calmText = truncateToWidth(ctx, data.calmQuote || ritual.calmQuote || '', tiltW);
     ctx.fillText(calmText, contentX, barY + 28);
 
     // 8. Blood Feud Revenge Stamp (if applicable)
@@ -622,6 +624,387 @@
     ctx.textAlign = 'left';
   }
 
+  function drawPosterCornerBracket(ctx, x, y, dx, dy, accent) {
+    ctx.save();
+    ctx.strokeStyle = hexToRgba(accent, 0.78);
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(x, y + dy * 42);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + dx * 42, y);
+    ctx.stroke();
+
+    ctx.fillStyle = hexToRgba(accent, 0.92);
+    ctx.beginPath();
+    ctx.arc(x + dx * 12, y + dy * 12, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDiamondDivider(ctx, cx, y, halfSpan, accent) {
+    ctx.save();
+    var leftGrad = ctx.createLinearGradient(cx - halfSpan, y, cx - 18, y);
+    leftGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    leftGrad.addColorStop(1, hexToRgba(accent, 0.65));
+    ctx.fillStyle = leftGrad;
+    ctx.fillRect(cx - halfSpan, y - 1, halfSpan - 18, 2);
+
+    var rightGrad = ctx.createLinearGradient(cx + 18, y, cx + halfSpan, y);
+    rightGrad.addColorStop(0, hexToRgba(accent, 0.65));
+    rightGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = rightGrad;
+    ctx.fillRect(cx + 18, y - 1, halfSpan - 18, 2);
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(cx, y - 8);
+    ctx.lineTo(cx + 8, y);
+    ctx.lineTo(cx, y + 8);
+    ctx.lineTo(cx - 8, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Draws the 1080x1920 vertical 9:16 "WANTED BY THE BLACK MIST" story poster. */
+  function drawStoryPoster(canvas, data) {
+    var ctx = canvas.getContext('2d');
+    var ritual = data.ritual || ns.RITUALS[0];
+    var accent = ritual.accent || '#2de2b3';
+    var tilt = data.tilt || ns.getTiltMeta(5);
+    var regionMeta = ns.getRegion ? ns.getRegion(data.region) : null;
+    var regionLabel = regionMeta ? regionMeta.label : (data.region ? String(data.region).toUpperCase() : '');
+    var targetName = String(data.targetName || 'Unknown Summoner');
+    var crimeText = String(data.offense || '').trim() || ns.RECEIPT_NO_CRIME || 'crimes too heinous to type';
+    var isRevenge = Boolean(data.isRevenge);
+    var reaperRiotId = data.reaperRiotId ? String(data.reaperRiotId) : '';
+    var cooldownHours = (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 1;
+    var cx = POSTER_W / 2;
+
+    // 1. Deep Shadow Isles Vertical Obsidian Gradient
+    var bgGrad = ctx.createLinearGradient(0, 0, 0, POSTER_H);
+    bgGrad.addColorStop(0, '#03080c');
+    bgGrad.addColorStop(0.32, '#07141a');
+    bgGrad.addColorStop(0.68, '#051015');
+    bgGrad.addColorStop(1, '#020609');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+
+    // Top crown ambient glow
+    var topGlow = ctx.createRadialGradient(cx, 250, 20, cx, 250, 520);
+    topGlow.addColorStop(0, hexToRgba(accent, 0.2));
+    topGlow.addColorStop(0.55, hexToRgba(accent, 0.05));
+    topGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+
+    // Center lantern spotlight
+    var midGlow = ctx.createRadialGradient(cx, 620, 30, cx, 620, 480);
+    midGlow.addColorStop(0, hexToRgba(accent, 0.24));
+    midGlow.addColorStop(0.55, hexToRgba(accent, 0.07));
+    midGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = midGlow;
+    ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+
+    // Subtle bottom mist pool
+    var botGlow = ctx.createRadialGradient(cx, 1780, 20, cx, 1780, 540);
+    botGlow.addColorStop(0, hexToRgba(accent, 0.14));
+    botGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = botGlow;
+    ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+
+    if (isRevenge) {
+      var bloodGlow = ctx.createRadialGradient(780, 480, 20, 780, 480, 380);
+      bloodGlow.addColorStop(0, 'rgba(239, 68, 68, 0.22)');
+      bloodGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bloodGlow;
+      ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+    }
+
+    // Floating spectral embers
+    var embers = [
+      { x: 145, y: 240, r: 3.0, a: 0.36 },
+      { x: 925, y: 290, r: 2.6, a: 0.32 },
+      { x: 210, y: 470, r: 3.4, a: 0.42 },
+      { x: 865, y: 520, r: 2.8, a: 0.38 },
+      { x: 155, y: 740, r: 2.4, a: 0.3 },
+      { x: 930, y: 790, r: 3.6, a: 0.44 },
+      { x: 280, y: 860, r: 2.2, a: 0.28 },
+      { x: 790, y: 880, r: 2.5, a: 0.32 },
+      { x: 120, y: 1120, r: 3.2, a: 0.3 },
+      { x: 955, y: 1180, r: 2.6, a: 0.28 },
+      { x: 165, y: 1450, r: 2.4, a: 0.26 },
+      { x: 915, y: 1520, r: 3.0, a: 0.34 },
+      { x: 230, y: 1710, r: 2.8, a: 0.3 },
+      { x: 845, y: 1740, r: 2.5, a: 0.32 },
+    ];
+    for (var i = 0; i < embers.length; i++) {
+      ctx.fillStyle = hexToRgba(accent, embers[i].a);
+      ctx.beginPath();
+      ctx.arc(embers[i].x, embers[i].y, embers[i].r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Gothic Double Frame
+    var padOuter = 44;
+    var padInner = 58;
+    roundedRectPath(ctx, padOuter, padOuter, POSTER_W - padOuter * 2, POSTER_H - padOuter * 2, 28);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hexToRgba(accent, 0.46);
+    ctx.stroke();
+
+    roundedRectPath(ctx, padInner, padInner, POSTER_W - padInner * 2, POSTER_H - padInner * 2, 20);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.stroke();
+
+    drawPosterCornerBracket(ctx, padOuter, padOuter, 1, 1, accent);
+    drawPosterCornerBracket(ctx, POSTER_W - padOuter, padOuter, -1, 1, accent);
+    drawPosterCornerBracket(ctx, padOuter, POSTER_H - padOuter, 1, -1, accent);
+    drawPosterCornerBracket(ctx, POSTER_W - padOuter, POSTER_H - padOuter, -1, -1, accent);
+
+    // 3. Top Header (respects IG / TikTok safe top zone)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#8aa8a2';
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    ctx.fillText('SOUL HARVESTER  ·  SHADOW ISLES SANCTUM', cx, 112);
+
+    // WANTED headline
+    ctx.save();
+    ctx.shadowColor = hexToRgba(accent, 0.45);
+    ctx.shadowBlur = 32;
+    ctx.fillStyle = '#f2fffb';
+    ctx.font = '800 112px "Cinzel", Georgia, serif';
+    ctx.fillText('WANTED', cx, 158);
+    ctx.restore();
+
+    // BY THE BLACK MIST subtitle
+    ctx.fillStyle = accent;
+    ctx.font = '700 28px "Cinzel", Georgia, serif';
+    ctx.fillText('BY THE BLACK MIST', cx, 282);
+
+    drawDiamondDivider(ctx, cx, 342, 340, accent);
+
+    // 4. Centerpiece Lantern Emblem
+    drawLanternEmblem(ctx, cx, 610, 2.02, accent);
+
+    // Blood Feud revenge stamp (angled top-right of lantern)
+    if (isRevenge) {
+      ctx.save();
+      ctx.translate(785, 470);
+      ctx.scale(1.12, 1.12);
+      drawRevengeStamp(ctx, 0, 0);
+      ctx.restore();
+    }
+
+    // 5. Verdict Pill
+    var verdictText = String(data.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase();
+    ctx.font = '700 20px "JetBrains Mono", monospace';
+    var verdictW = Math.min(860, ctx.measureText(verdictText).width + 64);
+    var verdictX = cx - verdictW / 2;
+    var verdictY = 890;
+
+    roundedRectPath(ctx, verdictX, verdictY, verdictW, 52, 26);
+    ctx.fillStyle = hexToRgba(accent, 0.16);
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = hexToRgba(accent, 0.68);
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(verdictX + 24, verdictY + 26, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#eefaf6';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(truncateToWidth(ctx, verdictText, verdictW - 56), cx + 8, verdictY + 26);
+
+    // 6. Harvested Summoner Target Block
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#7f9d98';
+    ctx.font = '700 17px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('HARVESTED SUMMONER', cx, 982);
+
+    var targetMaxW = 880;
+    var nameSize = fitFontSize(
+      ctx,
+      targetName,
+      targetMaxW,
+      68,
+      36,
+      '700 {size}px "JetBrains Mono", monospace'
+    );
+    var displayTarget = truncateToWidth(ctx, targetName, targetMaxW);
+
+    ctx.save();
+    ctx.shadowColor = hexToRgba(accent, 0.36);
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#f4fffc';
+    ctx.font = '700 ' + nameSize + 'px "JetBrains Mono", monospace';
+    ctx.fillText(displayTarget, cx, 1018);
+    ctx.restore();
+
+    // Region + Ritual + Soul Ward meta pills row
+    var pillY = 1018 + nameSize + 24;
+    var pills = [];
+    if (regionLabel) {
+      pills.push({ text: regionLabel, accent: true });
+    }
+    pills.push({ text: ritual.name, accent: false });
+    pills.push({ text: cooldownHours + 'h Soul Ward', accent: false });
+
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    var pillGap = 14;
+    var pillWidths = [];
+    var totalPillW = 0;
+    for (var p = 0; p < pills.length; p++) {
+      var pw = ctx.measureText(pills[p].text).width + 34;
+      pillWidths.push(pw);
+      totalPillW += pw;
+    }
+    totalPillW += pillGap * (pills.length - 1);
+
+    var curPillX = cx - totalPillW / 2;
+    ctx.textBaseline = 'middle';
+    for (var p2 = 0; p2 < pills.length; p2++) {
+      var w2 = pillWidths[p2];
+      roundedRectPath(ctx, curPillX, pillY, w2, 40, 12);
+      ctx.fillStyle = pills[p2].accent ? hexToRgba(accent, 0.16) : 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = pills[p2].accent ? hexToRgba(accent, 0.6) : 'rgba(255, 255, 255, 0.14)';
+      ctx.stroke();
+
+      ctx.fillStyle = pills[p2].accent ? '#f2fffb' : '#cde4de';
+      ctx.fillText(pills[p2].text, curPillX + w2 / 2, pillY + 20);
+      curPillX += w2 + pillGap;
+    }
+
+    // 7. Crime Against LP Plaque
+    var plaqueW = 880;
+    var plaqueX = cx - plaqueW / 2;
+    var plaqueY = 1196;
+    var plaqueH = 216;
+
+    roundedRectPath(ctx, plaqueX, plaqueY, plaqueW, plaqueH, 20);
+    ctx.fillStyle = 'rgba(6, 17, 22, 0.9)';
+    ctx.fill();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.stroke();
+
+    // Top accent bar inside plaque
+    roundedRectPath(ctx, plaqueX + 32, plaqueY, plaqueW - 64, 4, 2);
+    ctx.fillStyle = accent;
+    ctx.fill();
+
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#7f9d98';
+    ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('CRIME AGAINST LP', cx, plaqueY + 26);
+
+    ctx.fillStyle = '#e8f9f4';
+    ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
+    var crimeLines = wrapLines(ctx, '“' + crimeText + '”', plaqueW - 84, 3);
+    var lineH = 44;
+    var blockStartY = plaqueY + 64 + Math.max(0, ((3 - crimeLines.length) * lineH) / 2);
+    for (var l = 0; l < crimeLines.length; l++) {
+      ctx.fillText(crimeLines[l], cx, blockStartY + l * lineH);
+    }
+
+    // 8. Tilt-O-Meter Impact Bar
+    var tiltY = 1456;
+    var tiltW = 880;
+    var tiltX = cx - tiltW / 2;
+    var tierColors = TILT_TIER_COLORS[tilt.tier] || TILT_TIER_COLORS.mid;
+    var level = Math.max(1, Math.min(10, Number(tilt.level) || 5));
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7f9d98';
+    ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('TILT-O-METER', tiltX, tiltY);
+
+    var tiltSummary = 'TILT: ' + level + '/10 · ' + String(tilt.label || 'Tilted').toUpperCase();
+    ctx.textAlign = 'right';
+    ctx.fillStyle = tierColors[1];
+    ctx.font = '700 17px "JetBrains Mono", monospace';
+    ctx.fillText(tiltSummary, tiltX + tiltW, tiltY);
+
+    var barY = tiltY + 34;
+    var barH = 22;
+    roundedRectPath(ctx, tiltX, barY, tiltW, barH, 11);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+
+    var fillW = Math.max(32, (level / 10) * tiltW);
+    roundedRectPath(ctx, tiltX, barY, fillW, barH, 11);
+    var barGrad = ctx.createLinearGradient(tiltX, barY, tiltX + fillW, barY);
+    barGrad.addColorStop(0, tierColors[0]);
+    barGrad.addColorStop(1, tierColors[1]);
+    ctx.fillStyle = barGrad;
+    ctx.fill();
+
+    // Segment ticks (1..9)
+    ctx.fillStyle = 'rgba(4, 10, 14, 0.55)';
+    for (var seg = 1; seg < 10; seg++) {
+      var segX = tiltX + (tiltW / 10) * seg;
+      ctx.fillRect(segX - 1.5, barY, 3, barH);
+    }
+
+    // Calm quote whisper (centered, up to 2 lines)
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#8faaa4';
+    ctx.font = 'italic 500 20px "Plus Jakarta Sans", system-ui, sans-serif';
+    var calmLines = wrapLines(ctx, data.calmQuote || ritual.calmQuote || '', tiltW - 24, 2);
+    for (var c = 0; c < calmLines.length; c++) {
+      ctx.fillText(calmLines[c], cx, barY + 40 + c * 28);
+    }
+
+    // 9. Footer / Signature & Site URL Pill
+    drawDiamondDivider(ctx, cx, 1650, 380, accent);
+
+    var sigName = reaperRiotId || 'Anonymous Reaper';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#7f9d98';
+    ctx.font = '600 19px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('Claimed by', cx, 1678);
+
+    ctx.fillStyle = reaperRiotId ? '#eefaf6' : '#a8c2bc';
+    ctx.font = reaperRiotId
+      ? '700 24px "JetBrains Mono", monospace'
+      : 'italic 600 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText(truncateToWidth(ctx, sigName, 760), cx, 1708);
+
+    ctx.fillStyle = '#6f8b86';
+    ctx.font = '600 16px "JetBrains Mono", monospace';
+    ctx.fillText(formatTimestamp(data.timestamp), cx, 1746);
+
+    // Bottom glowing URL pill
+    var siteLabel = String(ns.SITE_URL || 'soulharvesting.pages.dev').replace(/^https?:\/\//, '');
+    ctx.font = '700 18px "JetBrains Mono", monospace';
+    var urlW = ctx.measureText(siteLabel).width + 48;
+    var urlX = cx - urlW / 2;
+    var urlY = 1784;
+
+    roundedRectPath(ctx, urlX, urlY, urlW, 40, 20);
+    ctx.fillStyle = hexToRgba(accent, 0.12);
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = hexToRgba(accent, 0.48);
+    ctx.stroke();
+
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e2f8f2';
+    ctx.fillText(siteLabel, cx, urlY + 20);
+    ctx.textAlign = 'left';
+  }
+
   function waitForFonts() {
     if (!document.fonts || !document.fonts.ready) {
       return Promise.resolve();
@@ -632,6 +1015,27 @@
         setTimeout(resolve, 600);
       }),
     ]);
+  }
+
+  function canvasToPngBlob(canvas) {
+    return new Promise(function (resolve, reject) {
+      if (canvas.toBlob) {
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error('Failed to encode PNG blob'));
+        }, 'image/png');
+      } else {
+        try {
+          var dataUrl = canvas.toDataURL('image/png');
+          var bin = atob(dataUrl.split(',')[1]);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          resolve(new Blob([bytes], { type: 'image/png' }));
+        } catch (err) {
+          reject(err);
+        }
+      }
+    });
   }
 
   /** Render the 1200x630 Soul Receipt card onto an offscreen canvas. */
@@ -645,28 +1049,25 @@
     });
   }
 
+  /** Render the 1080x1920 vertical 9:16 Wanted Story Poster onto an offscreen canvas. */
+  function renderStoryPoster(reapData) {
+    return waitForFonts().then(function () {
+      var canvas = document.createElement('canvas');
+      canvas.width = POSTER_W;
+      canvas.height = POSTER_H;
+      drawStoryPoster(canvas, reapData || {});
+      return canvas;
+    });
+  }
+
   /** Render and encode the Soul Receipt card as a PNG Blob. */
   function receiptCardToBlob(reapData) {
-    return renderReceiptCard(reapData).then(function (canvas) {
-      return new Promise(function (resolve, reject) {
-        if (canvas.toBlob) {
-          canvas.toBlob(function (blob) {
-            if (blob) resolve(blob);
-            else reject(new Error('Failed to encode PNG blob'));
-          }, 'image/png');
-        } else {
-          try {
-            var dataUrl = canvas.toDataURL('image/png');
-            var bin = atob(dataUrl.split(',')[1]);
-            var bytes = new Uint8Array(bin.length);
-            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            resolve(new Blob([bytes], { type: 'image/png' }));
-          } catch (err) {
-            reject(err);
-          }
-        }
-      });
-    });
+    return renderReceiptCard(reapData).then(canvasToPngBlob);
+  }
+
+  /** Render and encode the 9:16 Wanted Story Poster as a PNG Blob. */
+  function storyPosterToBlob(reapData) {
+    return renderStoryPoster(reapData).then(canvasToPngBlob);
   }
 
   function triggerBlobDownload(blob, filename) {
@@ -683,12 +1084,76 @@
     }, 1500);
   }
 
-  /** Trigger a browser download of the generated PNG card. */
+  /** Trigger a browser download of the generated 1200x630 PNG card. */
   function downloadReceiptCard(reapData) {
     var filename = 'soul-receipt-' + slugifyFilename(reapData && reapData.targetName) + '.png';
     return receiptCardToBlob(reapData).then(function (blob) {
       triggerBlobDownload(blob, filename);
       return true;
+    });
+  }
+
+  /** Trigger a browser download of the generated 1080x1920 9:16 Wanted Story Poster PNG. */
+  function downloadStoryPoster(reapData) {
+    var filename = 'wanted-poster-' + slugifyFilename(reapData && reapData.targetName) + '.png';
+    return storyPosterToBlob(reapData).then(function (blob) {
+      triggerBlobDownload(blob, filename);
+      return true;
+    });
+  }
+
+  function isMobileShareContext() {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+    var coarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    var mobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    return coarse || mobileUa;
+  }
+
+  /**
+   * On mobile devices that support Web Share Level 2 file sharing, opens the native
+   * share sheet (Instagram Stories, TikTok, Discord, etc.) with the 9:16 PNG poster.
+   * Falls back seamlessly to a direct PNG download on desktop or unsupported browsers.
+   * Resolves to { ok: boolean, method: 'share' | 'download' | 'cancelled' }.
+   */
+  function shareOrDownloadStoryPoster(reapData) {
+    var filename = 'wanted-poster-' + slugifyFilename(reapData && reapData.targetName) + '.png';
+    return storyPosterToBlob(reapData).then(function (blob) {
+      var canNativeShare =
+        isMobileShareContext() &&
+        typeof File !== 'undefined' &&
+        navigator.share &&
+        typeof navigator.canShare === 'function';
+
+      if (canNativeShare) {
+        try {
+          var file = new File([blob], filename, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            return navigator
+              .share({
+                files: [file],
+                title: 'Wanted by the Black Mist',
+                text: reapData && reapData.targetName
+                  ? reapData.targetName + ' — sealed in the Soul Lantern'
+                  : 'Sealed in the Soul Lantern',
+              })
+              .then(function () {
+                return { ok: true, method: 'share' };
+              })
+              .catch(function (err) {
+                if (err && err.name === 'AbortError') {
+                  return { ok: true, method: 'cancelled' };
+                }
+                triggerBlobDownload(blob, filename);
+                return { ok: true, method: 'download' };
+              });
+          }
+        } catch (_err) {
+          // Fall through to direct download
+        }
+      }
+
+      triggerBlobDownload(blob, filename);
+      return { ok: true, method: 'download' };
     });
   }
 
@@ -773,4 +1238,8 @@
   ns.receiptCardToBlob = receiptCardToBlob;
   ns.downloadReceiptCard = downloadReceiptCard;
   ns.copyReceiptCard = copyReceiptCard;
+  ns.renderStoryPoster = renderStoryPoster;
+  ns.storyPosterToBlob = storyPosterToBlob;
+  ns.downloadStoryPoster = downloadStoryPoster;
+  ns.shareOrDownloadStoryPoster = shareOrDownloadStoryPoster;
 })((window.SoulHarvester = window.SoulHarvester || {}));

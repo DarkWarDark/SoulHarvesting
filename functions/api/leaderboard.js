@@ -14,6 +14,7 @@ import {
   KV_TTL_SECONDS,
   getHarvestDayKey,
   getNextResetAt,
+  enforceWriteGuards,
 } from './daily.js';
 
 const MAX_STORED_ENTRIES = 50;
@@ -148,6 +149,9 @@ export async function onRequestGet({ env }) {
     );
   }
 
+  const guardErr = await enforceWriteGuards(request, kv, 'leaderboard', 20);
+  if (guardErr) return guardErr;
+
   const board = await readBoard(kv, dayKey);
   return jsonResponse(buildPayload(dayKey, now, board, 'global'));
 }
@@ -171,6 +175,9 @@ export async function onRequestPost({ request, env }) {
       503
     );
   }
+
+  const guardErr = await enforceWriteGuards(request, kv, 'leaderboard', 20);
+  if (guardErr) return guardErr;
 
   let body;
   try {

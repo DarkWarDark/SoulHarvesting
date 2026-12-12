@@ -343,10 +343,14 @@
 
   ProfileController.prototype.open = function () {
     if (!this.backdrop) return;
+    this.lastFocusedEl = document.activeElement;
     this.backdrop.classList.remove('hidden');
     if (this.profile) {
       this.render();
       this.refreshHistory();
+      if (this.closeBtn && typeof this.closeBtn.focus === 'function') {
+        this.closeBtn.focus();
+      }
     } else {
       this.render();
       setTimeout(function () {
@@ -359,6 +363,14 @@
   ProfileController.prototype.close = function () {
     if (this.backdrop) {
       this.backdrop.classList.add('hidden');
+    }
+    if (this.lastFocusedEl && typeof this.lastFocusedEl.focus === 'function') {
+      try {
+        this.lastFocusedEl.focus();
+      } catch (_err) {
+        // ignore
+      }
+      this.lastFocusedEl = null;
     }
   };
 

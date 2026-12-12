@@ -105,6 +105,38 @@
   line-height: 1.45;
 }
 
+.ledger-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(5, 13, 18, 0.85);
+  color: var(--text-muted);
+  transition: border-color 0.18s;
+}
+
+.ledger-search-wrap:focus-within {
+  border-color: var(--border-bright);
+  color: var(--ritual-accent);
+}
+
+.ledger-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.ledger-search-input::placeholder {
+  color: var(--text-muted);
+}
+
 .ledger-list {
   flex: 1;
   overflow-y: auto;
@@ -177,7 +209,8 @@
 
 .ledger-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .mini-btn {
@@ -197,6 +230,16 @@
 .mini-btn:hover {
   color: var(--text-primary);
   border-color: rgba(255, 255, 255, 0.25);
+}
+
+.mini-btn.poster {
+  border-color: rgba(244, 114, 182, 0.36);
+  color: #fbcfe8;
+}
+
+.mini-btn.poster:hover {
+  border-color: rgba(244, 114, 182, 0.72);
+  color: #ffffff;
 }
 
 .mini-btn.accent {

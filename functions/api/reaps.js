@@ -10,6 +10,8 @@
  * Uses the same `SOUL_KV` binding as /api/daily — no extra Cloudflare setup needed.
  */
 
+import { enforceWriteGuards } from './daily.js';
+
 const KV_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days
 const MAX_EVENTS_PER_BUCKET = 50;
 
@@ -96,6 +98,9 @@ export async function onRequestPost({ request, env }) {
   if (!kv) {
     return jsonResponse({ error: 'kv_not_bound', scope: 'offline' }, 503);
   }
+
+  const guardErr = await enforceWriteGuards(request, kv, 'reaps', 20);
+  if (guardErr) return guardErr;
 
   let body;
   try {
