@@ -656,6 +656,10 @@
       '    </div>' +
       '  </div>' +
       '  <div class="profile-id-actions">' +
+      '    <button type="button" id="profile-challenge-link-btn" class="mini-btn accent" title="Copy a pre-filled Reap Link challenging friends to harvest your soul">' +
+      '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
+      '      <span data-challenge-label>Copy Challenge Link</span>' +
+      '    </button>' +
       opggHtml +
       '    <button type="button" id="profile-signout-btn" class="mini-btn" title="Sign out or switch Riot ID">Switch ID</button>' +
       '  </div>' +
@@ -692,6 +696,26 @@
       '<div class="profile-tab-panel">' +
       this.renderTabContent() +
       '</div>';
+
+    var challengeBtn = document.getElementById('profile-challenge-link-btn');
+    if (challengeBtn && ns.buildReapLink && ns.copyText) {
+      var challengeLabel = challengeBtn.querySelector('[data-challenge-label]');
+      var challengeResetId = null;
+      challengeBtn.addEventListener('click', function () {
+        var url = ns.buildReapLink({ target: p.riotId, region: p.region });
+        ns.copyText(url).then(function (ok) {
+          challengeBtn.classList.toggle('copied', ok);
+          if (challengeLabel) {
+            challengeLabel.textContent = ok ? 'Challenge Link Copied!' : 'Copy Failed';
+          }
+          if (challengeResetId) clearTimeout(challengeResetId);
+          challengeResetId = setTimeout(function () {
+            challengeBtn.classList.remove('copied');
+            if (challengeLabel) challengeLabel.textContent = 'Copy Challenge Link';
+          }, 2200);
+        });
+      });
+    }
 
     var signOutBtn = document.getElementById('profile-signout-btn');
     if (signOutBtn) {

@@ -33,6 +33,10 @@
     var regionSelect = document.getElementById('region-select');
     var reapFeedbackEl = document.getElementById('reap-feedback');
     var reapFeedbackTimerId = null;
+    var hourlyQuotaCard = document.getElementById('hourly-quota-card');
+    var hourlyQuotaCount = document.getElementById('hourly-quota-count');
+    var hourlyQuotaReset = document.getElementById('hourly-quota-reset');
+    var hourlyQuotaFill = document.getElementById('hourly-quota-fill');
 
     var tiltSlider = document.getElementById('tilt-slider');
     var tiltReadout = document.getElementById('tilt-readout');
@@ -288,6 +292,35 @@
       return soulStore.getDailyCount().then(applyDailyPayload);
     }
 
+    function renderHourlyQuota() {
+      if (!hourlyQuotaCard || !shield || typeof shield.getHourlyQuotaStatus !== 'function') return;
+      var q = shield.getHourlyQuotaStatus();
+      var pct = Math.min(100, Math.max(0, (q.used / q.limit) * 100));
+      var resetStr = ns.formatCountdown ? ns.formatCountdown(q.retryAfterMs) : '';
+      var isFull = q.used >= q.limit;
+      var isWarn = !isFull && q.used >= Math.max(1, q.limit - 3);
+
+      if (hourlyQuotaCount) {
+        hourlyQuotaCount.textContent = q.used + '/' + q.limit;
+      }
+      if (hourlyQuotaReset) {
+        hourlyQuotaReset.textContent = isFull
+          ? 'Limit reached · resets in ' + resetStr
+          : 'Resets in ' + resetStr;
+      }
+      if (hourlyQuotaFill) {
+        hourlyQuotaFill.style.width = pct.toFixed(1) + '%';
+      }
+      hourlyQuotaCard.classList.toggle('quota-warn', isWarn);
+      hourlyQuotaCard.classList.toggle('quota-full', isFull);
+      hourlyQuotaCard.title =
+        q.used +
+        ' of ' +
+        q.limit +
+        ' souls reaped this hour · resets in ' +
+        resetStr;
+    }
+
     function startDailyResetWatcher() {
       if (dailyTickId) clearInterval(dailyTickId);
       dailyTickId = setInterval(function () {
@@ -297,6 +330,7 @@
         } else {
           renderDailyCounter();
         }
+        renderHourlyQuota();
       }, 1000);
     }
 
@@ -354,6 +388,7 @@
         .tryReap(cleanName, ritualObj.id, cleanOffense, region, activeProfile)
         .then(function (attempt) {
           syncRegistryModeBadge();
+          renderHourlyQuota();
           if (!attempt.ok) {
             if (attempt.reason === 'shielded') {
               state.isReaping = false;
@@ -697,6 +732,75 @@
       }
     });
 
+    function applyUrlParams() {
+      if (typeof URLSearchParams === 'undefined' || !window.location || !window.location.search) {
+        return;
+      }
+      var params = new URLSearchParams(window.location.search);
+      var checkParam = String(params.get('check') || '').trim().toLowerCase();
+      var rawTarget = params.get('target');
+      var rawRegion = params.get('region');
+      var rawCrime = params.get('crime');
+      var rawRitual = params.get('ritual');
+
+      var didPrefillTarget = false;
+
+      if (rawRegion && ns.getRegion && ns.getRegion(rawRegion)) {
+        setRegion(rawRegion);
+      }
+
+      if (rawTarget && ns.validateRiotId) {
+        var validated = ns.validateRiotId(rawTarget);
+        if (validated.ok && validated.id) {
+          summonerInput.value = validated.id.display;
+          didPrefillTarget = true;
+          if (!rawRegion && validated.id.tag && ns.guessRegionFromTag) {
+            var guessed = ns.guessRegionFromTag(validated.id.tag);
+            if (guessed) setRegion(guessed);
+          }
+        }
+      }
+
+      if (rawCrime !== null) {
+        var safeCrime = ns.sanitizeCrime ? ns.sanitizeCrime(rawCrime) : String(rawCrime).trim().slice(0, 160);
+        if (safeCrime) {
+          offenseInput.value = safeCrime;
+          renderOffensePills();
+        }
+      }
+
+      if (rawRitual && ns.RITUALS) {
+        var matchedRitual = ns.RITUALS.find(function (r) {
+          return r.id === String(rawRitual).trim().toLowerCase();
+        });
+        if (matchedRitual) {
+          state.selectedRitualId = matchedRitual.id;
+          renderRitualCards();
+          syncLantern();
+        }
+      }
+
+      if (didPrefillTarget && summonerInputWrap) {
+        summonerInputWrap.classList.remove('prefill-highlight');
+        void summonerInputWrap.offsetWidth;
+        summonerInputWrap.classList.add('prefill-highlight');
+        setTimeout(function () {
+          summonerInputWrap.classList.remove('prefill-highlight');
+        }, 2800);
+      }
+
+      if (checkParam === 'profile') {
+        profile.open();
+      } else if (didPrefillTarget) {
+        setTimeout(function () {
+          summonerInput.focus();
+          if (typeof summonerInput.select === 'function') {
+            summonerInput.select();
+          }
+        }, 80);
+      }
+    }
+
     // Initial render
     ledger.syncCountBadge();
     renderOffensePills();
@@ -704,8 +808,10 @@
     renderRegionSelect();
     syncRegistryModeBadge();
     renderDailyCounter();
+    renderHourlyQuota();
     refreshDailyCount();
     startDailyResetWatcher();
     syncTiltUI();
+    applyUrlParams();
   });
 })((window.SoulHarvester = window.SoulHarvester || {}));
