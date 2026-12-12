@@ -310,10 +310,29 @@
         return true;
       });
 
-      self.animId = requestAnimationFrame(draw);
+      if (!document.hidden) {
+        self.animId = requestAnimationFrame(draw);
+      } else {
+        self.animId = null;
+      }
     };
 
-    this.animId = requestAnimationFrame(draw);
+    this.onVisibilityChange = function () {
+      if (document.hidden) {
+        if (self.animId) {
+          cancelAnimationFrame(self.animId);
+          self.animId = null;
+        }
+      } else if (!self.animId) {
+        self.animId = requestAnimationFrame(draw);
+      }
+    };
+
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+
+    if (!document.hidden) {
+      this.animId = requestAnimationFrame(draw);
+    }
   };
 
   ns.MistCanvasController = MistCanvasController;
