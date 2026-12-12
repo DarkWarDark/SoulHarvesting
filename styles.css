@@ -3438,4 +3438,238 @@ a.mini-btn {
   .profile-nav-label {
     max-width: 92px;
   }
+
+  .sanctum-footer {
+    padding-bottom: 68px;
+  }
+}
+
+/* =========================================================
+   Ko-fi "Tribute to the Lantern" (Floating Pill & Modal)
+   ========================================================= */
+.tribute-fab {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px 9px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  background: linear-gradient(145deg, rgba(16, 22, 24, 0.92), rgba(7, 13, 16, 0.94));
+  backdrop-filter: blur(12px);
+  color: #fef3c7;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.58),
+    0 0 18px rgba(250, 204, 21, 0.16);
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.tribute-fab:hover {
+  transform: translateY(-2px);
+  border-color: rgba(250, 204, 21, 0.78);
+  background: linear-gradient(145deg, rgba(24, 28, 22, 0.96), rgba(10, 16, 18, 0.96));
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.65),
+    0 0 26px rgba(250, 204, 21, 0.32);
+}
+
+.tribute-fab:active {
+  transform: translateY(0);
+}
+
+.tribute-fab-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.36);
+  color: var(--accent-gold);
+  animation: tributeFlamePulse 2.8s ease-in-out infinite;
+}
+
+@keyframes tributeFlamePulse {
+  0%,
+  100% {
+    box-shadow: 0 0 6px rgba(250, 204, 21, 0.24);
+  }
+  50% {
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.6);
+  }
+}
+
+.tribute-modal {
+  max-width: 470px;
+  border-color: rgba(250, 204, 21, 0.4);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(250, 204, 21, 0.1), transparent 55%),
+    #081318;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.78),
+    0 0 40px rgba(250, 204, 21, 0.1);
+}
+
+.tribute-header-sigil {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: linear-gradient(145deg, rgba(250, 204, 21, 0.2), rgba(14, 20, 22, 0.92));
+  border: 1px solid rgba(250, 204, 21, 0.48);
+  color: var(--accent-gold);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.22);
+}
+
+.tribute-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tribute-intro {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.tribute-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tribute-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(4, 10, 14, 0.78);
+  border: 1px solid rgba(250, 204, 21, 0.14);
+}
+
+.tribute-item-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: rgba(250, 204, 21, 0.1);
+  color: var(--accent-gold);
+  margin-top: 1px;
+}
+
+.tribute-item strong {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.tribute-item > div span {
+  display: block;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.tribute-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 14px;
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #091114;
+  background: linear-gradient(135deg, #fde047 0%, #facc15 55%, #f59e0b 100%);
+  box-shadow:
+    0 10px 28px rgba(250, 204, 21, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.tribute-cta-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 14px 34px rgba(250, 204, 21, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.tribute-cta-btn:active {
+  transform: translateY(0);
+}
+
+.tribute-footnote {
+  margin: -4px 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Subtle Ko-fi link on post-harvest calm-down screen */
+.calm-tribute {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.calm-tribute svg {
+  color: var(--accent-gold);
+  flex-shrink: 0;
+}
+
+.calm-tribute-link {
+  color: #fde047;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(250, 204, 21, 0.45);
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.calm-tribute-link:hover {
+  color: #fef08a;
+  border-bottom-color: #fef08a;
+}
+
+@media (max-width: 620px) {
+  .tribute-fab {
+    left: 14px;
+    bottom: 14px;
+    padding: 8px 13px 8px 10px;
+    font-size: 0.78rem;
+  }
+
+  .tribute-fab-icon {
+    width: 22px;
+    height: 22px;
+  }
 }

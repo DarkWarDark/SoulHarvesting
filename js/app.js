@@ -52,6 +52,12 @@
     var closeVaultBtn = document.getElementById('close-vault-btn');
     var vaultBackdrop = document.getElementById('vault-backdrop');
 
+    var openTributeBtn = document.getElementById('open-tribute-btn');
+    var tributeFabLabel = document.getElementById('tribute-fab-label');
+    var tributeBackdrop = document.getElementById('tribute-backdrop');
+    var closeTributeBtn = document.getElementById('close-tribute-btn');
+    var tributeKofiLink = document.getElementById('tribute-kofi-link');
+
     var dailyCounterText = document.getElementById('daily-counter-text');
     var dailyScopeTag = document.getElementById('daily-scope-tag');
     var dailyCounterPill = document.getElementById('daily-counter-pill');
@@ -942,6 +948,45 @@
       }
     });
 
+    function openTribute() {
+      if (!tributeBackdrop) return;
+      tributeBackdrop.classList.remove('hidden');
+    }
+
+    function closeTribute() {
+      if (!tributeBackdrop) return;
+      tributeBackdrop.classList.add('hidden');
+    }
+
+    if (ns.KOFI) {
+      if (tributeFabLabel && ns.KOFI.label) {
+        tributeFabLabel.textContent = ns.KOFI.label;
+      }
+      if (tributeKofiLink && ns.KOFI.url) {
+        tributeKofiLink.href = ns.KOFI.url;
+      }
+    }
+
+    if (openTributeBtn) {
+      openTributeBtn.addEventListener('click', function () {
+        openTribute();
+      });
+    }
+
+    if (closeTributeBtn) {
+      closeTributeBtn.addEventListener('click', function () {
+        closeTribute();
+      });
+    }
+
+    if (tributeBackdrop) {
+      tributeBackdrop.addEventListener('click', function (e) {
+        if (e.target === tributeBackdrop) {
+          closeTribute();
+        }
+      });
+    }
+
     summonerInput.addEventListener('input', function () {
       showReapFeedback('');
     });
@@ -959,7 +1004,9 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
-      if (profile.isOpen()) {
+      if (tributeBackdrop && !tributeBackdrop.classList.contains('hidden')) {
+        closeTribute();
+      } else if (profile.isOpen()) {
         profile.close();
       } else if (!vaultBackdrop.classList.contains('hidden')) {
         closeVault();
