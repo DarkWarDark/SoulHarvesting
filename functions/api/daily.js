@@ -12,6 +12,53 @@
 
 export const RESET_HOUR_UTC = 3;
 export const KV_TTL_SECONDS = 48 * 60 * 60; // Auto-expire old daily buckets after 48h
+const HOUR_MS = 60 * 60 * 1000;
+const RATE_LIMIT_TTL_SECONDS = 65 * 60;
+
+export async function enforceWriteGuards(request, kv, endpointName, maxPerHour = 20) {
+  // 1. Reject cross-origin browser POSTs
+  const origin = request.headers.get('Origin');
+  if (origin) {
+    try {
+      const reqOrigin = new URL(request.url).origin;
+      if (origin !== reqOrigin) {
+        return jsonResponse({ error: 'forbidden_origin' }, 403);
+      }
+    } catch (_err) {
+      // ignore malformed URL
+    }
+  }
+
+  // 2. Per-IP hourly write rate limit to prevent KV spam/abuse
+  const cfIp = request.headers.get('CF-Connecting-IP');
+  const fwd = request.headers.get('X-Forwarded-For');
+  const ip = (cfIp || (fwd ? fwd.split(',')[0] : '') || 'anon').trim().slice(0, 64);
+  const now = Date.now();
+  const hourBucket = Math.floor(now / HOUR_MS);
+  const resetAt = (hourBucket + 1) * HOUR_MS;
+  const rlKey = `rl:${endpointName}:${hourBucket}:${ip}`;
+
+  try {
+    const raw = await kv.get(rlKey);
+    const used = Math.max(0, parseInt(raw || '0', 10) || 0);
+    if (used >= maxPerHour) {
+      return jsonResponse(
+        {
+          error: 'rate_limited',
+          limit: maxPerHour,
+          resetAt,
+          retryAfterMs: Math.max(1000, resetAt - now),
+        },
+        429
+      );
+    }
+    await kv.put(rlKey, String(used + 1), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
+  } catch (_err) {
+    // Fail open on transient KV read hiccups so real users aren't blocked
+  }
+
+  return null;
+}
 
 export function getHarvestDayKey(nowMs, resetHourUtc = RESET_HOUR_UTC) {
   const shifted = new Date(nowMs - resetHourUtc * 60 * 60 * 1000);
@@ -70,11 +117,14 @@ export async function onRequestGet({ env }) {
   });
 }
 
-export async function onRequestPost({ env }) {
+export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) {
     return jsonResponse({ error: 'kv_not_bound', scope: 'offline' }, 503);
   }
+
+  const guardErr = await enforceWriteGuards(request, kv, 'daily', 20);
+  if (guardErr) return guardErr;
 
   const now = Date.now();
   const dayKey = getHarvestDayKey(now);

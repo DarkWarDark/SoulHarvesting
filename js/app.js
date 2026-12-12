@@ -163,6 +163,10 @@
       onChange: function () {
         syncLantern();
       },
+      getReaperRiotId: function () {
+        var activeProfile = profile && profile.getProfile ? profile.getProfile() : null;
+        return activeProfile ? activeProfile.riotId : null;
+      },
       onReReap: function (entry) {
         var ritualObj =
           ns.RITUALS.find(function (r) {
@@ -527,7 +531,7 @@
 
           ns.audio.playRitual(ritualObj.id, state.tiltValue);
           mistCanvas.triggerBurst(ritualObj.id);
-          ledger.record(displayName, ritualObj.id, cleanOffense, region);
+          ledger.record(displayName, ritualObj.id, cleanOffense, region, state.tiltValue);
           soulStore.incrementDailyCount().then(function (data) {
             vault.applyDailyPayload(data);
           });
@@ -732,14 +736,28 @@
       vault.open('leaderboard');
     });
 
+    var lastTributeFocusEl = null;
+
     function openTribute() {
       if (!tributeBackdrop) return;
+      lastTributeFocusEl = document.activeElement;
       tributeBackdrop.classList.remove('hidden');
+      if (closeTributeBtn && typeof closeTributeBtn.focus === 'function') {
+        closeTributeBtn.focus();
+      }
     }
 
     function closeTribute() {
       if (!tributeBackdrop) return;
       tributeBackdrop.classList.add('hidden');
+      if (lastTributeFocusEl && typeof lastTributeFocusEl.focus === 'function') {
+        try {
+          lastTributeFocusEl.focus();
+        } catch (_err) {
+          // ignore
+        }
+        lastTributeFocusEl = null;
+      }
     }
 
     if (ns.KOFI) {

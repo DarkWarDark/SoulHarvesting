@@ -134,18 +134,30 @@
   };
 
   VaultController.prototype.open = function (initialTab) {
+    this.lastFocusedEl = document.activeElement;
     this.syncRegistryModeBadge();
     this.refreshDailyCount();
     if (this.backdrop) {
       this.backdrop.classList.remove('hidden');
     }
     this.setTab(initialTab || this.activeTab || 'leaderboard');
+    if (this.closeBtn && typeof this.closeBtn.focus === 'function') {
+      this.closeBtn.focus();
+    }
   };
 
   VaultController.prototype.close = function () {
     this.stopRegistryTick();
     if (this.backdrop) {
       this.backdrop.classList.add('hidden');
+    }
+    if (this.lastFocusedEl && typeof this.lastFocusedEl.focus === 'function') {
+      try {
+        this.lastFocusedEl.focus();
+      } catch (_err) {
+        // ignore
+      }
+      this.lastFocusedEl = null;
     }
   };
 

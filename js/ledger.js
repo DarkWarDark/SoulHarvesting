@@ -21,6 +21,8 @@
     this.closeBtn = document.getElementById('close-ledger-btn');
     this.callbacks = callbacks || {};
     this.souls = this.load();
+    this.searchQuery = '';
+    this.lastFocusedEl = null;
 
     var self = this;
     if (this.backdrop) {
@@ -67,7 +69,7 @@
     return id ? id.key : String(name).trim().toLowerCase();
   }
 
-  LedgerController.prototype.record = function (name, ritualId, offense, region) {
+  LedgerController.prototype.record = function (name, ritualId, offense, region, tiltLevel) {
     var normalized = soulKey(name);
     var existingIdx = -1;
     for (var i = 0; i < this.souls.length; i++) {
@@ -76,6 +78,8 @@
         break;
       }
     }
+
+    var safeTilt = typeof tiltLevel === 'number' && !isNaN(tiltLevel) ? tiltLevel : null;
 
     if (existingIdx >= 0) {
       var existing = this.souls[existingIdx];
@@ -86,6 +90,7 @@
         ritualId: ritualId,
         offense: offense || existing.offense,
         region: region || existing.region || null,
+        tiltLevel: safeTilt || existing.tiltLevel || 7,
         count: (existing.count || 1) + 1,
         lastReapedAt: Date.now(),
       });
@@ -96,6 +101,7 @@
         ritualId: ritualId,
         offense: offense || '',
         region: region || null,
+        tiltLevel: safeTilt || 7,
         count: 1,
         lastReapedAt: Date.now(),
       });
@@ -137,9 +143,14 @@
   };
 
   LedgerController.prototype.open = function () {
+    this.lastFocusedEl = document.activeElement;
+    this.searchQuery = '';
     this.render();
     if (this.backdrop) {
       this.backdrop.classList.remove('hidden');
+    }
+    if (this.closeBtn && typeof this.closeBtn.focus === 'function') {
+      this.closeBtn.focus();
     }
   };
 
@@ -147,23 +158,70 @@
     if (this.backdrop) {
       this.backdrop.classList.add('hidden');
     }
+    if (this.lastFocusedEl && typeof this.lastFocusedEl.focus === 'function') {
+      try {
+        this.lastFocusedEl.focus();
+      } catch (_err) {
+        // ignore
+      }
+      this.lastFocusedEl = null;
+    }
   };
 
-  LedgerController.prototype.render = function () {
-    if (!this.body) return;
-    var self = this;
+  LedgerController.prototype.buildExportPayload = function (entry) {
+    var ritualMeta =
+      ns.RITUALS.find(function (r) {
+        return r.id === entry.ritualId;
+      }) || ns.RITUALS[0];
+    var tiltLevel = entry.tiltLevel || 7;
+    var tiltMeta = ns.getTiltMeta ? ns.getTiltMeta(tiltLevel) : { level: tiltLevel, label: 'Tilted', tier: 'high' };
+    var reaperRiotId =
+      this.callbacks && typeof this.callbacks.getReaperRiotId === 'function'
+        ? this.callbacks.getReaperRiotId()
+        : null;
 
-    if (this.souls.length === 0) {
-      this.body.innerHTML =
-        '<div class="ledger-empty">' +
-        ns.getRitualIconSvg('lantern', 28) +
-        '  <p>Your lantern is hungry.</p>' +
-        '  <span>Enter a tilted teammate&apos;s Riot ID and reap their soul to seal it here.</span>' +
+    return {
+      targetName: entry.name,
+      region: entry.region || null,
+      offense: entry.offense || '',
+      ritual: ritualMeta,
+      tilt: tiltMeta,
+      timestamp: entry.lastReapedAt || Date.now(),
+      reaperRiotId: reaperRiotId || null,
+      isRevenge: false,
+    };
+  };
+
+  LedgerController.prototype.renderItems = function (listEl) {
+    if (!listEl) return;
+    var self = this;
+    var q = String(this.searchQuery || '').trim().toLowerCase();
+    var filtered = q
+      ? this.souls.filter(function (entry) {
+          var hay = (
+            String(entry.name || '') +
+            ' ' +
+            String(entry.offense || '') +
+            ' ' +
+            String(entry.region || '')
+          ).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        })
+      : this.souls;
+
+    if (filtered.length === 0) {
+      listEl.innerHTML =
+        '<div class="ledger-empty ledger-search-empty">' +
+        '  <p>No matching souls</p>' +
+        '  <span>No sealed summoners match &ldquo;' + ns.escapeHtml(this.searchQuery) + '&rdquo;.</span>' +
         '</div>';
       return;
     }
 
-    var itemsHtml = this.souls
+    var hasCard = typeof ns.downloadReceiptCard === 'function';
+    var hasPoster = typeof ns.downloadStoryPoster === 'function';
+
+    listEl.innerHTML = filtered
       .map(function (entry) {
         var ritualMeta =
           ns.RITUALS.find(function (r) {
@@ -180,6 +238,18 @@
           ? '<span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>'
           : '';
         var opggHtml = regionMeta ? ns.opggButtonHtml(regionMeta.id, entry.name) : '';
+        var cardBtnHtml = hasCard
+          ? '    <button type="button" class="mini-btn" data-action="card" data-id="' + ns.escapeHtml(entry.id) + '" title="Download 1200×630 Receipt Card PNG">' +
+            '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>' +
+            '      <span>Card</span>' +
+            '    </button>'
+          : '';
+        var posterBtnHtml = hasPoster
+          ? '    <button type="button" class="mini-btn poster" data-action="poster" data-id="' + ns.escapeHtml(entry.id) + '" title="Download 9:16 Wanted Story Poster PNG">' +
+            '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>' +
+            '      <span>9:16</span>' +
+            '    </button>'
+          : '';
 
         return (
           '<div class="ledger-item" style="--item-accent:' + ritualMeta.accent + '">' +
@@ -198,6 +268,8 @@
           '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>' +
           '      <span>Re-Reap</span>' +
           '    </button>' +
+          cardBtnHtml +
+          posterBtnHtml +
           '    <button type="button" class="mini-btn" data-action="release" data-id="' + ns.escapeHtml(entry.id) + '" title="Forgive and release soul">' +
           '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>' +
           '      <span>Release</span>' +
@@ -209,10 +281,71 @@
       })
       .join('');
 
+    listEl.querySelectorAll('[data-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-id');
+        var action = btn.getAttribute('data-action');
+        var found = self.souls.find(function (s) {
+          return s.id === id;
+        });
+        if (action === 'release') {
+          self.release(id);
+        } else if (action === 'rereap') {
+          if (found && self.callbacks.onReReap) {
+            self.callbacks.onReReap(found);
+          }
+        } else if ((action === 'card' || action === 'poster') && found) {
+          if (btn.disabled) return;
+          var labelSpan = btn.querySelector('span');
+          var origText = labelSpan ? labelSpan.textContent : '';
+          btn.disabled = true;
+          if (labelSpan) labelSpan.textContent = '...';
+          var exportFn =
+            action === 'poster'
+              ? ns.shareOrDownloadStoryPoster || ns.downloadStoryPoster
+              : ns.downloadReceiptCard;
+          exportFn(self.buildExportPayload(found))
+            .then(function (res) {
+              btn.disabled = false;
+              var method = res && res.method;
+              if (method === 'cancelled') {
+                if (labelSpan) labelSpan.textContent = origText;
+                return;
+              }
+              if (labelSpan) labelSpan.textContent = method === 'share' ? 'Shared' : 'Saved';
+              setTimeout(function () {
+                if (labelSpan) labelSpan.textContent = origText;
+              }, 1600);
+            })
+            .catch(function () {
+              btn.disabled = false;
+              if (labelSpan) labelSpan.textContent = origText;
+            });
+        }
+      });
+    });
+  };
+
+  LedgerController.prototype.render = function () {
+    if (!this.body) return;
+    var self = this;
+
+    if (this.souls.length === 0) {
+      this.body.innerHTML =
+        '<div class="ledger-empty">' +
+        ns.getRitualIconSvg('lantern', 28) +
+        '  <p>Your lantern is hungry.</p>' +
+        '  <span>Enter a tilted teammate&apos;s Riot ID and reap their soul to seal it here.</span>' +
+        '</div>';
+      return;
+    }
+
     this.body.innerHTML =
-      '<div class="ledger-list">' +
-      itemsHtml +
+      '<div class="ledger-search-wrap">' +
+      '  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>' +
+      '  <input type="search" id="ledger-search-input" class="ledger-search-input" placeholder="Filter by Riot ID, crime, or region..." autocomplete="off" value="' + ns.escapeHtml(this.searchQuery) + '" aria-label="Filter My Souls" />' +
       '</div>' +
+      '<div id="ledger-list" class="ledger-list"></div>' +
       '<div class="drawer-footer">' +
       '  <button type="button" id="clear-all-souls-btn" class="btn-danger-ghost">' +
       '    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>' +
@@ -220,22 +353,16 @@
       '  </button>' +
       '</div>';
 
-    this.body.querySelectorAll('[data-action]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var id = btn.getAttribute('data-id');
-        var action = btn.getAttribute('data-action');
-        if (action === 'release') {
-          self.release(id);
-        } else if (action === 'rereap') {
-          var found = self.souls.find(function (s) {
-            return s.id === id;
-          });
-          if (found && self.callbacks.onReReap) {
-            self.callbacks.onReReap(found);
-          }
-        }
+    var listEl = document.getElementById('ledger-list');
+    this.renderItems(listEl);
+
+    var searchInput = document.getElementById('ledger-search-input');
+    if (searchInput) {
+      searchInput.addEventListener('input', function () {
+        self.searchQuery = searchInput.value;
+        self.renderItems(listEl);
       });
-    });
+    }
 
     var clearBtn = document.getElementById('clear-all-souls-btn');
     if (clearBtn) {

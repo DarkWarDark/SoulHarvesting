@@ -860,6 +860,18 @@ a.mini-btn {
   background: color-mix(in srgb, var(--ritual-accent) 22%, rgba(255, 255, 255, 0.04));
 }
 
+.share-btn.poster-save-btn {
+  border-color: rgba(244, 114, 182, 0.45);
+  background: rgba(244, 114, 182, 0.09);
+  color: #fbcfe8;
+}
+
+.share-btn.poster-save-btn:hover {
+  border-color: rgba(244, 114, 182, 0.78);
+  background: rgba(244, 114, 182, 0.18);
+  color: #ffffff;
+}
+
 .share-btn.card-copy-btn {
   border-color: rgba(167, 139, 250, 0.45);
   background: rgba(167, 139, 250, 0.08);
@@ -879,6 +891,7 @@ a.mini-btn {
 
 .share-btn.receipt-btn.copied,
 .share-btn.card-save-btn.copied,
+.share-btn.poster-save-btn.copied,
 .share-btn.card-copy-btn.copied {
   border-color: var(--accent-teal);
   background: rgba(45, 226, 179, 0.16);
@@ -887,6 +900,7 @@ a.mini-btn {
 
 .share-btn.receipt-btn.copy-failed,
 .share-btn.card-save-btn.copy-failed,
+.share-btn.poster-save-btn.copy-failed,
 .share-btn.card-copy-btn.copy-failed {
   border-color: var(--danger-rose);
   color: #fda4af;

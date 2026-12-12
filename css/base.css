@@ -1524,6 +1524,25 @@ body.morde-event-active .morde-realm-mist {
   }
 }
 
+/* Keyboard Focus Accessibility */
+.nav-pill:focus-visible,
+.volume-mute-btn:focus-visible,
+.ritual-card:focus-visible,
+.offense-pill:focus-visible,
+.sample-btn:focus-visible,
+.reap-cta-btn:focus-visible,
+.mist-feed-toggle:focus-visible,
+.tribute-fab:focus-visible,
+.icon-btn:focus-visible,
+.btn-primary:focus-visible,
+.btn-ghost:focus-visible,
+.mini-btn:focus-visible,
+.share-btn:focus-visible,
+.profile-tab:focus-visible {
+  outline: 2px solid var(--ritual-accent, #2de2b3);
+  outline-offset: 2px;
+}
+
 /* Reduced Motion Accessibility Polish */
 @media (prefers-reduced-motion: reduce) {
   .lantern-wrap,

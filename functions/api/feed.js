@@ -5,6 +5,8 @@
  * Uses a single KV key `feed:recent` (JSON array capped at 15 items, 24h TTL).
  */
 
+import { enforceWriteGuards } from './daily.js';
+
 const FEED_KEY = 'feed:recent';
 const MAX_FEED_ITEMS = 15;
 const FEED_TTL_SECONDS = 24 * 60 * 60; // 24 hours
@@ -66,6 +68,9 @@ export async function onRequestPost({ request, env }) {
   if (!kv) {
     return jsonResponse({ error: 'kv_not_bound', scope: 'local', items: [] }, 503);
   }
+
+  const guardErr = await enforceWriteGuards(request, kv, 'feed', 20);
+  if (guardErr) return guardErr;
 
   let body;
   try {

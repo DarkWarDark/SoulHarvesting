@@ -300,7 +300,7 @@
           var gainNode = ctx.createGain();
           gainNode.gain.setValueAtTime(VOICE_VOLUME, ctx.currentTime);
           source.connect(gainNode);
-          gainNode.connect(ctx.destination);
+          gainNode.connect(self.getMasterOutput(ctx));
           source.onended = function () {
             if (self.activeVoiceNode === source) {
               self.activeVoiceNode = null;
