@@ -1,68 +1,103 @@
 # Soul Harvester — Planned Implementations Roadmap
 
-Ideas and implementation notes to pick up next session. Everything below is designed for the existing pure static HTML/CSS/JS + Cloudflare Pages Functions (`SOUL_KV`) stack with zero build-step dependencies.
+Implementation blueprint for upcoming sessions. Everything below is designed for the existing pure static HTML/CSS/JS + Cloudflare Pages Functions (`SOUL_KV`) stack with zero build-step dependencies.
 
 ---
 
-## 1. Downloadable Soul Receipt / Bounty Card (PNG Export)
-Upgrade the post-harvest calm-down screen with a generated Shadow Isles gothic card image for Discord/X sharing.
-
-- **Files to add / update:**
-  - `js/receiptCard.js` (new) — Pure HTML5 `<canvas>` renderer (e.g. `1200×630` dark obsidian card with spectral border, ritual accent color, target Riot ID + region badge, crime quote, Tilt-O-Meter bar, *"Claimed by YourName#TAG"* signature, timestamp, and crimson **`BLOOD FEUD REVENGE`** stamp when applicable).
-  - `js/reapStage.js` — Add **Save Card (PNG)** and **Copy Image** (via `navigator.clipboard.write([new ClipboardItem(...)])` with download fallback) buttons alongside **Copy Receipt**.
-  - `index.html` — Include `<script defer src="./js/receiptCard.js"></script>`.
-  - `styles.css` — Styling for the image share buttons.
-
----
-
-## 2. Global Vault & 20h Soul Shield (`/api/souls` on `SOUL_KV`)
-Bring the Vault Soul Ward lookup and 20-hour Soul Shield onto the same `SOUL_KV` namespace already used by `/api/daily` and `/api/reaps`.
-
-- **Files to add / update:**
-  - `functions/api/souls.js` (new) — Cloudflare Pages Function handling:
-    - `GET /api/souls?q=<key>` & `GET /api/souls/<key>` — Read `soul:<key>` from `SOUL_KV`.
-    - `PUT /api/souls/<key>` — Enforce the 20h cooldown server-side before incrementing `reapCount`, store `lastReaperKey`, `lastReaperRiotId`, `lastReaperRegion`, `lastCrime`, `lastRitual`, `region`, `reapedAt`, `shieldUntil` with 90-day TTL.
-    - Return `503 { error: 'kv_not_bound' }` when `SOUL_KV` is not bound so local mode falls back cleanly to `localStorage`.
-  - `js/soulStore.js` — Auto-enable `RemoteSoulAdapter` against `/api/souls` when running over `http(s):` (with automatic offline fallback to `LocalSoulAdapter`, matching `/api/daily` and `/api/reaps`).
+## Completed Milestones
+- [x] **Downloadable Soul Receipt / Bounty Card (PNG Export)** — `js/receiptCard.js`, Save Card (PNG) & Copy Image buttons in `js/reapStage.js`.
+- [x] **Global Vault, 1h Soul Shield & 14/hr User Limit (`/api/souls`)** — `functions/api/souls.js`, `functions/api/souls/[key].js`, auto-enabled `RemoteSoulAdapter` with offline fallback in `js/soulStore.js` and `js/soulShield.js`, plus visible `0/14` **Hourly Reaps** counter card.
+- [x] **Pre-Filled "Reap Link" & Profile Check URL Params** — `/?target=...&region=...&crime=...`, `/?check=profile`, and **Copy Challenge Link** in `js/profile.js` / `js/share.js`.
+- [x] **5th Ritual: Mordekaiser *Realm of Death*** — Purple `#a855f7`, timed `00:00–03:00 UTC` unlock window with crossed-chain lock & live *"Mordekaiser is coming in ..."* countdown, bespoke stage FX/SFX/mist, and ritual-colored 9–10 tilt chuckle banner.
+- [x] **Daily Top Reapers & Top Sins Leaderboard (`/api/leaderboard`)** — `functions/api/leaderboard.js` reusing `03:00 UTC` helpers + 48h TTL from `daily.js`, single KV key `leaderboard:${dayKey}`, Top 10 Harvesters & Top 5 Sins tabs in Sanctum Vault with local fallback.
+- [x] **Ko-fi "Tribute to the Lantern" (Support / Donations)** — `ns.KOFI` in `js/data.js` (`https://ko-fi.com/trefla`), bottom-left floating **"Feed the Lantern"** gold/obsidian pill + **"Support the Reap Master"** Tribute modal in `index.html` / `js/app.js` / `styles.css`, and subtle post-harvest calm-down support link in `js/reapStage.js`.
 
 ---
 
-## 3. Unlockable Lantern Themes Tied to Reaper Rank
-Reward outgoing harvests and Reaper Ranks (*Wandering Wisp* → *Lord of the Black Mist*) with selectable visual themes.
+## Next Up — Detailed Implementation Plan
+
+### 1. Ko-fi "Tribute to the Lantern" (Support / Donations)
+Add a tasteful, Shadow Isles-themed Ko-fi support flow so visitors can tip without breaking immersion.
+
+- **UX / Placement:**
+  - Subtle **"Feed the Lantern"** pill in the top bar or footer (`href="https://ko-fi.com/<your-handle>"` or opens a themed Tribute modal).
+  - Compact one-line link on the post-harvest calm-down screen (e.g., *"Saved your LP mental? Toss a coin to the Warden"*).
+  - Optional Tribute modal explaining what donations cover (domain, coffee, future rituals) with a prominent Ko-fi CTA button (`target="_blank" rel="noopener noreferrer"`).
+- **Files to update:**
+  - `js/data.js` — Add `ns.KOFI = { url: 'https://ko-fi.com/<handle>', label: 'Feed the Lantern' }` (single config source).
+  - `index.html` — Add the footer/nav Tribute trigger and optional Tribute modal markup.
+  - `js/reapStage.js` — Add subtle support footer link inside the calm-down panel.
+  - `styles.css` — Gold/obsidian Tribute pill & modal styling.
+
+---
+
+### 2. Unlockable Lantern Themes Tied to Reaper Rank
+Reward outgoing harvests and Reaper Ranks (*Wandering Wisp* → *Lord of the Black Mist*) with selectable visual themes that override the lantern and mist palette.
 
 - **Proposed Themes:**
-  - **Shadow Isles Emerald** (default, unlocked at 0 reaps)
-  - **Blood Moon Crimson** (unlocked at 3 reaps — *Chain Warden*)
-  - **Spirit Blossom Violet** (unlocked at 7 reaps — *Lantern Keeper*)
-  - **High Noon Ember** (unlocked at 15 reaps — *Shadow Reaper*)
-  - **Ruined King Gold** (unlocked at 30 reaps — *Lord of the Black Mist*)
+  - **Shadow Isles Emerald** (`#2de2b3`, unlocked at 0 reaps — *Wandering Wisp*)
+  - **Blood Moon Crimson** (`#ef4444`, unlocked at 3 reaps — *Chain Warden*)
+  - **Spirit Blossom Violet** (`#a855f7`, unlocked at 7 reaps — *Lantern Keeper*)
+  - **High Noon Ember** (`#f97316`, unlocked at 15 reaps — *Shadow Reaper*)
+  - **Ruined King Gold** (`#facc15`, unlocked at 30 reaps — *Lord of the Black Mist*)
+- **Behavior:**
+  - Persist selection in `localStorage` (`soul_harvester_theme_v1`), with an option for **"Follow Ritual Accent"** (default) or a pinned unlocked theme.
+  - Locked themes display a progress bar (`4/7 reaps to unlock`) and cannot be equipped until the threshold is met (using max of local ledger total & profile outgoing count).
 - **Files to update:**
-  - `js/data.js` — Add `ns.LANTERN_THEMES` with accent palette, halo glow, and unlock threshold.
-  - `js/profile.js` — Add a compact theme picker in the Sanctum Profile modal (locked themes show progress toward next rank).
-  - `js/lantern.js`, `js/mistCanvas.js`, `js/app.js` — Apply the selected lantern theme override and persist in `localStorage` (`soul_harvester_theme_v1`).
+  - `js/data.js` — Add `ns.LANTERN_THEMES` with `id`, `name`, `accent`, `halo`, `minReaps`, and `rankTitle`.
+  - `js/profile.js` — Add a compact **Lantern Theme Picker** grid inside the Sanctum Profile modal.
+  - `js/lantern.js`, `js/mistCanvas.js`, `js/app.js` — Apply active theme override on load and when changed.
+  - `styles.css` — Swatch cards, lock overlay, and active ring styling.
 
 ---
 
-## 4. Pre-Filled "Reap Link" & Profile Check URL Params
-Make the site easy to pass around in Discord or post-game lobbies via query strings.
+### 3. Live "Mist Feed" (Recent Global Harvests Ticker)
+Make the Sanctum feel alive on first visit with a compact, toggleable feed of recent harvests across all users.
 
-- **Supported URL parameters:**
-  - `/?target=Yasuo%23EUW&region=euw&crime=0/10+Powerspike` — Pre-fills the altar form and highlights the target input.
-  - `/?check=profile` — Opens the **Sanctum Profile** modal directly so friends can check if anyone has reaped their soul.
-- **Files to update:**
-  - `js/app.js` — Parse `URLSearchParams` on `DOMContentLoaded` and pre-fill altar / open Profile modal cleanly (sanitizing inputs through `validateRiotId` and `sanitizeCrime`).
-  - `js/profile.js` / `js/share.js` — Add a **"Copy Challenge Link"** button inside the Profile modal.
+- **Backend Design (Single KV Key):**
+  - `functions/api/feed.js` (new) — Uses `SOUL_KV` key `feed:recent` (JSON array capped at 15 items, 24h TTL).
+  - `GET /api/feed` — Returns `{ items: [...], scope: 'global' }` (or `503 { error: 'kv_not_bound' }` when offline).
+  - `POST /api/feed` — Accepts `{ wardenName, targetRiotId, region, ritualId, crime }`, sanitizes all strings (stripping HTML/URLs), prepends `{ id, wardenName, targetRiotId, region, ritualId, crime, timestamp }`, trims to 15 entries, and saves.
+- **Frontend:**
+  - `js/soulStore.js` — Add `getRecentFeed()` and `pushFeedEvent()` with local fallback (using existing local reap events).
+  - `index.html`, `js/app.js`, `styles.css` — Add a sleek collapsible **"Whispers from the Mist"** ticker bar (above the footer or inside Vault) that auto-refreshes every 45–60 seconds while visible.
 
 ---
 
-## 5. 5th Ritual: Mordekaiser *Realm of Death* (Brazil Ult)
-Add a 5th bespoke harvest animation and procedural Web Audio SFX.
+### 4. "Soul Graveyard" / Personal Tilt Analytics
+Give players a fun personal stats recap built 100% client-side from their existing ledger & profile history (zero extra KV writes).
 
+- **Metrics to compute:**
+  - **Most Used Ritual** (with icon & percentage)
+  - **Most Logged Sin** (top crime tag/note)
+  - **Total Souls Sealed** & **Peak Tilt Released** / **Average Tilt** (store `tiltLevel` on ledger entries going forward)
+  - **Nemesis Summary** (if signed into Sanctum Profile)
 - **Files to update:**
-  - `js/data.js` — Add `realm_of_death` to `ns.RITUALS` (violet/iron palette `#8b5cf6`, tagline, verdict `BANISHED TO THE DEATH REALM`, calm quote, SVG icon).
-  - `js/reapStage.js` — Add `fx-death-realm` stage HTML (collapsing iron-violet arena ring, mace slam shockwave, nameplate dragged into the abyss).
-  - `js/audio.js` — Add deep metallic gong + sub-bass distortion sweep for `realm_of_death`.
-  - `styles.css` — Keyframes and responsive grid styling for 5 ritual cards.
+  - `js/ledger.js` — Save `tiltLevel` on new ledger records and add a compact summary stats header inside the **My Souls** drawer (or a dedicated Stats tab in Profile).
+  - `js/app.js` — Pass `state.tiltValue` into `ledger.record(...)`.
+  - `styles.css` — Compact analytics stat pills inside the ledger drawer.
+
+---
+
+### 5. Rotating Event & Secret Tilt-10 Rituals
+Build on the timed Mordekaiser (`00:00–03:00 UTC`) hook with additional special rituals that reward timing or extreme tilt.
+
+- **Ideas:**
+  - **Tilt 10/10 Secret Ritual** (e.g., *Viego's Ruination* or *Fiddlesticks Crowstorm*): Unlocks dynamically whenever the user drags the Tilt-O-Meter to `10/10 (Chat Restricted)`.
+  - **Weekend Boss Rotation:** Swap or add a Friday–Sunday UTC special ritual alongside Mordekaiser's midnight window.
+- **Files to update:**
+  - `js/data.js` — Extend ritual gating rules (`minTilt: 10` or `utcDays: [5, 6, 0]`).
+  - `js/reapStage.js`, `js/audio.js`, `js/mistCanvas.js`, `styles.css` — Stage FX, Web Audio SFX, and mist bursts for each new ritual.
+  - `functions/api/souls.js` — Add new ritual IDs to `VALID_RITUALS`.
+
+---
+
+### 6. Dynamic Discord / OpenGraph Embeds for Shared Links
+Turn plain URLs like `https://soulharvesting.pages.dev/?target=Yasuo%23EUW&crime=0/10+Powerspike` into rich Discord & X preview cards.
+
+- **Implementation:**
+  - Add static default `og:title`, `og:description`, `og:image`, `og:url`, and `twitter:card` (`summary_large_image`) tags in `index.html` plus a clean static `og-card.png` banner in the repo root.
+  - Optional Cloudflare Pages Middleware (`functions/_middleware.js`) using `HTMLRewriter`: when `?target=` is present on `/`, dynamically rewrite `<meta property="og:title">` to *"Harvest Yasuo#EUW's Soul — Soul Harvester"* and `<meta property="og:description">` to include the sanitized crime quote so Discord embeds show the exact bounty!
 
 ---
 

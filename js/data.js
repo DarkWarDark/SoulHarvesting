@@ -119,6 +119,14 @@
     endpoint: '/api/daily',
   };
 
+  // Ko-fi "Tribute to the Lantern" support config (single source of truth)
+  ns.KOFI = {
+    url: 'https://ko-fi.com/trefla',
+    label: 'Feed the Lantern',
+    calmPrompt: 'Saved your LP mental?',
+    calmCta: 'Toss a coin to the Reap Master',
+  };
+
   // Daily Leaderboard (Top 10 Harvesters & Top 5 Sins, resets at 03:00 UTC)
   ns.LEADERBOARD = {
     endpoint: '/api/leaderboard',

@@ -346,6 +346,22 @@
       </footer>
     </div>
 
+    <!-- Floating Bottom-Left Ko-fi Tribute Trigger -->
+    <button
+      type="button"
+      id="open-tribute-btn"
+      class="tribute-fab"
+      aria-label="Feed the Lantern — Support the Reap Master on Ko-fi"
+      title="Support the Reap Master"
+    >
+      <span class="tribute-fab-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+        </svg>
+      </span>
+      <span id="tribute-fab-label">Feed the Lantern</span>
+    </button>
+
     <!-- Reap Ritual Stage Modal -->
     <div id="reap-overlay" class="reap-overlay hidden" role="dialog" aria-modal="true" aria-label="Soul harvest ritual">
       <div id="reap-backdrop" class="reap-backdrop"></div>
@@ -527,6 +543,105 @@
         </div>
 
         <div id="profile-modal-body" class="profile-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Ko-fi Tribute to the Lantern Modal -->
+    <div id="tribute-backdrop" class="modal-backdrop hidden">
+      <div id="tribute-modal" class="vault-modal tribute-modal" role="dialog" aria-modal="true" aria-labelledby="tribute-modal-title">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="tribute-header-sigil" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+              </svg>
+            </span>
+            <div>
+              <h3 id="tribute-modal-title">Support the Reap Master</h3>
+              <p>Tribute to the Lantern &middot; Optional Ko-fi Tip</p>
+            </div>
+          </div>
+          <button type="button" id="close-tribute-btn" class="icon-btn" aria-label="Close Tribute">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="tribute-body">
+          <p class="tribute-intro">
+            Did sealing an inting teammate into emerald glass save your LP mental? If the Sanctum
+            gave you a laugh between queues, consider tossing a coin into the lantern.
+          </p>
+
+          <ul class="tribute-list">
+            <li class="tribute-item">
+              <span class="tribute-item-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <div>
+                <strong>100% Ad-Free Sanctum</strong>
+                <span>No popups, no trackers, just pure Shadow Isles tilt relief.</span>
+              </div>
+            </li>
+            <li class="tribute-item">
+              <span class="tribute-item-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10 2v2" />
+                  <path d="M14 2v2" />
+                  <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+                  <path d="M6 2v2" />
+                </svg>
+              </span>
+              <div>
+                <strong>Coffee &amp; Future Rituals</strong>
+                <span>Fuels late-night updates, new animations, themes, and secret events.</span>
+              </div>
+            </li>
+            <li class="tribute-item">
+              <span class="tribute-item-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M2 12h20" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+              </span>
+              <div>
+                <strong>Domain &amp; Global Vault</strong>
+                <span>Keeps the daily leaderboard and Soul Ward online for every region.</span>
+              </div>
+            </li>
+          </ul>
+
+          <a
+            id="tribute-kofi-link"
+            href="https://ko-fi.com/trefla"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="tribute-cta-btn"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 2v2" />
+              <path d="M14 2v2" />
+              <path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1" />
+              <path d="M6 2v2" />
+            </svg>
+            <span>Offer Tribute on Ko-fi</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 3h6v6" />
+              <path d="M10 14 21 3" />
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            </svg>
+          </a>
+
+          <p class="tribute-footnote">
+            Completely optional &middot; Every harvest ritual stays free forever.
+          </p>
+        </div>
       </div>
     </div>
 
