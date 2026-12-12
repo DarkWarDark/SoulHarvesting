@@ -457,13 +457,54 @@
           vault.syncRegistryModeBadge();
           renderHourlyQuota();
           if (!attempt.ok) {
-            if (attempt.reason === 'shielded') {
+            if (attempt.reason === 'kalista_saved') {
+              var kalistaCfg = ns.KALISTA_EVENT || {};
+              var kalistaQuips = kalistaCfg.quips && kalistaCfg.quips.length ? kalistaCfg.quips : [pickShieldQuip()];
+              var kalistaQuip = kalistaQuips[Math.floor(Math.random() * kalistaQuips.length)];
               state.isReaping = false;
-              ns.audio.playShieldBlock();
+              ns.audio.playKalistaFatesCall();
+              mistCanvas.triggerBurst('kalista_save');
+              if (soulStore.pushFeedEvent) {
+                soulStore
+                  .pushFeedEvent({
+                    wardenName: 'Kalista',
+                    targetRiotId: attempt.record.riotId,
+                    region: region,
+                    ritualId: 'kalista_save',
+                    crime: 'Reaping prevented by Kalista (12h Ward)',
+                  })
+                  .then(renderMistFeed);
+              }
+              reapStage.startKalistaSave({
+                status: attempt.status,
+                ritual: ritualObj,
+                offense: cleanOffense,
+                quip: kalistaQuip,
+                viewerKey: activeProfile ? activeProfile.key : null,
+              });
+              syncLantern();
+            } else if (attempt.reason === 'shielded') {
+              var isKalistaShield = Boolean(
+                attempt.status &&
+                  attempt.status.record &&
+                  (attempt.status.record.shieldType === 'kalista' ||
+                    attempt.status.record.protectedBy === 'kalista')
+              );
+              var shieldQuip = pickShieldQuip();
+              if (isKalistaShield && ns.KALISTA_EVENT && ns.KALISTA_EVENT.quips && ns.KALISTA_EVENT.quips.length) {
+                shieldQuip =
+                  ns.KALISTA_EVENT.quips[Math.floor(Math.random() * ns.KALISTA_EVENT.quips.length)];
+              }
+              state.isReaping = false;
+              if (isKalistaShield && ns.audio.playKalistaBlock) {
+                ns.audio.playKalistaBlock();
+              } else {
+                ns.audio.playShieldBlock();
+              }
               reapStage.showShielded({
                 status: attempt.status,
                 ritual: ritualObj,
-                quip: pickShieldQuip(),
+                quip: shieldQuip,
                 viewerKey: activeProfile ? activeProfile.key : null,
               });
               syncLantern();
@@ -689,10 +730,16 @@
 
       mistFeedList.innerHTML = items
         .map(function (item) {
-          var ritual =
-            ns.RITUALS.find(function (r) {
-              return r.id === item.ritualId;
-            }) || ns.RITUALS[0];
+          var isKalistaItem = item.ritualId === 'kalista_save';
+          var ritual = isKalistaItem
+            ? {
+                id: 'kalista_save',
+                shortLabel: 'Fate\u2019s Call',
+                accent: (ns.KALISTA_EVENT && ns.KALISTA_EVENT.accent) || '#00e5c3',
+              }
+            : ns.RITUALS.find(function (r) {
+                return r.id === item.ritualId;
+              }) || ns.RITUALS[0];
           var regionMeta = ns.getRegion ? ns.getRegion(item.region) : null;
           var regionLabel = regionMeta ? regionMeta.label : String(item.region || '').toUpperCase();
           var crimeHtml = item.crime
@@ -700,7 +747,9 @@
             : '';
 
           return (
-            '<li class="mist-feed-item" style="--feed-accent:' +
+            '<li class="mist-feed-item' +
+            (isKalistaItem ? ' is-kalista' : '') +
+            '" style="--feed-accent:' +
             ritual.accent +
             '">' +
             '  <span class="mist-feed-accent-dot" aria-hidden="true"></span>' +
@@ -856,6 +905,36 @@
         }, 80);
       }
     }
+
+    // Dev/preview helper so the owner can test Kalista's Fate's Call animation anytime in console
+    ns.previewKalista = function (sampleName) {
+      var target = String(sampleName || summonerInput.value || 'Yasuo010Spike#EUW').trim();
+      var id = ns.normalizeRiotId ? ns.normalizeRiotId(target) : { key: target.toLowerCase(), display: target };
+      var now = Date.now();
+      var kalistaCfg = ns.KALISTA_EVENT || { protectionHours: 12, quips: ['Kalista intervened!'] };
+      var mockRecord = {
+        key: id.key,
+        riotId: id.display,
+        region: state.region,
+        reapedAt: now,
+        protectedAt: now,
+        shieldUntil: now + (kalistaCfg.protectionHours || 12) * 60 * 60 * 1000,
+        shieldType: 'kalista',
+        protectedBy: 'kalista',
+        reapCount: 0,
+        lastCrime: offenseInput.value || '0/10 Powerspike',
+        lastRitual: getSelectedRitual().id,
+      };
+      ns.audio.playKalistaFatesCall();
+      mistCanvas.triggerBurst('kalista_save');
+      reapStage.startKalistaSave({
+        status: { id: id, status: 'shielded', record: mockRecord, remainingMs: mockRecord.shieldUntil - now },
+        ritual: getSelectedRitual(),
+        offense: mockRecord.lastCrime,
+        quip: kalistaCfg.quips[Math.floor(Math.random() * kalistaCfg.quips.length)],
+        viewerKey: null,
+      });
+    };
 
     // Initial render
     ledger.syncCountBadge();

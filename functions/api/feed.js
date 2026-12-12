@@ -8,7 +8,7 @@
 const FEED_KEY = 'feed:recent';
 const MAX_FEED_ITEMS = 15;
 const FEED_TTL_SECONDS = 24 * 60 * 60; // 24 hours
-const VALID_RITUALS = new Set(['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death']);
+const VALID_RITUALS = new Set(['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death', 'kalista_save']);
 
 const URL_PATTERN = /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i;
 const HTML_PATTERN = /<[^>]*>/g;

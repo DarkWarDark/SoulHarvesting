@@ -370,6 +370,9 @@
         }
 
         var shielded = result.status === 'shielded';
+        var isKalistaWard = Boolean(
+          shielded && (rec.shieldType === 'kalista' || rec.protectedBy === 'kalista')
+        );
         var ritualMeta =
           ns.RITUALS.find(function (r) {
             return r.id === rec.lastRitual;
@@ -379,27 +382,42 @@
         var isFeud = self.profile ? self.profile.isBloodFeudWith(rec.key) : false;
         var claimedByHtml = rec.lastReaperRiotId
           ? ns.escapeHtml(rec.lastReaperRiotId)
-          : '<span class="muted">Anonymous Reaper</span>';
+          : isKalistaWard && rec.reapCount === 0
+            ? '<span class="muted">Saved by Kalista</span>'
+            : '<span class="muted">Anonymous Reaper</span>';
+        var lastClaimedLabel =
+          isKalistaWard && rec.reapCount === 0 ? 'Prevented' : formatTimeAgo(rec.reapedAt);
+        var statusCardClass = isKalistaWard
+          ? 'status-shielded status-kalista'
+          : shielded
+            ? 'status-shielded'
+            : 'status-vulnerable';
+        var statusChipHtml = isKalistaWard
+          ? '    <span class="status-chip kalista-ward">Reaping prevented by Kalista</span>'
+          : shielded
+            ? '    <span class="status-chip shielded">Warded &middot; Shield Active</span>'
+            : '    <span class="status-chip vulnerable">Exposed &middot; Vulnerable</span>';
+        var countdownPrefix = isKalistaWard
+          ? 'Kalista\u2019s 12h Fate\u2019s Call fades in '
+          : 'Ward fades in ';
 
         self.registryResultEl.innerHTML =
-          '<div class="registry-card ' + (shielded ? 'status-shielded' : 'status-vulnerable') + '">' +
+          '<div class="registry-card ' + statusCardClass + '">' +
           '  <div class="registry-card-top">' +
           '    <div class="registry-name-group">' +
           '      <span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span>' +
           (isFeud ? '      <span class="feud-badge">Blood Feud</span>' : '') +
           '    </div>' +
-          (shielded
-            ? '    <span class="status-chip shielded">Warded &middot; Shield Active</span>'
-            : '    <span class="status-chip vulnerable">Exposed &middot; Vulnerable</span>') +
+          statusChipHtml +
           '  </div>' +
           (shielded
-            ? '  <div class="registry-countdown">Ward fades in <strong data-registry-countdown>' +
+            ? '  <div class="registry-countdown">' + countdownPrefix + '<strong data-registry-countdown>' +
               ns.formatCountdown(result.remainingMs) +
               '</strong></div>'
             : '') +
           '  <dl class="registry-stats">' +
           '    <div><dt>Souls Claimed</dt><dd>' + rec.reapCount + '</dd></div>' +
-          '    <div><dt>Last Claimed</dt><dd>' + formatTimeAgo(rec.reapedAt) + '</dd></div>' +
+          '    <div><dt>Last Claimed</dt><dd>' + lastClaimedLabel + '</dd></div>' +
           '    <div><dt>Last Ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '—') + '</dd></div>' +
           '    <div><dt>Realm</dt><dd>' + ns.escapeHtml(recRegion ? recRegion.label : '—') + '</dd></div>' +
           '    <div class="wide"><dt>Claimed By</dt><dd>' + claimedByHtml + '</dd></div>' +

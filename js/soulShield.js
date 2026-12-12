@@ -258,7 +258,11 @@
   };
 
   SoulShieldRegistry.prototype.getShieldUntil = function (rec) {
-    return rec.reapedAt + this.cooldownMs;
+    if (!rec) return 0;
+    if (typeof rec.shieldUntil === 'number' && rec.shieldUntil > 0) {
+      return rec.shieldUntil;
+    }
+    return typeof rec.reapedAt === 'number' ? rec.reapedAt + this.cooldownMs : 0;
   };
 
   SoulShieldRegistry.prototype.buildStatus = function (id, rec) {
@@ -396,22 +400,64 @@
         }
 
         var now = Date.now();
-        var payload = {
-          key: id.key,
-          riotId: id.display,
-          region: safeRegion || (existing ? existing.region || null : null),
-          reapedAt: now,
-          shieldUntil: now + self.cooldownMs,
-          reapCount: (existing ? existing.reapCount || 0 : 0) + 1,
-          lastCrime: safeCrime || (existing ? existing.lastCrime || '' : ''),
-          lastRitual: safeRitualId,
-          lastReaperKey: safeReaperKey,
-          lastReaperRiotId: safeReaperRiotId,
-          lastReaperRegion: safeReaperRegion,
-        };
+        var kalistaCfg = ns.KALISTA_EVENT || { chance: 0.01, protectionHours: 12 };
+        var isOfflineMode = self.getStoreMode() !== 'remote';
+        var forceKalista = Boolean(ns._forceNextKalista);
+        if (forceKalista) {
+          ns._forceNextKalista = false;
+        }
+        var offlineKalistaRoll = isOfflineMode && (forceKalista || Math.random() < (kalistaCfg.chance || 0.01));
+
+        var payload;
+        if (offlineKalistaRoll) {
+          var kalistaMs = (kalistaCfg.protectionHours || 12) * HOUR_MS;
+          payload = {
+            key: id.key,
+            riotId: id.display,
+            region: safeRegion || (existing ? existing.region || null : null),
+            reapedAt: existing && typeof existing.reapedAt === 'number' ? existing.reapedAt : now,
+            shieldUntil: now + kalistaMs,
+            shieldType: 'kalista',
+            protectedBy: 'kalista',
+            protectedAt: now,
+            kalistaSaved: true,
+            reapCount: existing && typeof existing.reapCount === 'number' ? existing.reapCount : 0,
+            lastCrime: existing && existing.lastCrime ? existing.lastCrime : safeCrime,
+            lastRitual: existing && existing.lastRitual ? existing.lastRitual : safeRitualId,
+            lastReaperKey: existing ? existing.lastReaperKey || null : null,
+            lastReaperRiotId: existing ? existing.lastReaperRiotId || null : null,
+            lastReaperRegion: existing ? existing.lastReaperRegion || null : null,
+          };
+        } else {
+          payload = {
+            key: id.key,
+            riotId: id.display,
+            region: safeRegion || (existing ? existing.region || null : null),
+            reapedAt: now,
+            shieldUntil: now + self.cooldownMs,
+            shieldType: 'standard',
+            protectedBy: null,
+            protectedAt: null,
+            reapCount: (existing ? existing.reapCount || 0 : 0) + 1,
+            lastCrime: safeCrime || (existing ? existing.lastCrime || '' : ''),
+            lastRitual: safeRitualId,
+            lastReaperKey: safeReaperKey,
+            lastReaperRiotId: safeReaperRiotId,
+            lastReaperRegion: safeReaperRegion,
+          };
+        }
 
         return self.store.upsertSoulRecord(id.key, payload).then(
           function (saved) {
+            if (saved && saved.kalistaSaved) {
+              return {
+                ok: false,
+                reason: 'kalista_saved',
+                record: saved,
+                status: self.buildStatus(id, saved),
+                hourly: hourly,
+              };
+            }
             var nextHourly = self.recordHourlyReap(now);
             return {
               ok: true,

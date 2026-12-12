@@ -49,6 +49,18 @@
     './audio/morde-voice-roar.mp3',
   ];
 
+  // Kalista Fate's Call intervention voice pool (cycled through shuffled deck)
+  var KALISTA_VOICES = [
+    './audio/kalista-voice-spears.mp3',
+    './audio/kalista-voice-time.mp3',
+    './audio/kalista-voice-turn.mp3',
+    './audio/kalista-voice-return.mp3',
+    './audio/kalista-voice-path.mp3',
+    './audio/kalista-voice-bond.mp3',
+    './audio/kalista-voice-pact.mp3',
+    './audio/kalista-voice-trust.mp3',
+  ];
+
   // Trigger probability by tilt score (1-8 scales up; 9-10 is guaranteed 100%)
   var TILT_TRIGGER_CHANCES = {
     1: 0.08,
@@ -74,6 +86,8 @@
     this.lastCycleClip = null;
     this.mordeCycleDeck = [];
     this.lastMordeCycleClip = null;
+    this.kalistaCycleDeck = [];
+    this.lastKalistaClip = null;
     this.mordeLanternCooldown = 0;
     this.lastHighTiltQuote = null;
   }
@@ -286,6 +300,27 @@
     return next;
   };
 
+  SoulAudioEngine.prototype.pickKalistaVoice = function () {
+    if (!this.kalistaCycleDeck.length) {
+      var deck = KALISTA_VOICES.slice();
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+      }
+      if (deck.length > 1 && deck[deck.length - 1] === this.lastKalistaClip) {
+        var swap = deck[0];
+        deck[0] = deck[deck.length - 1];
+        deck[deck.length - 1] = swap;
+      }
+      this.kalistaCycleDeck = deck;
+    }
+    var next = this.kalistaCycleDeck.pop();
+    this.lastKalistaClip = next;
+    return next;
+  };
+
   SoulAudioEngine.prototype.triggerTiltVoice = function (tiltLevel, ritualId) {
     if (this.muted) return;
     var level = Math.max(1, Math.min(10, Math.round(Number(tiltLevel) || 5)));
@@ -367,6 +402,50 @@
     this.playTone(ctx, { type: 'triangle', freqStart: 880, freqEnd: 620, duration: 0.18, gain: 0.12 });
     this.playTone(ctx, { type: 'sine', freqStart: 1320, freqEnd: 990, duration: 0.32, gain: 0.06, startOffset: 0.02 });
     this.playTone(ctx, { type: 'sine', freqStart: 196, freqEnd: 140, duration: 0.5, gain: 0.1, startOffset: 0.04 });
+  };
+
+  /** Kalista's Fate's Call (1% rare intervention): Black Spear pierce + spectral tether pull + Oathsworn ward chime. */
+  SoulAudioEngine.prototype.playKalistaFatesCall = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var self = this;
+
+    // 1. Black Spear pierce (0.0s - 0.35s)
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 1480, freqEnd: 420, duration: 0.24, gain: 0.08, startOffset: 0.0 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 2240, freqEnd: 1120, duration: 0.32, gain: 0.09, startOffset: 0.02 });
+
+    // 2. Spectral Oathsworn tether pull (rising vortex sweep, 0.28s - 1.55s)
+    this.playTone(ctx, { type: 'sine', freqStart: 220, freqEnd: 660, duration: 1.15, gain: 0.11, startOffset: 0.28 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 330, freqEnd: 988, duration: 1.05, gain: 0.075, startOffset: 0.34 });
+    this.playTone(ctx, { type: 'sine', freqStart: 445, freqEnd: 1318, duration: 0.95, gain: 0.05, startOffset: 0.42 });
+
+    // 3. Fate's Call invulnerability vortex slam + ethereal Shadow Isles chord (1.35s - 2.65s)
+    this.playTone(ctx, { type: 'sine', freqStart: 146.83, freqEnd: 73.42, duration: 0.85, gain: 0.14, startOffset: 1.32 });
+    [587.33, 739.99, 880.0, 1174.66, 1318.51].forEach(function (freq, idx) {
+      self.playTone(ctx, {
+        type: idx % 2 === 0 ? 'sine' : 'triangle',
+        freqStart: freq,
+        freqEnd: freq * 0.992,
+        duration: 1.25,
+        gain: idx < 2 ? 0.065 : 0.042,
+        startOffset: 1.35 + idx * 0.045,
+      });
+    });
+
+    // 4. Play next cycled Kalista voiceline right as she appears
+    var voiceSrc = this.pickKalistaVoice();
+    if (voiceSrc) {
+      this.playVoiceClip(voiceSrc, 0.28);
+    }
+  };
+
+  /** Crystalline Black Spear deflect chime when trying to reap a Kalista-protected soul. */
+  SoulAudioEngine.prototype.playKalistaBlock = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, { type: 'triangle', freqStart: 1174.66, freqEnd: 880, duration: 0.2, gain: 0.11 });
+    this.playTone(ctx, { type: 'sine', freqStart: 1760, freqEnd: 1318.5, duration: 0.38, gain: 0.07, startOffset: 0.03 });
+    this.playTone(ctx, { type: 'sine', freqStart: 293.66, freqEnd: 220, duration: 0.55, gain: 0.09, startOffset: 0.05 });
   };
 
   /** Metallic iron-lantern clink & light chain jingle when poking the lantern. */

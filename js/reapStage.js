@@ -31,6 +31,8 @@
     this.callbacks = callbacks || {};
     this.phase = 'idle';
     this.timerId = null;
+    this.kalistaFadeTimerId = null;
+    this.kalistaTailTimerId = null;
     this.countdownId = null;
     this.currentReap = null;
     this.currentShield = null;
@@ -107,8 +109,160 @@
 
   ReapStageController.prototype.getShieldPct = function (remaining) {
     var rec = this.currentShield.status.record;
-    var windowMs = Math.max(1, rec.shieldUntil - rec.reapedAt);
+    var startTs =
+      rec.shieldType === 'kalista' && typeof rec.protectedAt === 'number'
+        ? rec.protectedAt
+        : rec.reapedAt;
+    var windowMs = Math.max(1, rec.shieldUntil - startTs);
     return Math.min(100, Math.max(0, (remaining / windowMs) * 100));
+  };
+
+  /**
+   * Rare 1% Boss Intervention: Kalista's Fate's Call pulls the soul out of the
+   * lantern into 12 hours of spectral Oathsworn protection, then displays the
+   * Kalista shielded screen.
+   */
+  ReapStageController.prototype.clearKalistaTimers = function () {
+    if (this.kalistaFadeTimerId) {
+      clearTimeout(this.kalistaFadeTimerId);
+      this.kalistaFadeTimerId = null;
+    }
+    if (this.kalistaTailTimerId) {
+      clearTimeout(this.kalistaTailTimerId);
+      this.kalistaTailTimerId = null;
+    }
+  };
+
+  ReapStageController.prototype.startKalistaSave = function (saveData) {
+    var self = this;
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    this.clearKalistaTimers();
+    this.clearCountdown();
+
+    var kalistaCfg = ns.KALISTA_EVENT || {
+      accent: '#00e5c3',
+      durationMs: 2800,
+      headline: 'Reaping prevented by Kalista',
+      quips: ['Kalista pulled this Oathsworn soul beyond your reach for 12 hours.'],
+    };
+
+    this.currentReap = null;
+    this.currentShield = saveData;
+    this.phase = 'kalista_save';
+
+    var rec = saveData.status.record;
+    var safeName = ns.escapeHtml(rec.riotId);
+    var safeOffense = saveData.offense ? ns.escapeHtml(saveData.offense) : '';
+    var crimeHtml = safeOffense ? '<div class="plate-offense">Attempted Crime: ' + safeOffense + '</div>' : '';
+
+    var spearIcon =
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M5 19 19 5"/><path d="M13 5h6v6"/><path d="M9 15 5 19"/><path d="M14 10 19 5"/>' +
+      '</svg>';
+
+    this.overlay.className = 'reap-overlay ritual-kalista_save phase-ritual';
+    this.overlay.style.setProperty('--ritual-accent', kalistaCfg.accent || '#00e5c3');
+    this.overlay.setAttribute('aria-label', "Kalista's Fate's Call prevented this reaping");
+    this.card.className = 'reap-stage-card stage-impact-kalista';
+
+    this.card.innerHTML =
+      '<div class="fx-layer fx-kalista-stage" aria-hidden="true">' +
+      '  <div class="kalista-side-mist left"></div>' +
+      '  <div class="kalista-side-mist right"></div>' +
+      '  <div class="kalista-side-mist left secondary"></div>' +
+      '  <div class="kalista-side-mist right secondary"></div>' +
+      '  <svg class="fx-svg" viewBox="0 0 600 360">' +
+      '    <defs>' +
+      '      <radialGradient id="kalistaImpactGrad" cx="50%" cy="50%" r="50%">' +
+      '        <stop offset="0%" stop-color="#ecfeff" stop-opacity="0.95"/>' +
+      '        <stop offset="32%" stop-color="#00e5c3" stop-opacity="0.65"/>' +
+      '        <stop offset="72%" stop-color="#0d9488" stop-opacity="0.22"/>' +
+      '        <stop offset="100%" stop-color="#042f2e" stop-opacity="0"/>' +
+      '      </radialGradient>' +
+      '      <linearGradient id="kalistaSpearGrad" x1="0%" y1="100%" x2="100%" y2="0%">' +
+      '        <stop offset="0%" stop-color="#0d9488"/>' +
+      '        <stop offset="55%" stop-color="#00e5c3"/>' +
+      '        <stop offset="100%" stop-color="#ecfeff"/>' +
+      '      </linearGradient>' +
+      '      <linearGradient id="kalistaChannelLeft" x1="0%" y1="50%" x2="100%" y2="50%">' +
+      '        <stop offset="0%" stop-color="#00e5c3" stop-opacity="0"/>' +
+      '        <stop offset="55%" stop-color="#00e5c3" stop-opacity="0.85"/>' +
+      '        <stop offset="100%" stop-color="#ecfeff" stop-opacity="1"/>' +
+      '      </linearGradient>' +
+      '      <linearGradient id="kalistaChannelRight" x1="100%" y1="50%" x2="0%" y2="50%">' +
+      '        <stop offset="0%" stop-color="#00e5c3" stop-opacity="0"/>' +
+      '        <stop offset="55%" stop-color="#00e5c3" stop-opacity="0.85"/>' +
+      '        <stop offset="100%" stop-color="#ecfeff" stop-opacity="1"/>' +
+      '      </linearGradient>' +
+      '    </defs>' +
+      '    <!-- Channeling mist tendrils rushing in from left & right into the center -->' +
+      '    <path d="M-20 115 Q120 140 300 180" class="kalista-channel-tendril from-left t1"/>' +
+      '    <path d="M-20 180 Q140 165 300 180" class="kalista-channel-tendril from-left t2"/>' +
+      '    <path d="M-20 250 Q125 220 300 180" class="kalista-channel-tendril from-left t3"/>' +
+      '    <path d="M620 115 Q480 140 300 180" class="kalista-channel-tendril from-right t1"/>' +
+      '    <path d="M620 180 Q460 195 300 180" class="kalista-channel-tendril from-right t2"/>' +
+      '    <path d="M620 250 Q475 220 300 180" class="kalista-channel-tendril from-right t3"/>' +
+      '    <!-- Center protection impact dome -->' +
+      '    <circle cx="300" cy="180" r="145" fill="url(#kalistaImpactGrad)" class="kalista-impact-glow"/>' +
+      '    <circle cx="300" cy="180" r="96" class="kalista-protection-dome"/>' +
+      '    <!-- Black Spear thrust -->' +
+      '    <g class="kalista-black-spear">' +
+      '      <line x1="70" y1="310" x2="515" y2="55" stroke="url(#kalistaSpearGrad)" stroke-width="6" stroke-linecap="round"/>' +
+      '      <polygon points="535,44 486,52 507,84" fill="#ccfbf1"/>' +
+      '    </g>' +
+      '  </svg>' +
+      '  <div class="kalista-shockwave"></div>' +
+      '  <div class="kalista-fate-banner">FATE&rsquo;S CALL &middot; OATHSWORN SAVED</div>' +
+      '</div>' +
+      '<div class="reap-target-plate">' +
+      '  <div class="plate-eyebrow">' + spearIcon + '<span>RARE INTERVENTION &middot; KALISTA</span></div>' +
+      '  <div class="plate-name-wrap kalista-yank">' +
+      '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
+      '  </div>' +
+      '</div>' +
+      '<div class="ritual-progress">' +
+      '  <span class="progress-label">Kalista&rsquo;s Fate&rsquo;s Call yanks their soul into spectral safety...</span>' +
+      '  <div class="progress-track"><span class="progress-fill" style="animation-duration:' + (kalistaCfg.durationMs || 2800) + 'ms"></span></div>' +
+      '</div>';
+
+    this.overlay.classList.remove('hidden');
+    // Force layout flush so the lunge-in transition from the right always plays cleanly
+    void this.overlay.offsetWidth;
+    if (document.body) {
+      document.body.classList.add('kalista-intervening');
+    }
+
+    // Trigger smooth Kalista right-side lunge & full-page mist surge on next frame
+    requestAnimationFrame(function () {
+      if (self.phase === 'kalista_save') {
+        self.overlay.classList.add('kalista-apparition-active');
+      }
+    });
+
+    var durationMs = kalistaCfg.durationMs || 2800;
+    // Begin fading Kalista out smoothly so she finishes dissolving right as the 12h screen settles
+    this.kalistaFadeTimerId = setTimeout(function () {
+      self.kalistaFadeTimerId = null;
+      if (self.overlay) {
+        self.overlay.classList.remove('kalista-apparition-active');
+        self.overlay.classList.add('kalista-apparition-fade');
+      }
+    }, Math.max(1100, durationMs - 1150));
+
+    this.timerId = setTimeout(function () {
+      self.timerId = null;
+      self.showShielded(saveData);
+      // Let remaining full-page mist particles finish drifting cleanly before lowering canvas z-index
+      self.kalistaTailTimerId = setTimeout(function () {
+        self.kalistaTailTimerId = null;
+        if (document.body) {
+          document.body.classList.remove('kalista-intervening');
+        }
+      }, 1200);
+    }, durationMs);
   };
 
   ReapStageController.prototype.renderShielded = function () {
@@ -119,11 +273,17 @@
     var rec = data.status.record;
     var remaining = this.getShieldRemainingMs();
     var expired = remaining <= 0;
+    var isKalista = Boolean(rec.shieldType === 'kalista' || rec.protectedBy === 'kalista');
+    var kalistaCfg = ns.KALISTA_EVENT || {
+      accent: '#00e5c3',
+      protectionHours: 12,
+      headline: 'Reaping prevented by Kalista',
+    };
     var ritual = data.ritual;
     var safeName = ns.escapeHtml(rec.riotId);
-    var reapsLabel = rec.reapCount === 1 ? 'once' : rec.reapCount + ' times';
+    var reapsLabel = rec.reapCount === 0 ? '0 times' : rec.reapCount === 1 ? 'once' : rec.reapCount + ' times';
     var claimedByText = '';
-    if (rec.lastReaperRiotId) {
+    if (!isKalista && rec.lastReaperRiotId) {
       var bySelf = data.viewerKey && rec.lastReaperKey && data.viewerKey === rec.lastReaperKey;
       claimedByText = bySelf
         ? ' &middot; last sealed by <strong>you</strong>'
@@ -133,15 +293,32 @@
       ? '<div class="plate-offense">Transgression: ' + ns.escapeHtml(rec.lastCrime) + '</div>'
       : '';
 
-    this.overlay.className = 'reap-overlay phase-shielded' + (expired ? ' shield-broken' : '');
-    this.overlay.style.setProperty('--ritual-accent', expired ? ritual.accent : '#a78bfa');
-    this.overlay.setAttribute('aria-label', expired ? 'Spectral ward shattered' : 'Soul warded by the mist');
-    this.card.className = 'reap-stage-card shield-card' + (expired ? '' : ' shield-bounce');
+    this.overlay.className =
+      'reap-overlay phase-shielded' +
+      (isKalista && !expired ? ' kalista-shielded' : '') +
+      (expired ? ' shield-broken' : '');
+    this.overlay.style.setProperty(
+      '--ritual-accent',
+      expired ? ritual.accent : isKalista ? kalistaCfg.accent || '#00e5c3' : '#a78bfa'
+    );
+    this.overlay.setAttribute(
+      'aria-label',
+      expired
+        ? 'Spectral ward shattered'
+        : isKalista
+          ? 'Reaping prevented by Kalista'
+          : 'Soul warded by the mist'
+    );
+    this.card.className =
+      'reap-stage-card shield-card' +
+      (isKalista && !expired ? ' kalista-shield-card' : '') +
+      (expired ? '' : ' shield-bounce');
 
-    var shieldIcon =
-      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>' +
-      (expired ? '<path d="m9 12 2 2 4-4"/>' : '<rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9.5a2 2 0 0 1 4 0V11"/>') +
-      '</svg>';
+    var shieldIcon = isKalista && !expired
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5"/><path d="M13 5h6v6"/><path d="M9 15 5 19"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>' +
+        (expired ? '<path d="m9 12 2 2 4-4"/>' : '<rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9.5a2 2 0 0 1 4 0V11"/>') +
+        '</svg>';
 
     var bodyHtml;
     if (expired) {
@@ -156,15 +333,29 @@
         (rec.region ? '<div class="share-actions">' + ns.opggButtonHtml(rec.region, rec.riotId, 'share-btn opgg-btn') + '</div>' : '') +
         '</div>';
     } else {
+      var kalistaBannerHtml = isKalista
+        ? '<div class="kalista-prevented-banner">' +
+          '  <span class="kalista-prevented-badge">FATE&rsquo;S CALL &middot; ' + (kalistaCfg.protectionHours || 12) + 'H PROTECTION</span>' +
+          '  <h3 class="kalista-prevented-title">' + ns.escapeHtml(kalistaCfg.headline || 'Reaping prevented by Kalista') + '</h3>' +
+          '</div>'
+        : '';
+      var timerLabel = isKalista
+        ? 'Kalista\u2019s Oathsworn ward fades in'
+        : 'The mist releases this soul in';
+      var subText = isKalista
+        ? 'Saved by <strong>Kalista&rsquo;s Fate&rsquo;s Call</strong> &middot; your hourly reap quota was <strong>not</strong> spent.'
+        : 'Claimed <strong>' + reapsLabel + '</strong>' + claimedByText + ' &middot; the lantern holds this spirit fast until the ward fades.';
+
       bodyHtml =
+        kalistaBannerHtml +
         '<div class="shield-timer-block" role="timer" aria-live="off">' +
-        '  <span class="shield-timer-label">The mist releases this soul in</span>' +
+        '  <span class="shield-timer-label">' + timerLabel + '</span>' +
         '  <span class="shield-timer" data-shield-countdown>' + ns.formatCountdown(remaining) + '</span>' +
         '  <div class="shield-bar"><span data-shield-bar style="width:' + this.getShieldPct(remaining).toFixed(2) + '%"></span></div>' +
         '</div>' +
         '<div class="calm-panel">' +
         '  <p class="calm-quote">' + ns.escapeHtml(data.quip) + '</p>' +
-        '  <p class="calm-sub">Claimed <strong>' + reapsLabel + '</strong>' + claimedByText + ' &middot; the lantern holds this spirit fast until the ward fades.</p>' +
+        '  <p class="calm-sub">' + subText + '</p>' +
         '  <div class="calm-actions">' +
         '    <button type="button" id="shield-pick-another" class="btn-primary">' +
         '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>' +
@@ -176,10 +367,16 @@
         '</div>';
     }
 
+    var eyebrowLabel = expired
+      ? 'THE WARD SHATTERS'
+      : isKalista
+        ? 'REAPING PREVENTED BY KALISTA'
+        : 'SOUL WARDED &middot; ALREADY SEALED';
+
     this.card.innerHTML =
       '<div class="reap-target-plate">' +
       '  <div class="plate-eyebrow">' + shieldIcon +
-      '    <span>' + (expired ? 'THE WARD SHATTERS' : 'SOUL WARDED &middot; ALREADY SEALED') + '</span>' +
+      '    <span>' + eyebrowLabel + '</span>' +
       '  </div>' +
       '  <div class="plate-name-wrap settled">' +
       '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
@@ -220,7 +417,11 @@
     this.clearCountdown();
     this.currentShield = null;
 
-    this.currentReap = reapData;
+    this.currentReap = Object.assign(
+      {},
+      reapData,
+      ns.pickRitualCopy ? ns.pickRitualCopy(reapData.ritual) : {}
+    );
     this.phase = 'ritual';
     this.render();
     this.overlay.classList.remove('hidden');
@@ -237,10 +438,15 @@
       clearTimeout(this.timerId);
       this.timerId = null;
     }
+    this.clearKalistaTimers();
     this.clearCountdown();
     this.phase = 'idle';
     this.currentReap = null;
     this.currentShield = null;
+    if (document.body) {
+      document.body.classList.remove('kalista-intervening');
+    }
+    this.overlay.classList.remove('kalista-apparition-active', 'kalista-apparition-fade');
     this.overlay.classList.add('hidden');
     this.card.innerHTML = '';
     if (this.callbacks.onClose) {
@@ -565,7 +771,7 @@
       bottomHtml =
         '<div class="ritual-progress-note">' +
         '  <span class="pulse-dot"></span>' +
-        '  <span>Harvesting spectral essence...</span>' +
+        '  <span>' + ns.escapeHtml(this.currentReap.ritualNote || 'Harvesting spectral essence...') + '</span>' +
         '</div>';
     } else {
       var calmSub =
@@ -595,7 +801,7 @@
         '    <div class="breath-ring"></div>' +
         '    <svg class="breath-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg>' +
         '  </div>' +
-        '  <p class="calm-quote">' + ns.escapeHtml(ritual.calmQuote) + '</p>' +
+        '  <p class="calm-quote">' + ns.escapeHtml(this.currentReap.calmQuote || ritual.calmQuote) + '</p>' +
         '  <p class="calm-sub">' + calmSub + '</p>' +
         '  <div class="calm-actions">' +
         '    <button type="button" id="stage-reap-another" class="btn-primary">' +
@@ -615,7 +821,7 @@
       '<div class="reap-target-plate">' +
       '  <div class="plate-eyebrow">' +
       ns.getRitualIconSvg(ritual.id, 20) +
-      '    <span>' + ns.escapeHtml(isRitual ? ritual.name.toUpperCase() : ritual.verdict) + '</span>' +
+      '    <span>' + ns.escapeHtml(isRitual ? ritual.name.toUpperCase() : (this.currentReap.verdict || ritual.verdict)) + '</span>' +
       '  </div>' +
       nameplateHtml +
       stampHtml +

@@ -8,7 +8,29 @@
       shortLabel: 'Lantern',
       tagline: 'Drag their soul in chains & seal it inside the lantern.',
       verdict: 'SEALED IN THE LANTERN',
+      verdicts: [
+        'SEALED IN THE LANTERN',
+        'BOUND BEHIND EMERALD GLASS',
+        'CLAIMED BY THE CHAIN WARDEN',
+        'COLLECTED FOR ETERNITY',
+        'DRAGGED INTO THE BLACK MIST',
+      ],
+      ritualNotes: [
+        'Rattling spectral chains around their LP...',
+        'Dragging their spirit into emerald glass...',
+        'Reeling in another solo-queue passenger...',
+        'Sealing their bad decisions inside the lantern...',
+        'Harvesting spectral essence...',
+      ],
       calmQuote: 'Their soul is locked behind emerald glass. They cannot int your next lobby.',
+      calmQuotes: [
+        'Their soul is locked behind emerald glass. They cannot int your next lobby.',
+        'The lantern hums a little brighter tonight. Your mental is safe.',
+        'Thresh approves of this collection. Shake off the loss and reset.',
+        'Sealed tight in spectral iron — no more face-checking unwarded bushes for them.',
+        'Another wisp for the lantern, another weight off your shoulders.',
+        'Their chains are locked. Take a sip of water and forget that scoreboard.',
+      ],
       accent: '#2de2b3',
       durationMs: 2800,
     },
@@ -18,7 +40,29 @@
       shortLabel: 'Shatter',
       tagline: 'Bisect their spectral form with a crimson scythe arc.',
       verdict: 'SOUL SHATTERED',
+      verdicts: [
+        'SOUL SHATTERED',
+        'CLEAVED INTO CRIMSON MIST',
+        'REDUCED TO SPECTRAL SHARDS',
+        'SEVERED FROM YOUR MATCH HISTORY',
+        'OBLITERATED BY THE SCYTHE',
+      ],
+      ritualNotes: [
+        'Drawing a crimson scythe arc through their KDA...',
+        'Fracturing their spirit into glowing shards...',
+        'Cleaving away every ounce of post-game tilt...',
+        'Shattering their ego across the Shadow Isles...',
+        'Harvesting spectral essence...',
+      ],
       calmQuote: 'Reduced to harmless mist. Take a breath — the grey screen is over.',
+      calmQuotes: [
+        'Reduced to harmless mist. Take a breath — the grey screen is over.',
+        'Clean bisect. Nothing left of that game except lessons and peace.',
+        'Shattered into a dozen harmless sparks. Next lobby is a clean slate.',
+        'The scythe took your rage with it. Unclench your jaw and breathe.',
+        'Their 0/10 powerspike ends right here in crimson dust.',
+        'One clean arc and the tilt is gone. You played what you could.',
+      ],
       accent: '#ef4444',
       durationMs: 2600,
     },
@@ -28,7 +72,29 @@
       shortLabel: 'Iron IV',
       tagline: 'Stamp rusted demotion runes and sink their aura to the abyss.',
       verdict: 'CURSED: ETERNAL IRON IV',
+      verdicts: [
+        'CURSED: ETERNAL IRON IV',
+        'DEMOTED TO THE ABYSS',
+        'BRANDED WITH RUSTED RUNES',
+        'CONDEMNED TO -100 LP',
+        'SENT STRAIGHT TO IRON IV 0 LP',
+      ],
+      ritualNotes: [
+        'Forging rusted Iron IV demotion runes...',
+        'Draining 100 LP straight into the abyss...',
+        'Auditing their minimap awareness... none found.',
+        'Stamping eternal Iron IV onto their match history...',
+        'Sinking their macro beneath the Black Mist...',
+      ],
       calmQuote: 'The Shadow Isles have judged their macro. Queue with peace in your heart.',
+      calmQuotes: [
+        'The Shadow Isles have judged their macro. Queue with peace in your heart.',
+        'Stamped in rusted iron. Their MMR is now between them and the abyss.',
+        'Demotion runes sealed. Your LP will recover — their map awareness will not.',
+        'Sent to Iron IV where cannon minions go unsmited in peace.',
+        'The curse is cast. Laugh it off and let the next lobby treat you better.',
+        'They earned every ounce of that rusted stamp. Breathe and move on.',
+      ],
       accent: '#c86d3b',
       durationMs: 2700,
     },
@@ -38,7 +104,29 @@
       shortLabel: 'Perma-Mute',
       tagline: 'Bind their ? pings in iron shackles and void silence.',
       verdict: 'SILENCED FOR ETERNITY',
+      verdicts: [
+        'SILENCED FOR ETERNITY',
+        '? PINGS PERMANENTLY REVOKED',
+        'BOUND IN VOID SILENCE',
+        'CHAT RESTRICTED BY THE MIST',
+        'ALL-CHAT PRIVILEGES TERMINATED',
+      ],
+      ritualNotes: [
+        'Shackling their ? ping key in void iron...',
+        'Muting 47 backseat pings from across the map...',
+        'Sealing their all-chat essays into the void...',
+        'Clamping spectral jaws over their keyboard...',
+        'Restoring blissful Rift silence...',
+      ],
       calmQuote: 'Not a single ? ping remains. Enjoy the quiet.',
+      calmQuotes: [
+        'Not a single ? ping remains. Enjoy the quiet.',
+        'Absolute silence. No more pings while they stare at their own grey screen.',
+        'Their keyboard has been confiscated by the Shadow Isles. Rest your ears.',
+        'All-chat essays deleted from existence. Peace returns to the Rift.',
+        'Shackled in void quiet. Remember: /mute all is always free too.',
+        'Not a peep left in the mist. Take a calm breath and enjoy the hush.',
+      ],
       accent: '#38bdf8',
       durationMs: 2600,
     },
@@ -48,7 +136,29 @@
       shortLabel: 'Death Realm',
       tagline: 'Drag them to Brazil inside Mordekaiser\u2019s forged iron Death Realm.',
       verdict: 'BANISHED TO THE DEATH REALM',
+      verdicts: [
+        'BANISHED TO THE DEATH REALM',
+        'SENT ON A ONE-WAY TRIP TO BRAZIL',
+        'CLAIM OF THE IRON REVENANT',
+        'TRAPPED IN MORDEKAISER\u2019S ARENA',
+        'FORGED INTO ETERNAL IRON',
+      ],
+      ritualNotes: [
+        'Tearing open Mordekaiser\u2019s iron Death Realm...',
+        'Booking a one-way ticket to Brazil...',
+        'Dragging their spirit into the 1v1 iron arena...',
+        'Nightfall slams down across the Rift...',
+        'Binding their soul to the Iron Revenant...',
+      ],
       calmQuote: 'They are trapped in the Death Realm for 7 seconds of pure peace. Breathe easy.',
+      calmQuotes: [
+        'They are trapped in the Death Realm for 7 seconds of pure peace. Breathe easy.',
+        'Welcome to Brazil. Mordekaiser will handle them from here.',
+        'The Iron Revenant sends his regards — and your tilt just vanished into ash.',
+        'Seven seconds of uninterrupted peace while Nightfall does the talking.',
+        'No QSS can save them from this one. Exhale and queue fresh.',
+        'Iron stands eternal, and so does your recovered mental.',
+      ],
       accent: '#769487',
       durationMs: 2900,
       special: true,
@@ -58,6 +168,51 @@
       },
     },
   ];
+
+  // Non-repeating shuffled deck per ritual & message slot so every reap feels fresh
+  var _ritualCopyDecks = {};
+  function drawFromDeck(deckKey, items, fallback) {
+    if (!Array.isArray(items) || !items.length) return fallback || '';
+    if (items.length === 1) return items[0];
+    var state = _ritualCopyDecks[deckKey];
+    if (!state) {
+      state = { deck: [], last: null };
+      _ritualCopyDecks[deckKey] = state;
+    }
+    if (!state.deck.length) {
+      var copy = items.slice();
+      for (var i = copy.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      if (copy[copy.length - 1] === state.last) {
+        var swap = copy[0];
+        copy[0] = copy[copy.length - 1];
+        copy[copy.length - 1] = swap;
+      }
+      state.deck = copy;
+    }
+    var picked = state.deck.pop();
+    state.last = picked;
+    return picked;
+  }
+
+  ns.pickRitualCopy = function pickRitualCopy(ritual) {
+    if (!ritual) {
+      return {
+        ritualNote: 'Harvesting spectral essence...',
+        verdict: 'SOUL CLAIMED',
+        calmQuote: 'Take a breath — the mist has taken your tilt.',
+      };
+    }
+    return {
+      ritualNote: drawFromDeck(ritual.id + ':note', ritual.ritualNotes, 'Harvesting spectral essence...'),
+      verdict: drawFromDeck(ritual.id + ':verdict', ritual.verdicts, ritual.verdict),
+      calmQuote: drawFromDeck(ritual.id + ':calm', ritual.calmQuotes, ritual.calmQuote),
+    };
+  };
 
   ns.getRitualWindowState = function getRitualWindowState(ritual, nowMs) {
     if (!ritual || !ritual.utcWindow) {
@@ -207,6 +362,20 @@
     'The chains rattle against iron glass. Let their spirit simmer until the 1-hour ward fades.',
     'The Shadow Isles keep stricter timers than your Flash. Their soul cannot be claimed again just yet.',
   ];
+
+  // Rare 1% boss intervention: Kalista's Fate's Call prevents reaping and grants 12h protection
+  ns.KALISTA_EVENT = {
+    chance: 0.01,
+    protectionHours: 12,
+    accent: '#00e5c3',
+    durationMs: 2800,
+    headline: 'Reaping prevented by Kalista',
+    quips: [
+      'The Black Spear answers its oath. Kalista yanked this spirit out of the lantern into spectral safety.',
+      'Fate\u2019s Call echoes across the Black Mist \u2014 your scythe strikes empty air for 12 hours.',
+      'An Oathsworn bond cannot be broken by tilt alone. Kalista pulled them beyond your reach.',
+    ],
+  };
 
   ns.getTiltMeta = function getTiltMeta(level) {
     if (level <= 2) {

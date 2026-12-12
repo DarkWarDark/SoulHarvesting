@@ -55,19 +55,26 @@
 
   function cloneRecord(rec) {
     if (!rec) return null;
-    return {
+    var cloned = {
       key: rec.key,
       riotId: rec.riotId,
       region: rec.region || null,
       reapedAt: rec.reapedAt,
       shieldUntil: rec.shieldUntil,
-      reapCount: rec.reapCount || 1,
+      shieldType: rec.shieldType || 'standard',
+      protectedBy: rec.protectedBy || null,
+      protectedAt: typeof rec.protectedAt === 'number' ? rec.protectedAt : null,
+      reapCount: typeof rec.reapCount === 'number' ? rec.reapCount : 1,
       lastCrime: rec.lastCrime || '',
       lastRitual: rec.lastRitual || '',
       lastReaperKey: rec.lastReaperKey || null,
       lastReaperRiotId: rec.lastReaperRiotId || null,
       lastReaperRegion: rec.lastReaperRegion || null,
     };
+    if (rec.kalistaSaved) {
+      cloned.kalistaSaved = true;
+    }
+    return cloned;
   }
 
   /* ---- LocalStorage Adapter (Global Offline / Local Sanctum) ---- */
@@ -122,10 +129,15 @@
   LocalSoulAdapter.prototype.upsertSoulRecord = function (key, payload) {
     var map = this.readAll();
     var rec = cloneRecord(payload);
+    delete rec.kalistaSaved;
     rec.key = key;
     map[key] = rec;
     this.writeAll(map);
-    return Promise.resolve(cloneRecord(rec));
+    var out = cloneRecord(rec);
+    if (payload && payload.kalistaSaved) {
+      out.kalistaSaved = true;
+    }
+    return Promise.resolve(out);
   };
 
   /**
@@ -234,7 +246,11 @@
       method: 'PUT',
       body: JSON.stringify(payload),
     }).then(function (data) {
-      return cloneRecord((data && data.record) || data || payload);
+      var rec = cloneRecord((data && data.record) || data || payload);
+      if (data && data.kalistaSaved) {
+        rec.kalistaSaved = true;
+      }
+      return rec;
     });
   };
 

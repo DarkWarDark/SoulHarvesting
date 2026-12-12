@@ -180,6 +180,53 @@
         alpha: 0.72,
         color: '#c084fc',
       });
+    } else if (ritualId === 'kalista_save') {
+      // Swirling mist particles spiraling inward from the left & right edges into the center
+      var maxR = Math.hypot(cx, cy) * 1.08;
+      for (i = 0; i < 160; i++) {
+        var fromLeft = i % 2 === 0;
+        var baseAngle = fromLeft ? Math.PI : 0;
+        var angleSpread = (Math.random() - 0.5) * 1.15;
+        var startAngle = baseAngle + angleSpread;
+        var startRadius = maxR * (0.62 + Math.random() * 0.42);
+        var px = cx + Math.cos(startAngle) * startRadius;
+        var py = cy + Math.sin(startAngle) * startRadius;
+        this.burstParticles.push({
+          x: px,
+          y: py,
+          prevX: px,
+          prevY: py,
+          vx: 0,
+          vy: 0,
+          radius: startRadius,
+          angle: startAngle,
+          radialSpeed: 5.5 + Math.random() * 6.5,
+          angularSpeed: (0.032 + Math.random() * 0.038) * (fromLeft ? 1 : 1),
+          size: 3.5 + Math.random() * 6.5,
+          alpha: 0.98,
+          decay: 0.0085 + Math.random() * 0.006,
+          color: i % 4 === 0 ? '#ecfeff' : i % 2 === 0 ? '#00e5c3' : '#2dd4bf',
+          mode: 'swirl',
+          targetX: cx,
+          targetY: cy,
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 26,
+        targetRadius: Math.max(this.width, this.height) * 0.52,
+        alpha: 0.92,
+        color: '#00e5c3',
+      });
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 14,
+        targetRadius: Math.max(this.width, this.height) * 0.34,
+        alpha: 0.8,
+        color: '#ccfbf1',
+      });
     } else {
       for (i = 0; i < 42; i++) {
         var angleM = (Math.PI * 2 * i) / 42;
@@ -253,6 +300,40 @@
       }
 
       self.burstParticles = self.burstParticles.filter(function (bp) {
+        if (bp.mode === 'swirl') {
+          bp.prevX = bp.x;
+          bp.prevY = bp.y;
+          bp.radius = Math.max(0, bp.radius - bp.radialSpeed);
+          bp.angle += bp.angularSpeed * (1 + (1 - Math.min(1, bp.radius / 500)) * 1.4);
+          bp.x = bp.targetX + Math.cos(bp.angle) * bp.radius;
+          bp.y = bp.targetY + Math.sin(bp.angle) * bp.radius;
+          if (bp.radius < 14) {
+            bp.alpha -= bp.decay * 3.2;
+          } else {
+            bp.alpha -= bp.decay;
+          }
+          if (bp.alpha <= 0.02) return false;
+
+          ctx.save();
+          ctx.globalAlpha = bp.alpha;
+          ctx.strokeStyle = bp.color;
+          ctx.lineWidth = bp.size * 0.9;
+          ctx.lineCap = 'round';
+          ctx.shadowColor = bp.color;
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.moveTo(bp.prevX, bp.prevY);
+          ctx.lineTo(bp.x, bp.y);
+          ctx.stroke();
+
+          ctx.fillStyle = bp.color;
+          ctx.beginPath();
+          ctx.arc(bp.x, bp.y, bp.size * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          return true;
+        }
+
         if (bp.mode === 'vortex') {
           var dx = bp.targetX - bp.x;
           var dy = bp.targetY - bp.y;
