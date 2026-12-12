@@ -65,8 +65,10 @@
 
   // Soul Shield: fixed anti-spam cooldown for re-reaping the exact same Riot ID
   ns.SOUL_SHIELD = {
-    cooldownHours: 20,
+    cooldownHours: 1,
     retentionDays: 90,
+    hourlyReapLimit: 14,
+    endpoint: '/api/souls',
   };
 
   // Daily Global Harvest Counter: resets every day at 03:00 UTC for all regions
@@ -145,7 +147,7 @@
     'A spectral ward repels your scythe. The lantern will not gorge twice on the same soul.',
     'Banshee\u2019s Veil shatters in violet flame \u2014 this summoner\u2019s soul is already sealed in the Sanctum.',
     'Only an empty husk lingers here. Wait for the mist to thin before you drag them back.',
-    'The chains rattle against iron glass. Let their spirit simmer until the 20-hour ward fades.',
+    'The chains rattle against iron glass. Let their spirit simmer until the 1-hour ward fades.',
     'The Shadow Isles keep stricter timers than your Flash. Their soul cannot be claimed again just yet.',
   ];
 

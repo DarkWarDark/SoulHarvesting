@@ -142,9 +142,12 @@
   /* ---- Remote HTTP Adapter (Cloudflare Pages Functions / Supabase / REST) ---- */
 
   function RemoteSoulAdapter(options) {
-    this.endpoint = String(options.endpoint || '/api/souls').replace(/\/+$/, '');
-    this.headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
-    this.timeoutMs = options.timeoutMs || 6000;
+    this.endpoint = String((options && options.endpoint) || '/api/souls').replace(/\/+$/, '');
+    this.headers = Object.assign(
+      { 'Content-Type': 'application/json', Accept: 'application/json' },
+      (options && options.headers) || {}
+    );
+    this.timeoutMs = (options && options.timeoutMs) || 6000;
     this.mode = 'remote';
     this.label = 'Global Sanctum (Synced)';
   }
@@ -163,6 +166,7 @@
     var opts = Object.assign(
       {
         headers: this.headers,
+        cache: 'no-store',
         signal: controller ? controller.signal : undefined,
       },
       fetchOpts || {}
@@ -171,11 +175,42 @@
     return fetch(url, opts)
       .then(function (res) {
         if (timerId) clearTimeout(timerId);
-        if (res.status === 404) return null;
-        if (!res.ok) {
-          throw new Error('Soul Store HTTP ' + res.status);
+        var contentType = (res.headers && res.headers.get('content-type')) || '';
+        var isJson = contentType.toLowerCase().indexOf('application/json') >= 0;
+
+        if (!isJson) {
+          throw new Error('Soul Store non-JSON response (HTTP ' + res.status + ')');
         }
-        return res.json();
+
+        return res.json().then(function (data) {
+          if (res.status === 404) {
+            return null;
+          }
+          if (res.status === 409 && data && data.error === 'shielded') {
+            var shieldErr = new Error('Soul is globally shielded');
+            shieldErr.isDomainError = true;
+            shieldErr.status = 409;
+            shieldErr.code = 'shielded';
+            shieldErr.record = data.record ? cloneRecord(data.record) : null;
+            shieldErr.remainingMs = data.remainingMs || 0;
+            throw shieldErr;
+          }
+          if (res.status === 429 && data && data.error === 'hourly_limit') {
+            var limitErr = new Error('Hourly harvest limit reached');
+            limitErr.isDomainError = true;
+            limitErr.status = 429;
+            limitErr.code = 'hourly_limit';
+            limitErr.limit = data.limit;
+            limitErr.used = data.used;
+            limitErr.resetAt = data.resetAt;
+            limitErr.retryAfterMs = data.retryAfterMs;
+            throw limitErr;
+          }
+          if (!res.ok) {
+            throw new Error('Soul Store HTTP ' + res.status);
+          }
+          return data;
+        });
       })
       .catch(function (err) {
         if (timerId) clearTimeout(timerId);
@@ -185,7 +220,11 @@
 
   RemoteSoulAdapter.prototype.getSoulRecord = function (key) {
     return this.request('/' + encodeURIComponent(key), { method: 'GET' }).then(function (data) {
-      return data ? cloneRecord(data.record || data) : null;
+      if (!data) return null;
+      if (Object.prototype.hasOwnProperty.call(data, 'record')) {
+        return data.record ? cloneRecord(data.record) : null;
+      }
+      return data.key ? cloneRecord(data) : null;
     });
   };
 
@@ -212,12 +251,26 @@
 
   function SoulStoreService(config) {
     var cfg = config || (typeof window !== 'undefined' && window.SOUL_HARVESTER_BACKEND) || {};
+    var shieldCfg = ns.SOUL_SHIELD || {};
     this.fallbackAdapter = new LocalSoulAdapter({
-      retentionDays: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.retentionDays) || 90,
+      retentionDays: shieldCfg.retentionDays || 90,
     });
 
-    if (cfg.mode === 'remote' && cfg.endpoint && typeof fetch === 'function') {
-      this.adapter = new RemoteSoulAdapter(cfg);
+    var isHttp =
+      typeof window !== 'undefined' &&
+      window.location &&
+      (window.location.protocol === 'http:' || window.location.protocol === 'https:');
+    var soulsEndpoint = cfg.endpoint || shieldCfg.endpoint || '/api/souls';
+    var shouldUseRemote =
+      cfg.mode !== 'local' &&
+      typeof fetch === 'function' &&
+      Boolean(soulsEndpoint) &&
+      (cfg.mode === 'remote' || isHttp);
+
+    if (shouldUseRemote) {
+      this.adapter = new RemoteSoulAdapter(
+        Object.assign({}, cfg, { endpoint: soulsEndpoint })
+      );
       this.degradedToLocal = false;
     } else {
       this.adapter = this.fallbackAdapter;
@@ -259,7 +312,13 @@
         self.degradedToLocal = false;
         return res;
       })
-      .catch(function () {
+      .catch(function (err) {
+        // Domain errors (409 shielded, 429 hourly limit) are authoritative server
+        // responses — never degrade to localStorage to bypass them.
+        if (err && err.isDomainError) {
+          self.degradedToLocal = false;
+          throw err;
+        }
         self.degradedToLocal = true;
         return fallbackFn(self.fallbackAdapter);
       });

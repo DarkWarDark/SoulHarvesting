@@ -338,7 +338,7 @@
     var crimeText = String(data.offense || '').trim() || ns.RECEIPT_NO_CRIME || 'crimes too heinous to type';
     var isRevenge = Boolean(data.isRevenge);
     var reaperRiotId = data.reaperRiotId ? String(data.reaperRiotId) : '';
-    var cooldownHours = (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 20;
+    var cooldownHours = (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 1;
 
     // 1. Deep Obsidian Background
     var bgGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
