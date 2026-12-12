@@ -19,7 +19,7 @@
     minGameNameLen: 2,
     maxGameNameLen: 32,
     maxTagLen: 10,
-    maxCrimeLen: 160,
+    maxCrimeLen: 60,
     // Rate limits (client-side anti-spam)
     reapMinGapMs: 2500,
     reapWindowMs: 60 * 1000,
@@ -401,12 +401,23 @@
 
         var now = Date.now();
         var kalistaCfg = ns.KALISTA_EVENT || { chance: 0.01, protectionHours: 12 };
+        var karthusCfg = ns.KARTHUS_EVENT || { chance: 0.01, bonusSouls: 3 };
         var isOfflineMode = self.getStoreMode() !== 'remote';
         var forceKalista = Boolean(ns._forceNextKalista);
-        if (forceKalista) {
-          ns._forceNextKalista = false;
-        }
-        var offlineKalistaRoll = isOfflineMode && (forceKalista || Math.random() < (kalistaCfg.chance || 0.01));
+        var forceKarthus = Boolean(ns._forceNextKarthus);
+        if (forceKalista) ns._forceNextKalista = false;
+        if (forceKarthus) ns._forceNextKarthus = false;
+
+        // Mutually exclusive exact 1% partitioned RNG roll:
+        // [0.00, 0.01) Kalista Fate's Call | [0.01, 0.02) Karthus Requiem | [0.02, 1.00) Normal
+        var offlineRoll = Math.random();
+        var kalistaChance = kalistaCfg.chance || 0.01;
+        var karthusChance = karthusCfg.chance || 0.01;
+        var offlineKalistaRoll = isOfflineMode && (forceKalista || (!forceKarthus && offlineRoll < kalistaChance));
+        var offlineKarthusRoll =
+          isOfflineMode &&
+          !offlineKalistaRoll &&
+          (forceKarthus || (offlineRoll >= kalistaChance && offlineRoll < kalistaChance + karthusChance));
 
         var payload;
         if (offlineKalistaRoll) {
@@ -429,6 +440,7 @@
             lastReaperRegion: existing ? existing.lastReaperRegion || null : null,
           };
         } else {
+          var bonusSouls = offlineKarthusRoll ? karthusCfg.bonusSouls || 3 : 1;
           payload = {
             key: id.key,
             riotId: id.display,
@@ -438,9 +450,11 @@
             shieldType: 'standard',
             protectedBy: null,
             protectedAt: null,
-            reapCount: (existing ? existing.reapCount || 0 : 0) + 1,
+            karthusRequiem: offlineKarthusRoll,
+            bonusSouls: bonusSouls,
+            reapCount: (existing ? existing.reapCount || 0 : 0) + bonusSouls,
             lastCrime: safeCrime || (existing ? existing.lastCrime || '' : ''),
-            lastRitual: safeRitualId,
+            lastRitual: offlineKarthusRoll ? 'karthus_requiem' : safeRitualId,
             lastReaperKey: safeReaperKey,
             lastReaperRiotId: safeReaperRiotId,
             lastReaperRegion: safeReaperRegion,
@@ -460,8 +474,11 @@
               };
             }
             var nextHourly = self.recordHourlyReap(now);
+            var isKarthus = Boolean(saved && saved.karthusRequiem);
             return {
               ok: true,
+              karthusRequiem: isKarthus,
+              bonusSouls: isKarthus ? Number(saved.bonusSouls) || 3 : 1,
               record: saved,
               status: self.buildStatus(id, saved),
               hourly: nextHourly,

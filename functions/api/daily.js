@@ -126,12 +126,23 @@ export async function onRequestPost({ request, env }) {
   const guardErr = await enforceWriteGuards(request, kv, 'daily', 20);
   if (guardErr) return guardErr;
 
+  let amount = 1;
+  try {
+    const body = await request.json();
+    const parsed = parseInt(body && body.amount, 10);
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 3) {
+      amount = parsed;
+    }
+  } catch (_err) {
+    // empty body defaults to 1
+  }
+
   const now = Date.now();
   const dayKey = getHarvestDayKey(now);
   const kvKey = `daily:${dayKey}`;
 
   const raw = await kv.get(kvKey);
-  const nextCount = (Math.max(0, parseInt(raw || '0', 10) || 0)) + 1;
+  const nextCount = (Math.max(0, parseInt(raw || '0', 10) || 0)) + amount;
 
   await kv.put(kvKey, String(nextCount), {
     expirationTtl: KV_TTL_SECONDS,

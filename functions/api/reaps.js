@@ -76,17 +76,32 @@ export async function onRequestGet({ request, env }) {
 
   const url = new URL(request.url);
   const key = normalizeKey(url.searchParams.get('key'));
-  if (!key) {
+  const accountKey = normalizeKey(url.searchParams.get('account'));
+  if (!key && !accountKey) {
     return jsonResponse({ error: 'missing_key' }, 400);
   }
 
-  const [incoming, outgoing] = await Promise.all([
-    readList(kv, `reaps:in:${key}`),
-    readList(kv, `reaps:out:${key}`),
+  const [rawIncoming, outgoing] = await Promise.all([
+    key ? readList(kv, `reaps:in:${key}`) : Promise.resolve([]),
+    accountKey
+      ? readList(kv, `reaps:out:acct:${accountKey}`)
+      : key
+        ? readList(kv, `reaps:out:${key}`)
+        : Promise.resolve([]),
   ]);
 
+  // Privacy: never reveal who reaped a player's soul in incoming alerts
+  const incoming = rawIncoming.map((ev) => ({
+    id: ev.id,
+    targetKey: ev.targetKey,
+    targetRegion: ev.targetRegion || null,
+    ritualId: ev.ritualId || 'lantern',
+    crime: ev.crime || '',
+    timestamp: ev.timestamp || Date.now(),
+  }));
+
   return jsonResponse({
-    key,
+    key: key || accountKey,
     incoming,
     outgoing,
     scope: 'global',
@@ -115,31 +130,56 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'missing_target' }, 400);
   }
 
-  const reaperKey = normalizeKey(body && body.reaperKey);
-  const reaperRiotId = sanitizeText(body && body.reaperRiotId, 48);
-  const event = {
-    id: sanitizeText(body && body.id, 48) || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    reaperKey: reaperKey || null,
-    reaperRiotId: reaperRiotId || null,
-    reaperRegion: sanitizeText(body && body.reaperRegion, 12) || null,
+  const accountKey = normalizeKey(body && body.accountKey);
+  const ts =
+    typeof body.timestamp === 'number' && Number.isFinite(body.timestamp)
+      ? body.timestamp
+      : Date.now();
+  const id = sanitizeText(body && body.id, 48) || `${ts}-${Math.random().toString(36).slice(2, 8)}`;
+  const targetRegion = sanitizeText(body && body.targetRegion, 12) || null;
+  const ritualId = sanitizeText(body && body.ritualId, 24) || 'lantern';
+  const crime = sanitizeText(body && body.crime, 160);
+  const parsedBonus = parseInt(body && body.bonusSouls, 10);
+  const bonusSouls =
+    Number.isFinite(parsedBonus) && parsedBonus >= 1 && parsedBonus <= 3
+      ? parsedBonus
+      : ritualId === 'karthus_requiem'
+        ? 3
+        : 1;
+
+  // Incoming alert stored anonymously — no reaper identity is ever stored or exposed
+  const incomingEvent = {
+    id,
     targetKey,
-    targetRiotId,
-    targetRegion: sanitizeText(body && body.targetRegion, 12) || null,
-    ritualId: sanitizeText(body && body.ritualId, 24) || 'lantern',
-    crime: sanitizeText(body && body.crime, 160),
-    timestamp: typeof body.timestamp === 'number' && Number.isFinite(body.timestamp) ? body.timestamp : Date.now(),
+    targetRegion,
+    ritualId,
+    crime,
+    bonusSouls,
+    timestamp: ts,
   };
 
-  const writes = [prependEvent(kv, `reaps:in:${targetKey}`, event)];
-  if (reaperKey) {
-    writes.push(prependEvent(kv, `reaps:out:${reaperKey}`, event));
+  // Outgoing log stored under the logged-in site account (private to that account)
+  const outgoingEvent = {
+    id,
+    targetKey,
+    targetRiotId,
+    targetRegion,
+    ritualId,
+    crime,
+    bonusSouls,
+    timestamp: ts,
+  };
+
+  const writes = [prependEvent(kv, `reaps:in:${targetKey}`, incomingEvent)];
+  if (accountKey) {
+    writes.push(prependEvent(kv, `reaps:out:acct:${accountKey}`, outgoingEvent));
   }
 
   await Promise.all(writes);
 
   return jsonResponse({
     ok: true,
-    event,
+    event: outgoingEvent,
     scope: 'global',
   });
 }

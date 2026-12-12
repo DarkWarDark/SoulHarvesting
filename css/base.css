@@ -1543,6 +1543,192 @@ body.morde-event-active .morde-realm-mist {
   outline-offset: 2px;
 }
 
+/* Masked Mist Feed fallback text */
+.mist-feed-crime.mist-feed-silent {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.mist-feed-item.is-karthus {
+  background: linear-gradient(90deg, rgba(22, 128, 74, 0.18), rgba(11, 74, 43, 0.05) 55%, transparent);
+  border-color: rgba(22, 128, 74, 0.52);
+}
+
+.mist-feed-item.is-karthus .mist-feed-ritual {
+  color: #34b36e;
+}
+
+.mist-feed-item.is-kalista {
+  background: linear-gradient(90deg, rgba(23, 195, 209, 0.14), rgba(8, 145, 178, 0.04) 55%, transparent);
+  border-color: rgba(23, 195, 209, 0.42);
+}
+
+.mist-feed-item.is-kalista .mist-feed-ritual {
+  color: #38d9e6;
+}
+
+/* Spectral Typing Animation (all text/search/password inputs) */
+.input-wrap,
+.secondary-input {
+  position: relative;
+}
+
+.input-wrap::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--ritual-accent, #2de2b3) 50%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: scaleX(0.15);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.input-wrap.is-typing::after {
+  opacity: 0.9;
+  transform: scaleX(1);
+}
+
+.input-wrap.typing-pulse,
+.secondary-input.typing-pulse {
+  border-color: color-mix(in srgb, var(--ritual-accent, #2de2b3) 78%, #ffffff 22%) !important;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--ritual-accent, #2de2b3) 20%, transparent),
+    0 0 22px color-mix(in srgb, var(--ritual-accent, #2de2b3) 26%, transparent) !important;
+  animation: spectralKeyPulse 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes spectralKeyPulse {
+  0% {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ritual-accent, #2de2b3) 45%, transparent),
+      0 0 10px color-mix(in srgb, var(--ritual-accent, #2de2b3) 18%, transparent);
+  }
+  45% {
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--ritual-accent, #2de2b3) 28%, transparent),
+      0 0 26px color-mix(in srgb, var(--ritual-accent, #2de2b3) 40%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--ritual-accent, #2de2b3) 18%, transparent),
+      0 0 16px color-mix(in srgb, var(--ritual-accent, #2de2b3) 22%, transparent);
+  }
+}
+
+.typing-spark {
+  position: fixed;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ritual-accent, #2de2b3);
+  box-shadow:
+    0 0 8px var(--ritual-accent, #2de2b3),
+    0 0 14px color-mix(in srgb, var(--ritual-accent, #2de2b3) 65%, #ffffff 35%);
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform, opacity;
+  animation: spectralSparkRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes spectralSparkRise {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  65% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--spark-dx, 0px), var(--spark-dy, -26px), 0) scale(0.2);
+  }
+}
+
+/* Letter-by-Letter Mirror Overlay inside Inputs */
+.typing-mirror-host {
+  position: relative;
+  width: 100%;
+}
+
+input.typing-mirror-active {
+  color: transparent !important;
+  caret-color: var(--ritual-accent, #2de2b3);
+}
+
+input.typing-mirror-active::placeholder {
+  color: var(--text-muted);
+}
+
+input.typing-mirror-active.typing-mirror-paused {
+  color: var(--text-primary) !important;
+}
+
+.typing-mirror {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  z-index: 2;
+}
+
+input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
+  opacity: 0;
+}
+
+.typing-mirror-inner {
+  display: inline-block;
+  white-space: pre;
+  will-change: transform;
+}
+
+.typed-char {
+  display: inline-block;
+  color: var(--text-primary);
+}
+
+.typed-char.char-enter {
+  animation: spectralCharIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes spectralCharIn {
+  0% {
+    opacity: 0;
+    transform: translateY(5px) scale(1.22);
+    color: var(--ritual-accent, #2de2b3);
+    text-shadow: 0 0 12px var(--ritual-accent, #2de2b3);
+  }
+  55% {
+    opacity: 1;
+    color: color-mix(in srgb, var(--ritual-accent, #2de2b3) 55%, #ffffff 45%);
+    text-shadow: 0 0 8px color-mix(in srgb, var(--ritual-accent, #2de2b3) 65%, transparent);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    color: var(--text-primary);
+    text-shadow: none;
+  }
+}
+
+.lantern-wrap.typing-flicker .lantern-halo {
+  filter: brightness(1.16);
+  transition: filter 0.18s ease;
+}
+
 /* Reduced Motion Accessibility Polish */
 @media (prefers-reduced-motion: reduce) {
   .lantern-wrap,
@@ -1551,8 +1737,21 @@ body.morde-event-active .morde-realm-mist {
   .morde-bg-glimpse,
   .morde-realm-mist::before,
   .morde-realm-mist::after,
-  .tribute-fab-icon {
+  .tribute-fab-icon,
+  .input-wrap.typing-pulse,
+  .secondary-input.typing-pulse,
+  .typing-spark,
+  .typed-char.char-enter {
     animation: none !important;
+  }
+
+  .typing-spark,
+  .typing-mirror {
+    display: none !important;
+  }
+
+  input.typing-mirror-active {
+    color: var(--text-primary) !important;
   }
 
   *,

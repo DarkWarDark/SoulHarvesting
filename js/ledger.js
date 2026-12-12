@@ -60,17 +60,52 @@
 
   LedgerController.prototype.getTotalReaps = function () {
     return this.souls.reduce(function (acc, item) {
-      return acc + (item.count || 1);
+      return acc + (typeof item.count === 'number' ? item.count : 1);
     }, 0);
   };
+
+  function resolveLedgerRitual(ritualId) {
+    if (ritualId === 'karthus_requiem') {
+      var kCfg = ns.KARTHUS_EVENT || {};
+      return {
+        id: 'karthus_requiem',
+        name: 'Requiem',
+        shortLabel: 'Requiem',
+        accent: kCfg.accent || '#16804a',
+        verdict: kCfg.verdict || 'REQUIEM DETONATED \u00B7 +3 SOULS',
+        calmQuote:
+          (kCfg.calmQuotes && kCfg.calmQuotes[0]) ||
+          'The Deathsinger answered your tilt with a triple harvest (+3 Souls).',
+      };
+    }
+    if (ritualId === 'kalista_save') {
+      var kalCfg = ns.KALISTA_EVENT || {};
+      return {
+        id: 'kalista_save',
+        name: "Fate's Call",
+        shortLabel: "Fate's Call",
+        accent: kalCfg.accent || '#17c3d1',
+        verdict: 'REAPING PREVENTED BY KALISTA',
+        calmQuote:
+          (kalCfg.quips && kalCfg.quips[0]) ||
+          'Kalista pulled this Oathsworn soul beyond your reach for 12 hours.',
+      };
+    }
+    return (
+      (ns.RITUALS || []).find(function (r) {
+        return r.id === ritualId;
+      }) || ns.RITUALS[0]
+    );
+  }
 
   function soulKey(name) {
     var id = ns.normalizeRiotId ? ns.normalizeRiotId(name) : null;
     return id ? id.key : String(name).trim().toLowerCase();
   }
 
-  LedgerController.prototype.record = function (name, ritualId, offense, region, tiltLevel) {
+  LedgerController.prototype.record = function (name, ritualId, offense, region, tiltLevel, bonusCount) {
     var normalized = soulKey(name);
+    var addCount = typeof bonusCount === 'number' && bonusCount >= 0 ? Math.floor(bonusCount) : 1;
     var existingIdx = -1;
     for (var i = 0; i < this.souls.length; i++) {
       if (soulKey(this.souls[i].name) === normalized) {
@@ -91,7 +126,7 @@
         offense: offense || existing.offense,
         region: region || existing.region || null,
         tiltLevel: safeTilt || existing.tiltLevel || 7,
-        count: (existing.count || 1) + 1,
+        count: (typeof existing.count === 'number' ? existing.count : 1) + addCount,
         lastReapedAt: Date.now(),
       });
     } else {
@@ -102,7 +137,7 @@
         offense: offense || '',
         region: region || null,
         tiltLevel: safeTilt || 7,
-        count: 1,
+        count: addCount,
         lastReapedAt: Date.now(),
       });
     }
@@ -169,10 +204,7 @@
   };
 
   LedgerController.prototype.buildExportPayload = function (entry) {
-    var ritualMeta =
-      ns.RITUALS.find(function (r) {
-        return r.id === entry.ritualId;
-      }) || ns.RITUALS[0];
+    var ritualMeta = resolveLedgerRitual(entry.ritualId);
     var tiltLevel = entry.tiltLevel || 7;
     var tiltMeta = ns.getTiltMeta ? ns.getTiltMeta(tiltLevel) : { level: tiltLevel, label: 'Tilted', tier: 'high' };
     var reaperRiotId =
@@ -223,13 +255,14 @@
 
     listEl.innerHTML = filtered
       .map(function (entry) {
-        var ritualMeta =
-          ns.RITUALS.find(function (r) {
-            return r.id === entry.ritualId;
-          }) || ns.RITUALS[0];
+        var ritualMeta = resolveLedgerRitual(entry.ritualId);
 
         var repeatBadge =
-          entry.count > 1 ? '<span class="repeat-badge">&times;' + entry.count + '</span>' : '';
+          entry.ritualId === 'kalista_save' && (!entry.count || entry.count === 0)
+            ? '<span class="repeat-badge">Saved</span>'
+            : entry.count > 1
+              ? '<span class="repeat-badge">&times;' + entry.count + '</span>'
+              : '';
         var offenseHtml = entry.offense
           ? '<span class="offense-note">' + ns.escapeHtml(entry.offense) + '</span>'
           : '';

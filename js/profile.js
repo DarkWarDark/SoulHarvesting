@@ -1,7 +1,9 @@
 (function (ns) {
   'use strict';
 
-  var PROFILE_STORAGE_KEY = 'soul_harvester_profile_v1';
+  var SESSION_STORAGE_KEY = 'soul_harvester_account_session_v2';
+  var LOCAL_ACCOUNTS_KEY = 'soul_harvester_local_accounts_v1';
+  var USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,18}$/;
 
   function formatRelativeTime(ts) {
     var diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
@@ -13,10 +15,10 @@
     return Math.floor(diffHr / 24) + 'd ago';
   }
 
-  function getInitials(gameName) {
-    var clean = String(gameName || '').trim();
+  function getInitials(name) {
+    var clean = String(name || '').trim();
     if (!clean) return '?';
-    var parts = clean.split(/\s+/);
+    var parts = clean.split(/[\s_-]+/).filter(Boolean);
     if (parts.length >= 2) {
       return (parts[0][0] + parts[1][0]).toUpperCase();
     }
@@ -24,6 +26,13 @@
   }
 
   function findRitual(ritualId) {
+    if (ritualId === 'karthus_requiem') {
+      return {
+        id: 'karthus_requiem',
+        shortLabel: 'Requiem',
+        accent: (ns.KARTHUS_EVENT && ns.KARTHUS_EVENT.accent) || '#16804a',
+      };
+    }
     return (
       (ns.RITUALS || []).find(function (r) {
         return r.id === ritualId;
@@ -31,107 +40,103 @@
     );
   }
 
-  function computeRivalryStats(profileKey, incoming, outgoing) {
-    var inByReaper = {};
-    var outByTarget = {};
+  function countHarvestedSouls(events) {
+    if (!Array.isArray(events)) return 0;
+    return events.reduce(function (sum, ev) {
+      if (!ev) return sum;
+      var bonus = Number(ev.bonusSouls);
+      if (bonus >= 1 && bonus <= 3) return sum + Math.floor(bonus);
+      return sum + (ev.ritualId === 'karthus_requiem' ? 3 : 1);
+    }, 0);
+  }
 
-    incoming.forEach(function (ev) {
-      if (!ev || !ev.reaperKey || ev.reaperKey === profileKey) return;
-      if (!inByReaper[ev.reaperKey]) {
-        inByReaper[ev.reaperKey] = {
-          key: ev.reaperKey,
-          riotId: ev.reaperRiotId || ev.reaperKey,
-          region: ev.reaperRegion || null,
-          count: 0,
-          lastAt: 0,
-          lastCrime: '',
-        };
-      }
-      var bucket = inByReaper[ev.reaperKey];
-      bucket.count += 1;
-      if ((ev.timestamp || 0) >= bucket.lastAt) {
-        bucket.lastAt = ev.timestamp || 0;
-        bucket.riotId = ev.reaperRiotId || bucket.riotId;
-        bucket.region = ev.reaperRegion || bucket.region;
-        bucket.lastCrime = ev.crime || bucket.lastCrime;
-      }
-    });
+  function canUseRemoteAuth() {
+    if (typeof fetch !== 'function') return false;
+    if (typeof window === 'undefined' || !window.location) return false;
+    return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+  }
 
-    outgoing.forEach(function (ev) {
-      if (!ev || !ev.targetKey || ev.targetKey === profileKey) return;
-      if (!outByTarget[ev.targetKey]) {
-        outByTarget[ev.targetKey] = {
-          key: ev.targetKey,
-          riotId: ev.targetRiotId || ev.targetKey,
-          region: ev.targetRegion || null,
-          count: 0,
-          lastAt: 0,
-        };
-      }
-      var bucket = outByTarget[ev.targetKey];
-      bucket.count += 1;
-      if ((ev.timestamp || 0) >= bucket.lastAt) {
-        bucket.lastAt = ev.timestamp || 0;
-        bucket.riotId = ev.targetRiotId || bucket.riotId;
-        bucket.region = ev.targetRegion || bucket.region;
-      }
-    });
+  function validateUsername(raw) {
+    var clean = String(raw || '').trim();
+    if (!clean) return { ok: false, message: 'Enter a username (3\u201318 characters).' };
+    if (clean.indexOf('#') >= 0) {
+      return {
+        ok: false,
+        message: 'Use a Sanctum username (letters, numbers, _ or -), not a Riot ID.',
+      };
+    }
+    if (!USERNAME_PATTERN.test(clean)) {
+      return {
+        ok: false,
+        message: 'Username must be 3\u201318 characters (letters, numbers, underscores, or hyphens).',
+      };
+    }
+    return { ok: true, username: clean, usernameKey: clean.toLowerCase() };
+  }
 
-    // Blood Feuds: mutual reaps
-    var feuds = [];
-    var feudKeySet = {};
-    Object.keys(inByReaper).forEach(function (otherKey) {
-      if (outByTarget[otherKey]) {
-        feudKeySet[otherKey] = true;
-        var inc = inByReaper[otherKey];
-        var out = outByTarget[otherKey];
-        feuds.push({
-          key: otherKey,
-          riotId: inc.riotId || out.riotId,
-          region: inc.region || out.region || null,
-          myCount: out.count,
-          theirCount: inc.count,
-          totalClash: out.count + inc.count,
-          lastAt: Math.max(inc.lastAt, out.lastAt),
-        });
-      }
-    });
+  function validatePassword(raw) {
+    var val = String(raw || '');
+    if (val.length < 6) {
+      return { ok: false, message: 'Password must be at least 6 characters.' };
+    }
+    if (val.length > 72) {
+      return { ok: false, message: 'Password must be 72 characters or fewer.' };
+    }
+    return { ok: true, password: val };
+  }
 
-    feuds.sort(function (a, b) {
-      if (b.totalClash !== a.totalClash) return b.totalClash - a.totalClash;
-      return b.lastAt - a.lastAt;
-    });
+  function simpleLocalHash(str) {
+    // Lightweight offline-only fallback hash (remote auth uses PBKDF2-SHA256 in /api/auth)
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  }
 
-    // Top Nemesis (reaped me the most)
-    var topNemesis = null;
-    Object.keys(inByReaper).forEach(function (k) {
-      var cand = inByReaper[k];
-      if (!topNemesis || cand.count > topNemesis.count || (cand.count === topNemesis.count && cand.lastAt > topNemesis.lastAt)) {
-        topNemesis = cand;
-      }
-    });
+  function readLocalAccounts() {
+    try {
+      var raw = localStorage.getItem(LOCAL_ACCOUNTS_KEY);
+      if (!raw) return {};
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_err) {
+      return {};
+    }
+  }
 
-    // Favorite Victim (reaped by me the most)
-    var favoriteVictim = null;
-    Object.keys(outByTarget).forEach(function (k) {
-      var cand = outByTarget[k];
-      if (!favoriteVictim || cand.count > favoriteVictim.count || (cand.count === favoriteVictim.count && cand.lastAt > favoriteVictim.lastAt)) {
-        favoriteVictim = cand;
-      }
-    });
+  function writeLocalAccounts(map) {
+    try {
+      localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(map));
+    } catch (_err) {
+      // ignore
+    }
+  }
 
+  function normalizeUser(raw) {
+    if (!raw || !raw.username) return null;
+    var username = String(raw.username).trim();
+    var usernameKey = String(raw.usernameKey || username).trim().toLowerCase();
     return {
-      feuds: feuds,
-      feudKeySet: feudKeySet,
-      incomingKeySet: inByReaper,
-      topNemesis: topNemesis,
-      favoriteVictim: favoriteVictim,
+      username: username,
+      usernameKey: usernameKey,
+      createdAt: raw.createdAt || Date.now(),
+      boundRiotId: raw.boundRiotId || null,
+      boundKey: raw.boundKey || null,
+      boundRegion: raw.boundRegion || null,
+      riotVerified: Boolean(raw.riotVerified),
+      // Compatibility aliases used by app.js / soulShield.js
+      key: raw.boundKey || null,
+      riotId: raw.boundRiotId || null,
+      region: raw.boundRegion || null,
     };
   }
 
   function ProfileController(options) {
     this.store = options.store;
     this.callbacks = options || {};
+    this.authEndpoint = '/api/auth';
     this.backdrop = document.getElementById('profile-backdrop');
     this.modal = document.getElementById('profile-modal');
     this.body = document.getElementById('profile-modal-body');
@@ -140,15 +145,17 @@
     this.navLabel = document.getElementById('profile-nav-label');
     this.navBadge = document.getElementById('profile-nav-badge');
 
-    this.profile = this.loadProfile();
-    this.activeTab = 'incoming';
+    this.profile = this.loadCachedProfile();
+    this.authMode = 'login'; // 'login' | 'register'
+    this.activeTab = 'alerts'; // 'alerts' | 'outgoing'
     this.loading = false;
+    this.submitting = false;
+    this.authScope = 'local';
     this.history = {
       incoming: [],
       outgoing: [],
       scope: 'local',
     };
-    this.stats = computeRivalryStats(this.profile ? this.profile.key : '', [], []);
 
     var self = this;
     if (this.navBtn) {
@@ -170,38 +177,73 @@
     }
 
     this.syncNavButton();
-    if (this.profile) {
-      this.refreshHistory();
-    }
+    this.restoreSession();
   }
 
-  ProfileController.prototype.loadProfile = function () {
+  ProfileController.prototype.loadCachedProfile = function () {
     try {
-      var raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+      var raw = localStorage.getItem(SESSION_STORAGE_KEY);
       if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      if (!parsed || !parsed.key || !parsed.riotId) return null;
-      return parsed;
+      return normalizeUser(JSON.parse(raw));
     } catch (_err) {
       return null;
     }
   };
 
-  ProfileController.prototype.saveProfile = function (profile) {
-    this.profile = profile;
+  ProfileController.prototype.saveProfile = function (user) {
+    this.profile = normalizeUser(user);
     try {
-      if (profile) {
-        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      if (this.profile) {
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(this.profile));
       } else {
-        localStorage.removeItem(PROFILE_STORAGE_KEY);
+        localStorage.removeItem(SESSION_STORAGE_KEY);
       }
     } catch (_err) {
       // ignore
     }
     this.syncNavButton();
     if (this.callbacks.onProfileChange) {
-      this.callbacks.onProfileChange(profile);
+      this.callbacks.onProfileChange(this.profile);
     }
+  };
+
+  ProfileController.prototype.restoreSession = function () {
+    var self = this;
+    if (!canUseRemoteAuth()) {
+      this.authScope = 'local';
+      if (this.profile) this.refreshHistory();
+      return Promise.resolve(this.profile);
+    }
+
+    return fetch(this.authEndpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+      .then(function (res) {
+        var ct = (res.headers && res.headers.get('content-type')) || '';
+        if (!res.ok || ct.toLowerCase().indexOf('application/json') < 0) {
+          throw new Error('Auth unavailable');
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        self.authScope = data && data.scope === 'global' ? 'global' : 'local';
+        if (data && data.authenticated && data.user) {
+          self.saveProfile(data.user);
+          self.refreshHistory();
+        } else if (self.authScope === 'global') {
+          self.saveProfile(null);
+        }
+        if (self.isOpen()) self.render();
+        return self.profile;
+      })
+      .catch(function () {
+        self.authScope = 'local';
+        if (self.profile) self.refreshHistory();
+        return self.profile;
+      });
   };
 
   ProfileController.prototype.getProfile = function () {
@@ -212,16 +254,12 @@
     return this.backdrop && !this.backdrop.classList.contains('hidden');
   };
 
-  ProfileController.prototype.isBloodFeudWith = function (otherKey) {
-    if (!this.profile || !otherKey) return false;
-    var k = String(otherKey).trim().toLowerCase();
-    return Boolean(this.stats.feudKeySet && this.stats.feudKeySet[k]);
+  ProfileController.prototype.isBloodFeudWith = function () {
+    return false;
   };
 
-  ProfileController.prototype.hasBeenReapedBy = function (otherKey) {
-    if (!this.profile || !otherKey) return false;
-    var k = String(otherKey).trim().toLowerCase();
-    return Boolean(this.stats.incomingKeySet && this.stats.incomingKeySet[k]);
+  ProfileController.prototype.hasBeenReapedBy = function () {
+    return false;
   };
 
   ProfileController.prototype.syncNavButton = function () {
@@ -229,7 +267,7 @@
     if (!this.profile) {
       this.navBtn.classList.remove('signed-in');
       this.navLabel.textContent = 'Sign In';
-      this.navBtn.title = 'Sign in with your Riot ID to track who reaped whom';
+      this.navBtn.title = 'Sign in or register a Sanctum account';
       if (this.navBadge) {
         this.navBadge.classList.add('hidden');
         this.navBadge.textContent = '';
@@ -238,15 +276,18 @@
     }
 
     this.navBtn.classList.add('signed-in');
-    this.navLabel.textContent = this.profile.riotId;
-    this.navBtn.title = 'Signed in as ' + this.profile.riotId + ' — open Sanctum Profile';
+    this.navLabel.textContent = this.profile.username;
+    this.navBtn.title = 'Signed in as ' + this.profile.username + ' \u2014 open Sanctum Account';
 
     if (this.navBadge) {
-      var incomingCount = this.history.incoming.length;
+      var incomingCount = this.profile.boundKey ? this.history.incoming.length : 0;
       if (incomingCount > 0) {
         this.navBadge.textContent = String(incomingCount > 99 ? '99+' : incomingCount);
         this.navBadge.classList.remove('hidden');
-        this.navBadge.title = incomingCount + (incomingCount === 1 ? ' reaper has' : ' reapers have') + ' claimed your soul';
+        this.navBadge.title =
+          'Your bound soul has been claimed ' +
+          incomingCount +
+          (incomingCount === 1 ? ' time' : ' times');
       } else {
         this.navBadge.classList.add('hidden');
         this.navBadge.textContent = '';
@@ -258,28 +299,29 @@
     var self = this;
     if (!this.profile || !this.store) {
       this.history = { incoming: [], outgoing: [], scope: 'local' };
-      this.stats = computeRivalryStats('', [], []);
       this.syncNavButton();
       return Promise.resolve(this.history);
     }
 
-    var activeKey = this.profile.key;
+    var accountKey = this.profile.usernameKey;
+    var boundKey = this.profile.boundKey || '';
     this.loading = true;
     if (this.isOpen()) this.render();
 
-    return this.store.getReapHistory(activeKey).then(function (data) {
-      if (!self.profile || self.profile.key !== activeKey) return data;
-      self.loading = false;
-      self.history = {
-        incoming: Array.isArray(data.incoming) ? data.incoming : [],
-        outgoing: Array.isArray(data.outgoing) ? data.outgoing : [],
-        scope: data.scope || 'local',
-      };
-      self.stats = computeRivalryStats(activeKey, self.history.incoming, self.history.outgoing);
-      self.syncNavButton();
-      if (self.isOpen()) self.render();
-      return self.history;
-    });
+    return this.store
+      .getReapHistory({ accountKey: accountKey, boundKey: boundKey })
+      .then(function (data) {
+        if (!self.profile || self.profile.usernameKey !== accountKey) return data;
+        self.loading = false;
+        self.history = {
+          incoming: boundKey && Array.isArray(data.incoming) ? data.incoming : [],
+          outgoing: Array.isArray(data.outgoing) ? data.outgoing : [],
+          scope: data.scope || 'local',
+        };
+        self.syncNavButton();
+        if (self.isOpen()) self.render();
+        return self.history;
+      });
   };
 
   ProfileController.prototype.recordHarvest = function (payload) {
@@ -288,14 +330,13 @@
     var p = this.profile;
     return this.store
       .recordReapEvent({
-        reaperKey: p ? p.key : null,
-        reaperRiotId: p ? p.riotId : null,
-        reaperRegion: p ? p.region : null,
+        accountKey: p ? p.usernameKey : null,
         targetKey: payload.targetKey,
         targetRiotId: payload.targetRiotId,
         targetRegion: payload.targetRegion || null,
         ritualId: payload.ritualId || 'lantern',
         crime: payload.crime || '',
+        bonusSouls: payload.bonusSouls || (payload.ritualId === 'karthus_requiem' ? 3 : 1),
         timestamp: payload.timestamp || Date.now(),
       })
       .then(function () {
@@ -305,40 +346,131 @@
       });
   };
 
-  ProfileController.prototype.signIn = function (rawRiotId, regionId) {
-    var validation = ns.validateRiotId(rawRiotId);
-    if (!validation.ok) {
-      return { ok: false, message: validation.message };
-    }
-    if (!validation.id.hasTag) {
-      return {
-        ok: false,
-        message: 'Include your #TAG (e.g. YourName#EUW) so other reapers can match your exact Riot ID.',
+  ProfileController.prototype.localAuth = function (action, username, password) {
+    var accounts = readLocalAccounts();
+    var uKey = username.toLowerCase();
+    var pwHash = simpleLocalHash(uKey + '::' + password);
+
+    if (action === 'register') {
+      if (accounts[uKey]) {
+        return { ok: false, message: 'That username is already claimed locally.' };
+      }
+      var newUser = {
+        username: username,
+        usernameKey: uKey,
+        pwHash: pwHash,
+        createdAt: Date.now(),
+        boundRiotId: null,
+        boundKey: null,
+        boundRegion: null,
+        riotVerified: false,
       };
+      accounts[uKey] = newUser;
+      writeLocalAccounts(accounts);
+      this.authScope = 'local';
+      this.saveProfile(newUser);
+      this.activeTab = 'alerts';
+      this.refreshHistory();
+      this.render();
+      return { ok: true, user: this.profile };
     }
 
-    var safeRegion = ns.getRegion(regionId) ? ns.getRegion(regionId).id : ns.DEFAULT_REGION;
-    var profile = {
-      key: validation.id.key,
-      riotId: validation.id.display,
-      gameName: validation.id.gameName,
-      tag: validation.id.tag,
-      region: safeRegion,
-      signedInAt: Date.now(),
-    };
-
-    this.saveProfile(profile);
-    this.activeTab = 'incoming';
+    var existing = accounts[uKey];
+    if (!existing || existing.pwHash !== pwHash) {
+      return { ok: false, message: 'Invalid username or password.' };
+    }
+    this.authScope = 'local';
+    this.saveProfile(existing);
+    this.activeTab = 'alerts';
     this.refreshHistory();
     this.render();
-    return { ok: true, profile: profile };
+    return { ok: true, user: this.profile };
+  };
+
+  ProfileController.prototype.submitAuth = function (action, rawUsername, rawPassword, rawConfirm) {
+    var self = this;
+    var uCheck = validateUsername(rawUsername);
+    if (!uCheck.ok) return Promise.resolve({ ok: false, message: uCheck.message });
+    var pCheck = validatePassword(rawPassword);
+    if (!pCheck.ok) return Promise.resolve({ ok: false, message: pCheck.message });
+
+    if (action === 'register' && rawConfirm !== undefined && rawConfirm !== rawPassword) {
+      return Promise.resolve({ ok: false, message: 'Passwords do not match.' });
+    }
+
+    if (!canUseRemoteAuth()) {
+      return Promise.resolve(this.localAuth(action, uCheck.username, pCheck.password));
+    }
+
+    return fetch(this.authEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        action: action,
+        username: uCheck.username,
+        password: pCheck.password,
+      }),
+      cache: 'no-store',
+    })
+      .then(function (res) {
+        var ct = (res.headers && res.headers.get('content-type')) || '';
+        if (res.status === 503 || res.status === 404 || ct.toLowerCase().indexOf('application/json') < 0) {
+          return { _fallbackLocal: true };
+        }
+        return res.json().then(function (data) {
+          return { status: res.status, ok: res.ok, data: data };
+        });
+      })
+      .then(function (result) {
+        if (result._fallbackLocal) {
+          return self.localAuth(action, uCheck.username, pCheck.password);
+        }
+        if (!result.ok || !result.data || !result.data.user) {
+          return {
+            ok: false,
+            message:
+              (result.data && result.data.message) ||
+              (action === 'register' ? 'Could not create account.' : 'Invalid username or password.'),
+          };
+        }
+        self.authScope = 'global';
+        self.saveProfile(result.data.user);
+        self.activeTab = 'alerts';
+        self.refreshHistory();
+        self.render();
+        return { ok: true, user: self.profile };
+      })
+      .catch(function () {
+        return self.localAuth(action, uCheck.username, pCheck.password);
+      });
   };
 
   ProfileController.prototype.signOut = function () {
-    this.saveProfile(null);
-    this.history = { incoming: [], outgoing: [], scope: 'local' };
-    this.stats = computeRivalryStats('', [], []);
-    this.render();
+    var self = this;
+    var finish = function () {
+      self.saveProfile(null);
+      self.history = { incoming: [], outgoing: [], scope: 'local' };
+      self.authMode = 'login';
+      self.render();
+    };
+
+    if (!canUseRemoteAuth() || this.authScope !== 'global') {
+      finish();
+      return;
+    }
+
+    fetch(this.authEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ action: 'logout' }),
+      cache: 'no-store',
+    })
+      .catch(function () {
+        // ignore network errors on logout
+      })
+      .then(finish);
   };
 
   ProfileController.prototype.open = function () {
@@ -354,7 +486,7 @@
     } else {
       this.render();
       setTimeout(function () {
-        var input = document.getElementById('profile-riotid-input');
+        var input = document.getElementById('profile-username-input');
         if (input) input.focus();
       }, 60);
     }
@@ -374,27 +506,20 @@
     }
   };
 
-  ProfileController.prototype.triggerReapBack = function (riotId, region, isRevenge) {
+  ProfileController.prototype.triggerBindTarget = function (riotId, region) {
     this.close();
     if (this.callbacks.onReapTarget) {
       this.callbacks.onReapTarget({
         riotId: riotId,
         region: region || null,
-        offense: isRevenge ? 'Revenge for reaping my soul' : '',
+        offense: '',
       });
     }
   };
 
   ProfileController.prototype.renderSignInView = function () {
     var self = this;
-    var defaultRegion = (this.callbacks.getCurrentRegion && this.callbacks.getCurrentRegion()) || ns.DEFAULT_REGION;
-    var regionOptions = ns.REGIONS.map(function (r) {
-      return (
-        '<option value="' + r.id + '"' + (r.id === defaultRegion ? ' selected' : '') + '>' +
-        ns.escapeHtml(r.label) +
-        '</option>'
-      );
-    }).join('');
+    var isRegister = this.authMode === 'register';
 
     this.body.innerHTML =
       '<div class="profile-signin-card">' +
@@ -402,68 +527,113 @@
       '    <div class="profile-sigil-orb" aria-hidden="true">' +
       '      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' +
       '    </div>' +
-      '    <h4>Bind Your Riot ID to the Sanctum</h4>' +
-      '    <p>No password or Riot OAuth required. Claim your Riot ID so the lantern memorizes who reaped whom, alerts you when someone claims your soul, and signs your harvest receipts.</p>' +
+      '    <h4>' + (isRegister ? 'Create a Sanctum Account' : 'Sign In to the Sanctum') + '</h4>' +
+      '    <p>' +
+      (isRegister
+        ? 'Claim a Sanctum username to climb the Daily Top Reapers board and prepare your account for Riot ID binding.'
+        : 'Sign in with your Sanctum username to track your harvests on the Daily Leaderboard and check Soul Alerts.') +
+      '    </p>' +
       '  </div>' +
-      '  <form id="profile-signin-form" class="profile-signin-form" novalidate>' +
-      '    <label for="profile-riotid-input">Your Riot ID &amp; Server</label>' +
-      '    <div class="riot-id-row">' +
-      '      <div class="input-wrap" id="profile-input-wrap">' +
-      '        <input id="profile-riotid-input" type="text" maxlength="42" placeholder="e.g. YourName#EUW" autocomplete="off" spellcheck="false" />' +
+      '  <div class="profile-tabs auth-mode-tabs" role="tablist">' +
+      '    <button type="button" role="tab" class="profile-tab' + (!isRegister ? ' active' : '') + '" data-auth-mode="login" aria-selected="' + (!isRegister) + '"><span>Sign In</span></button>' +
+      '    <button type="button" role="tab" class="profile-tab' + (isRegister ? ' active' : '') + '" data-auth-mode="register" aria-selected="' + isRegister + '"><span>Register</span></button>' +
+      '  </div>' +
+      '  <form id="profile-auth-form" class="profile-signin-form" novalidate>' +
+      '    <div class="auth-field">' +
+      '      <label for="profile-username-input">Sanctum Username</label>' +
+      '      <div class="input-wrap" id="profile-username-wrap">' +
+      '        <input id="profile-username-input" type="text" maxlength="18" placeholder="e.g. MistWarden" autocomplete="username" spellcheck="false" />' +
       '      </div>' +
-      '      <select id="profile-region-select" class="region-select" aria-label="Your server region">' +
-      regionOptions +
-      '      </select>' +
       '    </div>' +
-      '    <p id="profile-signin-error" class="form-feedback hidden" role="alert"></p>' +
-      '    <button type="submit" class="btn-primary profile-submit-btn">' +
+      '    <div class="auth-field">' +
+      '      <label for="profile-password-input">Password</label>' +
+      '      <div class="input-wrap" id="profile-password-wrap">' +
+      '        <input id="profile-password-input" type="password" maxlength="72" placeholder="At least 6 characters" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" />' +
+      '      </div>' +
+      '    </div>' +
+      (isRegister
+        ? '    <div class="auth-field">' +
+          '      <label for="profile-confirm-input">Confirm Password</label>' +
+          '      <div class="input-wrap" id="profile-confirm-wrap">' +
+          '        <input id="profile-confirm-input" type="password" maxlength="72" placeholder="Repeat your password" autocomplete="new-password" />' +
+          '      </div>' +
+          '    </div>'
+        : '') +
+      '    <p id="profile-auth-error" class="form-feedback hidden" role="alert"></p>' +
+      '    <button type="submit" id="profile-auth-submit" class="btn-primary profile-submit-btn">' +
       '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>' +
-      '      <span>Enter the Sanctum</span>' +
+      '      <span>' + (isRegister ? 'Create Account' : 'Enter the Sanctum') + '</span>' +
       '    </button>' +
       '  </form>' +
       '  <ul class="profile-perks">' +
-      '    <li><strong>Who Reaped Me:</strong> See every summoner who dragged your soul into the mist &amp; strike back in 1 click.</li>' +
-      '    <li><strong>Blood Feuds:</strong> Mutual reaps unlock rivalry scorecards &amp; crimson feud badges.</li>' +
-      '    <li><strong>Signed Receipts:</strong> Your Riot ID appears on Vault lookups, wards, and Discord receipts.</li>' +
+      '    <li><strong>Daily Leaderboard:</strong> Your Sanctum username climbs the Top 10 Harvesters board &mdash; never your Riot ID.</li>' +
+      '    <li><strong>Anonymous Soul Alerts:</strong> Once Riot API binding goes live, link your summoner to get private alerts if your soul is sealed (reapers always stay anonymous).</li>' +
+      '    <li><strong>Personal Harvest Log:</strong> Track your Reaper Rank and past rituals across sessions.</li>' +
       '  </ul>' +
       '</div>';
 
-    var form = document.getElementById('profile-signin-form');
-    var input = document.getElementById('profile-riotid-input');
-    var inputWrap = document.getElementById('profile-input-wrap');
-    var regionSel = document.getElementById('profile-region-select');
-    var errEl = document.getElementById('profile-signin-error');
-
-    if (input && regionSel) {
-      input.addEventListener('input', function () {
-        if (errEl) errEl.classList.add('hidden');
-        var parsed = ns.normalizeRiotId(input.value);
-        if (parsed && parsed.tag) {
-          var guessed = ns.guessRegionFromTag(parsed.tag);
-          if (guessed) regionSel.value = guessed;
+    this.body.querySelectorAll('[data-auth-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var nextMode = btn.getAttribute('data-auth-mode');
+        if (nextMode && nextMode !== self.authMode) {
+          self.authMode = nextMode;
+          self.renderSignInView();
+          setTimeout(function () {
+            var input = document.getElementById('profile-username-input');
+            if (input) input.focus();
+          }, 40);
         }
       });
-    }
+    });
+
+    var form = document.getElementById('profile-auth-form');
+    var userInput = document.getElementById('profile-username-input');
+    var userWrap = document.getElementById('profile-username-wrap');
+    var passInput = document.getElementById('profile-password-input');
+    var confirmInput = document.getElementById('profile-confirm-input');
+    var submitBtn = document.getElementById('profile-auth-submit');
+    var errEl = document.getElementById('profile-auth-error');
+
+    [userInput, passInput, confirmInput].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        if (errEl) errEl.classList.add('hidden');
+      });
+    });
 
     if (form) {
       form.addEventListener('submit', function (e) {
         e.preventDefault();
-        var res = self.signIn(input.value, regionSel.value);
-        if (!res.ok) {
-          if (errEl) {
-            errEl.textContent = res.message;
-            errEl.className = 'form-feedback error';
-          }
-          if (inputWrap) {
-            inputWrap.classList.remove('shake');
-            void inputWrap.offsetWidth;
-            inputWrap.classList.add('shake');
-            setTimeout(function () {
-              inputWrap.classList.remove('shake');
-            }, 420);
-          }
-          if (input) input.focus();
-        }
+        if (self.submitting) return;
+        self.submitting = true;
+        if (submitBtn) submitBtn.disabled = true;
+
+        self
+          .submitAuth(
+            isRegister ? 'register' : 'login',
+            userInput ? userInput.value : '',
+            passInput ? passInput.value : '',
+            confirmInput ? confirmInput.value : undefined
+          )
+          .then(function (res) {
+            self.submitting = false;
+            if (submitBtn) submitBtn.disabled = false;
+            if (!res || !res.ok) {
+              if (errEl) {
+                errEl.textContent = (res && res.message) || 'Authentication failed.';
+                errEl.className = 'form-feedback error';
+              }
+              if (userWrap) {
+                userWrap.classList.remove('shake');
+                void userWrap.offsetWidth;
+                userWrap.classList.add('shake');
+                setTimeout(function () {
+                  userWrap.classList.remove('shake');
+                }, 420);
+              }
+              if (userInput) userInput.focus();
+            }
+          });
       });
     }
   };
@@ -472,18 +642,26 @@
     var p = this.profile;
     var incoming = this.history.incoming;
     var outgoing = this.history.outgoing;
-    var feuds = this.stats.feuds;
 
     if (this.loading && incoming.length === 0 && outgoing.length === 0) {
       return '<div class="profile-empty"><p>Consulting the Black Mist&hellip;</p></div>';
     }
 
-    if (this.activeTab === 'incoming') {
+    if (this.activeTab === 'alerts') {
+      if (!p.boundRiotId) {
+        return (
+          '<div class="profile-empty">' +
+          '  <p>No League account bound yet.</p>' +
+          '  <span>Once Riot API verification is enabled, bind your Riot ID above to receive private, anonymous alerts whenever your soul is sealed in the lantern.</span>' +
+          '</div>'
+        );
+      }
+
       if (incoming.length === 0) {
         return (
           '<div class="profile-empty">' +
           '  <p>Your soul walks untouched.</p>' +
-          '  <span>No summoner has harvested <strong>' + ns.escapeHtml(p.riotId) + '</strong> yet. Play a few ranked games and check back.</span>' +
+          '  <span>No one has sealed <strong>' + ns.escapeHtml(p.boundRiotId) + '</strong> yet. Alerts here stay strictly anonymous &mdash; reapers are never named.</span>' +
           '</div>'
         );
       }
@@ -493,144 +671,71 @@
         incoming
           .map(function (ev) {
             var ritual = findRitual(ev.ritualId);
-            var isAnon = !ev.reaperRiotId;
-            var reaperName = isAnon ? 'Anonymous Reaper' : ev.reaperRiotId;
-            var regionMeta = ns.getRegion(ev.reaperRegion);
-            var isFeud = !isAnon && this.isBloodFeudWith(ev.reaperKey);
-            var opggHtml = !isAnon && regionMeta ? ns.opggButtonHtml(regionMeta.id, ev.reaperRiotId) : '';
-            var reapBackBtn = !isAnon
-              ? '<button type="button" class="mini-btn revenge-btn" data-reap-back="' +
-                ns.escapeHtml(ev.reaperRiotId) +
-                '" data-region="' +
-                ns.escapeHtml(ev.reaperRegion || '') +
-                '">' +
-                '  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>' +
-                '  <span>Reap Back</span>' +
-                '</button>'
-              : '';
-
-            return (
-              '<div class="profile-event-item' + (isFeud ? ' is-feud' : '') + '" style="--item-accent:' + ritual.accent + '">' +
-              '  <div class="profile-event-top">' +
-              '    <div class="profile-event-who">' +
-              '      <span class="ledger-name">' + ns.escapeHtml(reaperName) + '</span>' +
-              (regionMeta ? '<span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>' : '') +
-              (isFeud ? '<span class="feud-badge">Blood Feud</span>' : '') +
-              '    </div>' +
-              '    <span class="time-ago">' + formatRelativeTime(ev.timestamp) + '</span>' +
-              '  </div>' +
-              '  <div class="ledger-meta">' +
-              '    <span class="ritual-pill">' + ns.escapeHtml(ritual.shortLabel) + '</span>' +
-              (ev.crime ? '<span class="offense-note">&ldquo;' + ns.escapeHtml(ev.crime) + '&rdquo;</span>' : '<span class="muted">No crime logged</span>') +
-              '  </div>' +
-              (reapBackBtn || opggHtml
-                ? '  <div class="ledger-actions">' + reapBackBtn + opggHtml + '</div>'
-                : '') +
-              '</div>'
-            );
-          }, this)
-          .join('') +
-        '</div>'
-      );
-    }
-
-    if (this.activeTab === 'outgoing') {
-      if (outgoing.length === 0) {
-        return (
-          '<div class="profile-empty">' +
-          '  <p>No souls claimed under this Riot ID yet.</p>' +
-          '  <span>Harvest a teammate on the altar while signed in and your victims will be recorded here.</span>' +
-          '</div>'
-        );
-      }
-
-      return (
-        '<div class="profile-event-list">' +
-        outgoing
-          .map(function (ev) {
-            var ritual = findRitual(ev.ritualId);
             var regionMeta = ns.getRegion(ev.targetRegion);
-            var isFeud = this.isBloodFeudWith(ev.targetKey);
-            var opggHtml = regionMeta ? ns.opggButtonHtml(regionMeta.id, ev.targetRiotId) : '';
-
             return (
-              '<div class="profile-event-item' + (isFeud ? ' is-feud' : '') + '" style="--item-accent:' + ritual.accent + '">' +
+              '<div class="profile-event-item" style="--item-accent:' + ritual.accent + '">' +
               '  <div class="profile-event-top">' +
               '    <div class="profile-event-who">' +
-              '      <span class="ledger-name">' + ns.escapeHtml(ev.targetRiotId) + '</span>' +
+              '      <span class="ledger-name">Your soul was sealed</span>' +
               (regionMeta ? '<span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>' : '') +
-              (isFeud ? '<span class="feud-badge">Blood Feud</span>' : '') +
               '    </div>' +
               '    <span class="time-ago">' + formatRelativeTime(ev.timestamp) + '</span>' +
               '  </div>' +
               '  <div class="ledger-meta">' +
               '    <span class="ritual-pill">' + ns.escapeHtml(ritual.shortLabel) + '</span>' +
-              (ev.crime ? '<span class="offense-note">&ldquo;' + ns.escapeHtml(ev.crime) + '&rdquo;</span>' : '<span class="muted">No crime logged</span>') +
-              '  </div>' +
-              '  <div class="ledger-actions">' +
-              '    <button type="button" class="mini-btn accent" data-reap-again="' +
-              ns.escapeHtml(ev.targetRiotId) +
-              '" data-region="' +
-              ns.escapeHtml(ev.targetRegion || '') +
-              '">' +
-              '      <span>Bind to Altar</span>' +
-              '    </button>' +
-              opggHtml +
+              (ev.crime
+                ? '<span class="offense-note">&ldquo;' + ns.escapeHtml(ev.crime) + '&rdquo;</span>'
+                : '<span class="muted">An anonymous warden claimed your soul</span>') +
               '  </div>' +
               '</div>'
             );
-          }, this)
+          })
           .join('') +
         '</div>'
       );
     }
 
-    // Feuds tab
-    if (feuds.length === 0) {
+    // Outgoing harvests tab
+    if (outgoing.length === 0) {
       return (
         '<div class="profile-empty">' +
-        '  <p>No Blood Feuds yet.</p>' +
-        '  <span>When you and another summoner reap each other&rsquo;s souls, your mutual rivalry scorecard appears here.</span>' +
+        '  <p>No souls claimed under this account yet.</p>' +
+        '  <span>Harvest a soul on the altar while signed in and your rituals will appear here and count toward the Daily Leaderboard.</span>' +
         '</div>'
       );
     }
 
     return (
       '<div class="profile-event-list">' +
-      feuds
-        .map(function (feud) {
-          var regionMeta = ns.getRegion(feud.region);
-          var opggHtml = regionMeta ? ns.opggButtonHtml(regionMeta.id, feud.riotId) : '';
-          var verdict =
-            feud.myCount > feud.theirCount
-              ? 'You lead'
-              : feud.myCount < feud.theirCount
-                ? 'They lead'
-                : 'Dead even';
-
+      outgoing
+        .map(function (ev) {
+          var ritual = findRitual(ev.ritualId);
+          var regionMeta = ns.getRegion(ev.targetRegion);
+          var soulsAdded = Number(ev.bonusSouls) || (ev.ritualId === 'karthus_requiem' ? 3 : 1);
           return (
-            '<div class="profile-event-item is-feud">' +
+            '<div class="profile-event-item" style="--item-accent:' + ritual.accent + '">' +
             '  <div class="profile-event-top">' +
             '    <div class="profile-event-who">' +
-            '      <span class="ledger-name">' + ns.escapeHtml(feud.riotId) + '</span>' +
+            '      <span class="ledger-name">' + ns.escapeHtml(ev.targetRiotId) + '</span>' +
             (regionMeta ? '<span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>' : '') +
-            '      <span class="feud-badge">Blood Feud</span>' +
+            (soulsAdded > 1 ? '<span class="region-tag">+' + soulsAdded + ' Souls</span>' : '') +
             '    </div>' +
-            '    <span class="time-ago">' + formatRelativeTime(feud.lastAt) + '</span>' +
+            '    <span class="time-ago">' + formatRelativeTime(ev.timestamp) + '</span>' +
             '  </div>' +
-            '  <div class="feud-score-row">' +
-            '    <span class="feud-score">You <strong>' + feud.myCount + '</strong> &mdash; <strong>' + feud.theirCount + '</strong> Them</span>' +
-            '    <span class="feud-verdict">' + verdict + '</span>' +
+            '  <div class="ledger-meta">' +
+            '    <span class="ritual-pill">' + ns.escapeHtml(ritual.shortLabel) + '</span>' +
+            (ev.crime
+              ? '<span class="offense-note">&ldquo;' + ns.escapeHtml(ev.crime) + '&rdquo;</span>'
+              : '<span class="muted">No message logged</span>') +
             '  </div>' +
             '  <div class="ledger-actions">' +
-            '    <button type="button" class="mini-btn revenge-btn" data-reap-back="' +
-            ns.escapeHtml(feud.riotId) +
+            '    <button type="button" class="mini-btn accent" data-reap-again="' +
+            ns.escapeHtml(ev.targetRiotId) +
             '" data-region="' +
-            ns.escapeHtml(feud.region || '') +
+            ns.escapeHtml(ev.targetRegion || '') +
             '">' +
-            '      <span>Strike Back</span>' +
+            '      <span>Bind to Altar</span>' +
             '    </button>' +
-            opggHtml +
             '  </div>' +
             '</div>'
           );
@@ -643,23 +748,37 @@
   ProfileController.prototype.renderSignedInView = function () {
     var self = this;
     var p = this.profile;
-    var regionMeta = ns.getRegion(p.region);
-    var rank = ns.getReaperRank ? ns.getReaperRank(this.history.outgoing.length) : { title: 'Soul Reaper', tier: 'warden' };
-    var isGlobal = this.history.scope === 'global';
-    var opggHtml = regionMeta ? ns.opggButtonHtml(regionMeta.id, p.riotId, 'mini-btn opgg-btn') : '';
-    var nemesis = this.stats.topNemesis;
-    var nemesisHtml = nemesis
-      ? '<span class="stat-nemesis-name" title="' + ns.escapeHtml(nemesis.riotId) + '">' + ns.escapeHtml(nemesis.riotId) + '</span>'
-      : '<span class="muted">None yet</span>';
+    var totalHarvestedSouls = countHarvestedSouls(this.history.outgoing);
+    var rank = ns.getReaperRank
+      ? ns.getReaperRank(totalHarvestedSouls)
+      : { title: 'Soul Reaper', tier: 'warden' };
+    var incomingCount = p.boundKey ? this.history.incoming.length : 0;
+
+    var riotBindCard = p.boundRiotId
+      ? '<div class="riot-bind-card is-bound">' +
+        '  <div class="riot-bind-info">' +
+        '    <span class="riot-bind-eyebrow">VERIFIED RIOT ID</span>' +
+        '    <strong>' + ns.escapeHtml(p.boundRiotId) + '</strong>' +
+        '    <span class="riot-bind-note">Private anonymous Soul Alerts are active for this account.</span>' +
+        '  </div>' +
+        '  <span class="status-chip shielded">Bound</span>' +
+        '</div>'
+      : '<div class="riot-bind-card">' +
+        '  <div class="riot-bind-info">' +
+        '    <span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span>' +
+        '    <strong>Bind Riot ID via Riot API</strong>' +
+        '    <span class="riot-bind-note">Coming soon &mdash; verify your summoner once our Riot API key is live to receive private alerts if your soul is sealed (reapers stay anonymous).</span>' +
+        '  </div>' +
+        '  <span class="status-chip soon">Coming Soon</span>' +
+        '</div>';
 
     this.body.innerHTML =
       '<div class="profile-identity-banner">' +
       '  <div class="profile-id-left">' +
-      '    <div class="profile-avatar" aria-hidden="true">' + ns.escapeHtml(getInitials(p.gameName)) + '</div>' +
+      '    <div class="profile-avatar" aria-hidden="true">' + ns.escapeHtml(getInitials(p.username)) + '</div>' +
       '    <div>' +
       '      <div class="profile-id-row">' +
-      '        <strong class="profile-riot-id">' + ns.escapeHtml(p.riotId) + '</strong>' +
-      (regionMeta ? '<span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>' : '') +
+      '        <strong class="profile-riot-id">' + ns.escapeHtml(p.username) + '</strong>' +
       '      </div>' +
       '      <div class="profile-badges-row">' +
       '        <span class="reaper-rank-badge tier-' + ns.escapeHtml(rank.tier) + '">' + ns.escapeHtml(rank.title) + '</span>' +
@@ -667,66 +786,31 @@
       '    </div>' +
       '  </div>' +
       '  <div class="profile-id-actions">' +
-      '    <button type="button" id="profile-challenge-link-btn" class="mini-btn accent" title="Copy a pre-filled Reap Link challenging friends to harvest your soul">' +
-      '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' +
-      '      <span data-challenge-label>Copy Challenge Link</span>' +
-      '    </button>' +
-      opggHtml +
-      '    <button type="button" id="profile-signout-btn" class="mini-btn" title="Sign out or switch Riot ID">Switch ID</button>' +
+      '    <button type="button" id="profile-signout-btn" class="mini-btn" title="Sign out of your Sanctum account">Sign Out</button>' +
       '  </div>' +
       '</div>' +
-      '<div class="profile-stats-grid">' +
+      riotBindCard +
+      '<div class="profile-stats-grid profile-stats-two">' +
       '  <div class="profile-stat-card">' +
-      '    <span class="stat-label">Souls Reaped</span>' +
-      '    <strong class="stat-val">' + this.history.outgoing.length + '</strong>' +
+      '    <span class="stat-label">Souls Harvested</span>' +
+      '    <strong class="stat-val">' + totalHarvestedSouls + '</strong>' +
       '  </div>' +
       '  <div class="profile-stat-card">' +
-      '    <span class="stat-label">Reaped By Others</span>' +
-      '    <strong class="stat-val' + (this.history.incoming.length > 0 ? ' danger' : '') + '">' + this.history.incoming.length + '</strong>' +
-      '  </div>' +
-      '  <div class="profile-stat-card">' +
-      '    <span class="stat-label">Blood Feuds</span>' +
-      '    <strong class="stat-val' + (this.stats.feuds.length > 0 ? ' feud' : '') + '">' + this.stats.feuds.length + '</strong>' +
-      '  </div>' +
-      '  <div class="profile-stat-card">' +
-      '    <span class="stat-label">Top Nemesis</span>' +
-      '    <strong class="stat-val stat-small">' + nemesisHtml + '</strong>' +
+      '    <span class="stat-label">Soul Alerts</span>' +
+      '    <strong class="stat-val' + (incomingCount > 0 ? ' danger' : '') + '">' + (p.boundRiotId ? incomingCount : '&mdash;') + '</strong>' +
       '  </div>' +
       '</div>' +
       '<div class="profile-tabs" role="tablist">' +
-      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'incoming' ? ' active' : '') + '" data-tab="incoming" aria-selected="' + (this.activeTab === 'incoming') + '">' +
-      '    <span>Who Reaped Me</span><span class="tab-count">' + this.history.incoming.length + '</span>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'alerts' ? ' active' : '') + '" data-tab="alerts" aria-selected="' + (this.activeTab === 'alerts') + '">' +
+      '    <span>Soul Alerts</span><span class="tab-count">' + incomingCount + '</span>' +
       '  </button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'outgoing' ? ' active' : '') + '" data-tab="outgoing" aria-selected="' + (this.activeTab === 'outgoing') + '">' +
-      '    <span>Souls I Reaped</span><span class="tab-count">' + this.history.outgoing.length + '</span>' +
-      '  </button>' +
-      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'feuds' ? ' active' : '') + '" data-tab="feuds" aria-selected="' + (this.activeTab === 'feuds') + '">' +
-      '    <span>Blood Feuds</span><span class="tab-count">' + this.stats.feuds.length + '</span>' +
+      '    <span>My Harvests</span><span class="tab-count">' + totalHarvestedSouls + '</span>' +
       '  </button>' +
       '</div>' +
       '<div class="profile-tab-panel">' +
       this.renderTabContent() +
       '</div>';
-
-    var challengeBtn = document.getElementById('profile-challenge-link-btn');
-    if (challengeBtn && ns.buildReapLink && ns.copyText) {
-      var challengeLabel = challengeBtn.querySelector('[data-challenge-label]');
-      var challengeResetId = null;
-      challengeBtn.addEventListener('click', function () {
-        var url = ns.buildReapLink({ target: p.riotId, region: p.region });
-        ns.copyText(url).then(function (ok) {
-          challengeBtn.classList.toggle('copied', ok);
-          if (challengeLabel) {
-            challengeLabel.textContent = ok ? 'Challenge Link Copied!' : 'Copy Failed';
-          }
-          if (challengeResetId) clearTimeout(challengeResetId);
-          challengeResetId = setTimeout(function () {
-            challengeBtn.classList.remove('copied');
-            if (challengeLabel) challengeLabel.textContent = 'Copy Challenge Link';
-          }, 2200);
-        });
-      });
-    }
 
     var signOutBtn = document.getElementById('profile-signout-btn');
     if (signOutBtn) {
@@ -742,22 +826,11 @@
       });
     });
 
-    this.body.querySelectorAll('[data-reap-back]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        self.triggerReapBack(
-          btn.getAttribute('data-reap-back'),
-          btn.getAttribute('data-region'),
-          true
-        );
-      });
-    });
-
     this.body.querySelectorAll('[data-reap-again]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        self.triggerReapBack(
+        self.triggerBindTarget(
           btn.getAttribute('data-reap-again'),
-          btn.getAttribute('data-region'),
-          false
+          btn.getAttribute('data-region')
         );
       });
     });

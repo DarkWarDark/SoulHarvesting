@@ -93,6 +93,154 @@
     return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + ' · ' + hh + ':' + mm;
   }
 
+  var SPECIAL_CHAMPION_BG = {
+    karthus_requiem: {
+      src: './img/karthus-cutout.png',
+      accent: '#16804a',
+      mode: 'cutout',
+    },
+    kalista_save: {
+      src: './img/kalista-cutout.png',
+      accent: '#17c3d1',
+      mode: 'cutout',
+    },
+    realm_of_death: {
+      src: './img/morde-glimpse.jpg',
+      accent: '#769487',
+      mode: 'cover',
+    },
+  };
+
+  function resolveRitualAccent(ritual) {
+    if (ritual && ritual.id && SPECIAL_CHAMPION_BG[ritual.id]) {
+      return ritual.accent || SPECIAL_CHAMPION_BG[ritual.id].accent;
+    }
+    return (ritual && ritual.accent) || '#2de2b3';
+  }
+
+  function loadChampionBgImage(ritualId) {
+    var cfg = ritualId ? SPECIAL_CHAMPION_BG[ritualId] : null;
+    if (!cfg || !cfg.src || typeof Image === 'undefined') {
+      return Promise.resolve(null);
+    }
+    return new Promise(function (resolve) {
+      var settled = false;
+      var done = function (img) {
+        if (settled) return;
+        settled = true;
+        resolve(img);
+      };
+      var img = new Image();
+      img.onload = function () {
+        done(img.naturalWidth > 0 ? img : null);
+      };
+      img.onerror = function () {
+        done(null);
+      };
+      setTimeout(function () {
+        done(null);
+      }, 1500);
+      img.src = cfg.src;
+    });
+  }
+
+  function drawChampionBgOnCard(ctx, img, ritualId, accent) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    var cfg = SPECIAL_CHAMPION_BG[ritualId] || { mode: 'cutout' };
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+
+    if (cfg.mode === 'cover') {
+      var scaleC = Math.max(CARD_W / img.naturalWidth, CARD_H / img.naturalHeight);
+      var dwC = img.naturalWidth * scaleC;
+      var dhC = img.naturalHeight * scaleC;
+      ctx.globalAlpha = 0.34;
+      ctx.drawImage(img, (CARD_W - dwC) / 2, (CARD_H - dhC) / 2, dwC, dhC);
+    } else {
+      var targetH = CARD_H * 1.06;
+      var scale = targetH / img.naturalHeight;
+      var dw = img.naturalWidth * scale;
+      var dh = targetH;
+      var dx = CARD_W - dw * 0.88;
+      var dy = CARD_H - dh + 18;
+      ctx.globalAlpha = 0.52;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    // Soft left-side obsidian veil so all typography stays razor-sharp while champion pops on the right
+    var veil = ctx.createLinearGradient(0, 0, CARD_W, 0);
+    veil.addColorStop(0, 'rgba(4, 10, 14, 0.88)');
+    veil.addColorStop(0.46, 'rgba(4, 10, 14, 0.56)');
+    veil.addColorStop(0.72, 'rgba(4, 10, 14, 0.14)');
+    veil.addColorStop(1, hexToRgba(accent, 0.08));
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+    ctx.restore();
+  }
+
+  function drawChampionBgOnPoster(ctx, img, ritualId, accent) {
+    if (!img || !img.naturalWidth || !img.naturalHeight) return;
+    var cfg = SPECIAL_CHAMPION_BG[ritualId] || { mode: 'cutout' };
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+
+    if (cfg.mode === 'cover') {
+      var scaleC = Math.max(POSTER_W / img.naturalWidth, POSTER_H / img.naturalHeight);
+      var dwC = img.naturalWidth * scaleC;
+      var dhC = img.naturalHeight * scaleC;
+      ctx.globalAlpha = 0.32;
+      ctx.drawImage(img, (POSTER_W - dwC) / 2, (POSTER_H - dhC) / 2, dwC, dhC);
+    } else {
+      var targetW = POSTER_W * 1.08;
+      var scale = targetW / img.naturalWidth;
+      var dw = targetW;
+      var dh = img.naturalHeight * scale;
+      var dx = (POSTER_W - dw) / 2;
+      var dy = 400;
+      ctx.globalAlpha = 0.46;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    // Top & bottom obsidian vignette masks so headlines & crime plaque stay crisp
+    var vMask = ctx.createLinearGradient(0, 0, 0, POSTER_H);
+    vMask.addColorStop(0, 'rgba(3, 8, 12, 0.84)');
+    vMask.addColorStop(0.22, 'rgba(3, 8, 12, 0.22)');
+    vMask.addColorStop(0.54, hexToRgba(accent, 0.06));
+    vMask.addColorStop(0.78, 'rgba(3, 8, 12, 0.62)');
+    vMask.addColorStop(1, 'rgba(2, 6, 9, 0.92)');
+    ctx.fillStyle = vMask;
+    ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+    ctx.restore();
+  }
+
+  function getChampionCallout(ritualId) {
+    switch (ritualId) {
+      case 'karthus_requiem':
+        return 'KARTHUS APPEARED · REQUIEM DETONATED (+3 SOULS)';
+      case 'realm_of_death':
+        return 'MORDEKAISER HAMMERED THEM INTO THE DEATH REALM';
+      case 'kalista_save':
+        return 'KALISTA INTERVENED · FATE\u2019S CALL (12H WARD)';
+      case 'lantern':
+        return 'THRESH SEALED THEIR SOUL IN THE LANTERN';
+      default:
+        return '';
+    }
+  }
+
+  function getPosterHeadlines(ritualId) {
+    if (ritualId === 'kalista_save') {
+      return { main: 'SAVED', sub: 'BY KALISTA\u2019S FATE\u2019S CALL' };
+    }
+    if (ritualId === 'karthus_requiem') {
+      return { main: 'MARKED', sub: 'BY KARTHUS\u2019S REQUIEM' };
+    }
+    if (ritualId === 'realm_of_death') {
+      return { main: 'BANISHED', sub: 'BY MORDEKAISER\u2019S NIGHTFALL' };
+    }
+    return { main: 'WANTED', sub: 'BY THE BLACK MIST' };
+  }
+
   function slugifyFilename(riotId) {
     return (
       String(riotId || 'soul')
@@ -329,10 +477,10 @@
     ctx.restore();
   }
 
-  function drawCard(canvas, data) {
+  function drawCard(canvas, data, champImg) {
     var ctx = canvas.getContext('2d');
     var ritual = data.ritual || ns.RITUALS[0];
-    var accent = ritual.accent || '#2de2b3';
+    var accent = resolveRitualAccent(ritual);
     var tilt = data.tilt || ns.getTiltMeta(5);
     var regionMeta = ns.getRegion ? ns.getRegion(data.region) : null;
     var regionLabel = regionMeta ? regionMeta.label : (data.region ? String(data.region).toUpperCase() : '');
@@ -349,6 +497,11 @@
     bgGrad.addColorStop(1, '#03070a');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+    // Special encounter champion background art (Karthus / Kalista / Mordekaiser)
+    if (champImg) {
+      drawChampionBgOnCard(ctx, champImg, ritual.id, accent);
+    }
 
     // Ambient spectral radial glows
     var topLeftGlow = ctx.createRadialGradient(180, 120, 10, 180, 120, 440);
@@ -501,17 +654,22 @@
       ctx.fillText(regionLabel, regX + 13, regY + 16);
     }
 
-    // Ritual subtitle line
+    // Ritual subtitle line + Champion Cameo Callout
+    var isKalistaCard = ritual.id === 'kalista_save';
+    var championNote = getChampionCallout(ritual.id);
     ctx.textBaseline = 'top';
     ctx.fillStyle = accent;
     ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
-    var ritualLabel = 'Ritual: ' + ritual.name;
-    ctx.fillText(ritualLabel, contentX, 232);
+    var ritualLabel = championNote || ('Ritual: ' + ritual.name);
+    ctx.fillText(truncateToWidth(ctx, ritualLabel, 560), contentX, 232);
 
-    var ritualW = ctx.measureText(ritualLabel).width;
+    var ritualW = Math.min(560, ctx.measureText(ritualLabel).width);
     ctx.fillStyle = '#6f8b86';
     ctx.font = '500 15px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('  ·  ' + cooldownHours + 'h Soul Ward Sealed', contentX + ritualW, 232);
+    var wardSuffix = isKalistaCard
+      ? '  ·  12h Oathsworn Ward'
+      : '  ·  ' + cooldownHours + 'h Soul Ward Sealed';
+    ctx.fillText(wardSuffix, contentX + ritualW, 232);
 
     // 6. Crime Quote Box
     var quoteY = 272;
@@ -532,7 +690,7 @@
 
     ctx.fillStyle = '#7f9d98';
     ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('CRIME AGAINST LP', contentX + 24, quoteY + 18);
+    ctx.fillText(isKalistaCard ? 'ATTEMPTED CRIME (PREVENTED)' : 'CRIME AGAINST LP', contentX + 24, quoteY + 18);
 
     ctx.fillStyle = '#e6f7f2';
     ctx.font = '600 23px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -668,10 +826,10 @@
   }
 
   /** Draws the 1080x1920 vertical 9:16 "WANTED BY THE BLACK MIST" story poster. */
-  function drawStoryPoster(canvas, data) {
+  function drawStoryPoster(canvas, data, champImg) {
     var ctx = canvas.getContext('2d');
     var ritual = data.ritual || ns.RITUALS[0];
-    var accent = ritual.accent || '#2de2b3';
+    var accent = resolveRitualAccent(ritual);
     var tilt = data.tilt || ns.getTiltMeta(5);
     var regionMeta = ns.getRegion ? ns.getRegion(data.region) : null;
     var regionLabel = regionMeta ? regionMeta.label : (data.region ? String(data.region).toUpperCase() : '');
@@ -690,6 +848,11 @@
     bgGrad.addColorStop(1, '#020609');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+
+    // Special encounter champion background art (Karthus / Kalista / Mordekaiser)
+    if (champImg) {
+      drawChampionBgOnPoster(ctx, champImg, ritual.id, accent);
+    }
 
     // Top crown ambient glow
     var topGlow = ctx.createRadialGradient(cx, 250, 20, cx, 250, 520);
@@ -771,19 +934,20 @@
     ctx.font = '700 18px "JetBrains Mono", monospace';
     ctx.fillText('SOUL HARVESTER  ·  SHADOW ISLES SANCTUM', cx, 112);
 
-    // WANTED headline
+    // Poster headline (dynamic for Kalista / Karthus / Mordekaiser / standard)
+    var posterHeads = getPosterHeadlines(ritual.id);
     ctx.save();
     ctx.shadowColor = hexToRgba(accent, 0.45);
     ctx.shadowBlur = 32;
     ctx.fillStyle = '#f2fffb';
     ctx.font = '800 112px "Cinzel", Georgia, serif';
-    ctx.fillText('WANTED', cx, 158);
+    ctx.fillText(posterHeads.main, cx, 158);
     ctx.restore();
 
-    // BY THE BLACK MIST subtitle
+    // Subtitle
     ctx.fillStyle = accent;
     ctx.font = '700 28px "Cinzel", Georgia, serif';
-    ctx.fillText('BY THE BLACK MIST', cx, 282);
+    ctx.fillText(posterHeads.sub, cx, 282);
 
     drawDiamondDivider(ctx, cx, 342, 340, accent);
 
@@ -906,7 +1070,11 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#7f9d98';
     ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('CRIME AGAINST LP', cx, plaqueY + 26);
+    ctx.fillText(
+      ritual.id === 'kalista_save' ? 'ATTEMPTED CRIME (PREVENTED)' : 'CRIME AGAINST LP',
+      cx,
+      plaqueY + 26
+    );
 
     ctx.fillStyle = '#e8f9f4';
     ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -1039,35 +1207,53 @@
   }
 
   /** Render the 1200x630 Soul Receipt card onto an offscreen canvas. */
-  function renderReceiptCard(reapData) {
-    return waitForFonts().then(function () {
+  function renderReceiptCard(reapData, skipChampionBg) {
+    var ritualId = reapData && reapData.ritual && reapData.ritual.id;
+    return Promise.all([
+      waitForFonts(),
+      skipChampionBg ? Promise.resolve(null) : loadChampionBgImage(ritualId),
+    ]).then(function (results) {
+      var champImg = results[1];
       var canvas = document.createElement('canvas');
       canvas.width = CARD_W;
       canvas.height = CARD_H;
-      drawCard(canvas, reapData || {});
+      drawCard(canvas, reapData || {}, champImg);
       return canvas;
     });
   }
 
   /** Render the 1080x1920 vertical 9:16 Wanted Story Poster onto an offscreen canvas. */
-  function renderStoryPoster(reapData) {
-    return waitForFonts().then(function () {
+  function renderStoryPoster(reapData, skipChampionBg) {
+    var ritualId = reapData && reapData.ritual && reapData.ritual.id;
+    return Promise.all([
+      waitForFonts(),
+      skipChampionBg ? Promise.resolve(null) : loadChampionBgImage(ritualId),
+    ]).then(function (results) {
+      var champImg = results[1];
       var canvas = document.createElement('canvas');
       canvas.width = POSTER_W;
       canvas.height = POSTER_H;
-      drawStoryPoster(canvas, reapData || {});
+      drawStoryPoster(canvas, reapData || {}, champImg);
       return canvas;
     });
   }
 
-  /** Render and encode the Soul Receipt card as a PNG Blob. */
+  /** Render and encode the Soul Receipt card as a PNG Blob (with file:// taint fallback). */
   function receiptCardToBlob(reapData) {
-    return renderReceiptCard(reapData).then(canvasToPngBlob);
+    return renderReceiptCard(reapData, false)
+      .then(canvasToPngBlob)
+      .catch(function () {
+        return renderReceiptCard(reapData, true).then(canvasToPngBlob);
+      });
   }
 
-  /** Render and encode the 9:16 Wanted Story Poster as a PNG Blob. */
+  /** Render and encode the 9:16 Wanted Story Poster as a PNG Blob (with file:// taint fallback). */
   function storyPosterToBlob(reapData) {
-    return renderStoryPoster(reapData).then(canvasToPngBlob);
+    return renderStoryPoster(reapData, false)
+      .then(canvasToPngBlob)
+      .catch(function () {
+        return renderStoryPoster(reapData, true).then(canvasToPngBlob);
+      });
   }
 
   function triggerBlobDownload(blob, filename) {

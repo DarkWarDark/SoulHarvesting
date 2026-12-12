@@ -78,6 +78,9 @@
     var line = tpl.replace(/\{(\w+)\}/g, function (match, key) {
       return Object.prototype.hasOwnProperty.call(tokens, key) ? String(tokens[key]) : match;
     });
+    if (data.ritual && data.ritual.id === 'karthus_requiem') {
+      line = line.replace(/\b1x soul\b/i, '3x souls (+3 Karthus Requiem)');
+    }
     if (data.reaperRiotId) {
       var prefix = data.isRevenge ? ' [BLOOD FEUD REVENGE]' : '';
       var sig = ' — Claimed by ' + data.reaperRiotId + prefix;

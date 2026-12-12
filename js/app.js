@@ -93,9 +93,11 @@
       onReapTarget: function (target) {
         if (!target || !target.riotId) return;
         summonerInput.value = target.riotId;
+        syncMirrorForInput(summonerInput);
         if (target.region) setRegion(target.region);
         if (target.offense) {
           offenseInput.value = target.offense;
+          syncMirrorForInput(offenseInput);
           renderOffensePills();
         }
         showReapFeedback('');
@@ -112,6 +114,7 @@
       },
       onLoadTarget: function (riotId, regionId) {
         summonerInput.value = riotId;
+        syncMirrorForInput(summonerInput);
         if (regionId) setRegion(regionId);
         summonerInput.focus();
       },
@@ -145,6 +148,8 @@
         state.isReaping = false;
         summonerInput.value = '';
         offenseInput.value = '';
+        syncMirrorForInput(summonerInput);
+        syncMirrorForInput(offenseInput);
         renderOffensePills();
         syncLantern();
         setTimeout(function () {
@@ -165,7 +170,7 @@
       },
       getReaperRiotId: function () {
         var activeProfile = profile && profile.getProfile ? profile.getProfile() : null;
-        return activeProfile ? activeProfile.riotId : null;
+        return activeProfile ? activeProfile.username : null;
       },
       onReReap: function (entry) {
         var ritualObj =
@@ -179,6 +184,8 @@
         ledger.close();
         summonerInput.value = entry.name;
         offenseInput.value = entry.offense || '';
+        syncMirrorForInput(summonerInput);
+        syncMirrorForInput(offenseInput);
         state.selectedRitualId = ritualObj.id;
         if (entry.region) setRegion(entry.region);
         renderOffensePills();
@@ -234,8 +241,14 @@
       offensePillsEl.querySelectorAll('.offense-pill').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var tag = btn.getAttribute('data-tag');
-          offenseInput.value = offenseInput.value === tag ? '' : tag;
-          renderOffensePills();
+          if (offenseInput.value === tag) {
+            cancelTypewriter(offenseInput);
+            offenseInput.value = '';
+            syncMirrorForInput(offenseInput);
+            renderOffensePills();
+          } else {
+            typewriterFill(offenseInput, tag, 18, renderOffensePills);
+          }
         });
       });
     }
@@ -511,14 +524,13 @@
               state.isReaping = false;
               ns.audio.playKalistaFatesCall();
               mistCanvas.triggerBurst('kalista_save');
+              ledger.record(attempt.record.riotId, 'kalista_save', cleanOffense, region, state.tiltValue, 0);
               if (soulStore.pushFeedEvent) {
                 soulStore
                   .pushFeedEvent({
-                    wardenName: 'Kalista',
-                    targetRiotId: attempt.record.riotId,
                     region: region,
                     ritualId: 'kalista_save',
-                    crime: 'Reaping prevented by Kalista (12h Ward)',
+                    crime: 'Saved by Kalista (12h Ward)',
                   })
                   .then(renderMistFeed);
               }
@@ -566,65 +578,85 @@
           }
 
           var displayName = attempt.record.riotId;
-          var isRevenge = Boolean(activeProfile && profile.hasBeenReapedBy(attempt.record.key));
+          var isKarthus = Boolean(attempt.karthusRequiem);
+          var bonusSouls = isKarthus ? Number(attempt.bonusSouls) || 3 : 1;
+          var effectiveRitualId = isKarthus ? 'karthus_requiem' : ritualObj.id;
           state.isReaping = true;
 
-          ns.audio.playRitual(ritualObj.id, state.tiltValue);
-          mistCanvas.triggerBurst(ritualObj.id);
-          ledger.record(displayName, ritualObj.id, cleanOffense, region, state.tiltValue);
-          soulStore.incrementDailyCount().then(function (data) {
+          if (isKarthus && ns.audio && typeof ns.audio.playKarthusRequiem === 'function') {
+            ns.audio.playKarthusRequiem();
+          } else {
+            ns.audio.playRitual(ritualObj.id, state.tiltValue);
+          }
+          mistCanvas.triggerBurst(effectiveRitualId);
+          ledger.record(displayName, effectiveRitualId, cleanOffense, region, state.tiltValue, bonusSouls);
+          soulStore.incrementDailyCount(bonusSouls).then(function (data) {
             vault.applyDailyPayload(data);
           });
+          var publicSin = ns.getPublicSin ? ns.getPublicSin(cleanOffense) : '';
           if (soulStore.recordLeaderboardHarvest) {
             soulStore
               .recordLeaderboardHarvest({
-                wardenName: activeProfile ? activeProfile.riotId : '',
-                crime: cleanOffense,
+                wardenName: activeProfile ? activeProfile.username : '',
+                crime: publicSin,
+                amount: bonusSouls,
               })
               .then(function (data) {
                 vault.renderLeaderboard(data);
               });
           }
-          if (soulStore.pushFeedEvent) {
-            soulStore
-              .pushFeedEvent({
-                wardenName: activeProfile ? activeProfile.riotId : '',
-                targetRiotId: displayName,
-                region: region,
-                ritualId: ritualObj.id,
-                crime: cleanOffense,
-              })
-              .then(renderMistFeed);
-          }
           profile.recordHarvest({
             targetKey: attempt.record.key,
             targetRiotId: displayName,
             targetRegion: region,
-            ritualId: ritualObj.id,
+            ritualId: effectiveRitualId,
             crime: cleanOffense,
+            bonusSouls: bonusSouls,
             timestamp: attempt.record.reapedAt,
           });
+          if (soulStore.pushFeedEvent) {
+            soulStore
+              .pushFeedEvent({
+                region: region,
+                ritualId: effectiveRitualId,
+                crime: isKarthus ? 'Marked by Requiem (+3)' : publicSin,
+              })
+              .then(renderMistFeed);
+          }
           syncLantern();
 
-          reapStage.start({
+          var stagePayload = {
             targetName: displayName,
             offense: cleanOffense,
             ritual: ritualObj,
             tilt: ns.getTiltMeta(state.tiltValue),
             region: region,
-            reaperRiotId: activeProfile ? activeProfile.riotId : null,
-            isRevenge: isRevenge,
+            reaperRiotId: activeProfile ? activeProfile.username : null,
+            isRevenge: false,
+            bonusSouls: bonusSouls,
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
               crime: cleanOffense,
-              ritual: ritualObj,
+              ritual: isKarthus
+                ? {
+                    id: 'karthus_requiem',
+                    name: 'Requiem',
+                    verdict: 'MARKED BY REQUIEM (+3 SOULS)',
+                  }
+                : ritualObj,
               tiltLevel: state.tiltValue,
               region: region,
-              reaperRiotId: activeProfile ? activeProfile.riotId : null,
-              isRevenge: isRevenge,
+              reaperRiotId: activeProfile ? activeProfile.username : null,
+              isRevenge: false,
             }),
-          });
+          };
+
+          if (isKarthus && typeof reapStage.startKarthusRequiem === 'function') {
+            reapStage.startKarthusRequiem(stagePayload);
+          } else {
+            reapStage.start(stagePayload);
+          }
         })
         .catch(function () {
           state.isReaping = false;
@@ -671,14 +703,13 @@
         return s !== current;
       });
       var pick = candidates[Math.floor(Math.random() * candidates.length)] || ns.SAMPLE_TARGETS[0];
-      summonerInput.value = pick;
       var sampleId = ns.normalizeRiotId(pick);
       var guessed = sampleId ? ns.guessRegionFromTag(sampleId.tag) : null;
       if (guessed) setRegion(guessed);
+      typewriterFill(summonerInput, pick, 22);
       if (!offenseInput.value) {
-        offenseInput.value =
-          ns.OFFENSE_TAGS[Math.floor(Math.random() * ns.OFFENSE_TAGS.length)];
-        renderOffensePills();
+        var sampleSin = ns.OFFENSE_TAGS[Math.floor(Math.random() * ns.OFFENSE_TAGS.length)];
+        typewriterFill(offenseInput, sampleSin, 18, renderOffensePills);
       }
       summonerInput.focus();
     });
@@ -859,36 +890,52 @@
       mistFeedList.innerHTML = items
         .map(function (item) {
           var isKalistaItem = item.ritualId === 'kalista_save';
+          var isKarthusItem = item.ritualId === 'karthus_requiem';
           var ritual = isKalistaItem
             ? {
                 id: 'kalista_save',
                 shortLabel: 'Fate\u2019s Call',
-                accent: (ns.KALISTA_EVENT && ns.KALISTA_EVENT.accent) || '#00e5c3',
+                accent: (ns.KALISTA_EVENT && ns.KALISTA_EVENT.accent) || '#17c3d1',
               }
-            : ns.RITUALS.find(function (r) {
-                return r.id === item.ritualId;
-              }) || ns.RITUALS[0];
+            : isKarthusItem
+              ? {
+                  id: 'karthus_requiem',
+                  shortLabel: 'Requiem',
+                  accent: (ns.KARTHUS_EVENT && ns.KARTHUS_EVENT.accent) || '#16804a',
+                }
+              : ns.RITUALS.find(function (r) {
+                  return r.id === item.ritualId;
+                }) || ns.RITUALS[0];
           var regionMeta = ns.getRegion ? ns.getRegion(item.region) : null;
           var regionLabel = regionMeta ? regionMeta.label : String(item.region || '').toUpperCase();
+          var fallbackWhispers = {
+            lantern: 'Dragged behind emerald glass',
+            shatter: 'Cleaved into crimson mist',
+            iron_curse: 'Stamped with Iron IV runes',
+            perma_mute: '? pings revoked in silence',
+            realm_of_death: 'Sent on a one-way trip to Brazil',
+            kalista_save: 'Saved by Kalista (12h Ward)',
+            karthus_requiem: 'Marked by Requiem (+3)',
+          };
           var crimeHtml = item.crime
             ? '<span class="mist-feed-crime">&ldquo;' + ns.escapeHtml(item.crime) + '&rdquo;</span>'
-            : '';
+            : '<span class="mist-feed-crime mist-feed-silent">' +
+              ns.escapeHtml(fallbackWhispers[item.ritualId] || 'Sealed in the lantern') +
+              '</span>';
 
           return (
             '<li class="mist-feed-item' +
             (isKalistaItem ? ' is-kalista' : '') +
+            (isKarthusItem ? ' is-karthus' : '') +
             '" style="--feed-accent:' +
             ritual.accent +
             '">' +
             '  <span class="mist-feed-accent-dot" aria-hidden="true"></span>' +
-            '  <span class="mist-feed-target">' +
-            ns.escapeHtml(item.targetRiotId) +
-            '</span>' +
-            (regionLabel ? '  <span class="mist-feed-region">' + ns.escapeHtml(regionLabel) + '</span>' : '') +
             '  <span class="mist-feed-ritual">' +
             ns.escapeHtml(ritual.shortLabel) +
             '</span>' +
-            crimeHtml +
+            (regionLabel ? '  <span class="mist-feed-region">' + ns.escapeHtml(regionLabel) + '</span>' : '') +
+            '  ' + crimeHtml +
             '  <span class="mist-feed-age">' +
             ns.escapeHtml(formatFeedAge(item.timestamp)) +
             '</span>' +
@@ -977,6 +1024,7 @@
       if (cleaned !== rawText.trim()) {
         e.preventDefault();
         summonerInput.value = cleaned.slice(0, 42);
+        syncMirrorForInput(summonerInput);
         showReapFeedback('');
         autoDetectRegionFromInput(summonerInput.value);
       } else {
@@ -1057,6 +1105,7 @@
         var validated = ns.validateRiotId(rawTarget);
         if (validated.ok && validated.id) {
           summonerInput.value = validated.id.display;
+          syncMirrorForInput(summonerInput);
           didPrefillTarget = true;
           if (!rawRegion && validated.id.tag && ns.guessRegionFromTag) {
             var guessed = ns.guessRegionFromTag(validated.id.tag);
@@ -1066,9 +1115,10 @@
       }
 
       if (rawCrime !== null) {
-        var safeCrime = ns.sanitizeCrime ? ns.sanitizeCrime(rawCrime) : String(rawCrime).trim().slice(0, 160);
+        var safeCrime = ns.sanitizeCrime ? ns.sanitizeCrime(rawCrime) : String(rawCrime).trim().slice(0, 60);
         if (safeCrime) {
           offenseInput.value = safeCrime;
+          syncMirrorForInput(offenseInput);
           renderOffensePills();
         }
       }
@@ -1135,7 +1185,324 @@
       });
     };
 
+    // Dev/preview helper so the owner can test Karthus's Requiem (+3 Souls) animation anytime in console
+    ns.previewKarthus = function (sampleName) {
+      var target = String(sampleName || summonerInput.value || 'Yasuo010Spike#EUW').trim();
+      var id = ns.normalizeRiotId ? ns.normalizeRiotId(target) : { key: target.toLowerCase(), display: target };
+      var cleanOff = offenseInput.value || '0/10 Powerspike';
+      var activeProfile = profile && profile.getProfile ? profile.getProfile() : null;
+      if (ns.audio && typeof ns.audio.playKarthusRequiem === 'function') {
+        ns.audio.playKarthusRequiem();
+      }
+      mistCanvas.triggerBurst('karthus_requiem');
+      reapStage.startKarthusRequiem({
+        targetName: id.display,
+        offense: cleanOff,
+        ritual: getSelectedRitual(),
+        tilt: ns.getTiltMeta(state.tiltValue),
+        region: state.region,
+        reaperRiotId: activeProfile ? activeProfile.username : null,
+        isRevenge: false,
+        bonusSouls: 3,
+        timestamp: Date.now(),
+        receiptText: ns.buildHarvestReceipt({
+          riotId: id.display,
+          crime: cleanOff,
+          ritual: { id: 'karthus_requiem', name: 'Requiem', verdict: 'MARKED BY REQUIEM (+3 SOULS)' },
+          tiltLevel: state.tiltValue,
+          region: state.region,
+          reaperRiotId: activeProfile ? activeProfile.username : null,
+          isRevenge: false,
+        }),
+      });
+    };
+
+    // ---- Letter-by-Letter Spectral Typing Animation across all site inputs ----
+    var typewriterTimers = new WeakMap();
+    var mirrorRecords = new WeakMap();
+    var prefersReducedTyping =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function cancelTypewriter(input) {
+      if (!input) return;
+      var t = typewriterTimers.get(input);
+      if (t) {
+        clearTimeout(t);
+        typewriterTimers.delete(input);
+      }
+    }
+
+    function ensureMirror(input) {
+      if (prefersReducedTyping || !input) return null;
+      var existing = mirrorRecords.get(input);
+      if (existing && existing.mirror && existing.mirror.parentNode) {
+        return existing;
+      }
+
+      var host = input.parentNode;
+      if (!host) return null;
+      if (!host.classList.contains('input-wrap') && !host.classList.contains('typing-mirror-host')) {
+        var wrapper = document.createElement('div');
+        wrapper.className = 'typing-mirror-host';
+        host.insertBefore(wrapper, input);
+        wrapper.appendChild(input);
+        host = wrapper;
+      } else {
+        host.classList.add('typing-mirror-host');
+      }
+
+      var mirror = document.createElement('div');
+      mirror.className = 'typing-mirror';
+      mirror.setAttribute('aria-hidden', 'true');
+      var inner = document.createElement('span');
+      inner.className = 'typing-mirror-inner';
+      mirror.appendChild(inner);
+
+      if (input.nextSibling) {
+        host.insertBefore(mirror, input.nextSibling);
+      } else {
+        host.appendChild(mirror);
+      }
+
+      var cs = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(input) : null;
+      if (cs) {
+        mirror.style.fontFamily = cs.fontFamily;
+        mirror.style.fontSize = cs.fontSize;
+        mirror.style.fontWeight = cs.fontWeight;
+        mirror.style.letterSpacing = cs.letterSpacing;
+        mirror.style.paddingLeft = cs.paddingLeft;
+        mirror.style.paddingRight = cs.paddingRight;
+        mirror.style.paddingTop = cs.paddingTop;
+        mirror.style.paddingBottom = cs.paddingBottom;
+      }
+
+      input.classList.add('typing-mirror-active');
+      var rec = { mirror: mirror, inner: inner, prevValue: '' };
+      mirrorRecords.set(input, rec);
+
+      input.addEventListener('scroll', function () {
+        inner.style.transform = 'translateX(' + (-input.scrollLeft) + 'px)';
+      });
+
+      var syncSelectionPause = function () {
+        var hasSel =
+          typeof input.selectionStart === 'number' &&
+          typeof input.selectionEnd === 'number' &&
+          input.selectionStart !== input.selectionEnd;
+        input.classList.toggle('typing-mirror-paused', hasSel);
+      };
+      input.addEventListener('select', syncSelectionPause);
+      input.addEventListener('keyup', syncSelectionPause);
+      input.addEventListener('mouseup', syncSelectionPause);
+      input.addEventListener('blur', function () {
+        input.classList.remove('typing-mirror-paused');
+      });
+
+      return rec;
+    }
+
+    function syncMirrorForInput(input) {
+      if (prefersReducedTyping || !input) return;
+      var rec = ensureMirror(input);
+      if (!rec) return;
+
+      var val = String(input.value || '');
+      var displayVal = input.type === 'password' ? new Array(val.length + 1).join('\u2022') : val;
+      var prev = rec.prevValue;
+
+      // Find common prefix & suffix so only newly inserted letters animate in
+      var prefixLen = 0;
+      var minLen = Math.min(prev.length, displayVal.length);
+      while (prefixLen < minLen && prev[prefixLen] === displayVal[prefixLen]) {
+        prefixLen += 1;
+      }
+      var suffixLen = 0;
+      while (
+        suffixLen < minLen - prefixLen &&
+        prev[prev.length - 1 - suffixLen] === displayVal[displayVal.length - 1 - suffixLen]
+      ) {
+        suffixLen += 1;
+      }
+      var insertStart = prefixLen;
+      var insertEnd = displayVal.length - suffixLen;
+
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < displayVal.length; i++) {
+        var ch = displayVal[i];
+        var span = document.createElement('span');
+        var isNew = displayVal.length > prev.length && i >= insertStart && i < insertEnd;
+        span.className = isNew ? 'typed-char char-enter' : 'typed-char';
+        span.textContent = ch === ' ' ? '\u00A0' : ch;
+        frag.appendChild(span);
+      }
+
+      rec.inner.innerHTML = '';
+      rec.inner.appendChild(frag);
+      rec.inner.style.transform = 'translateX(' + (-input.scrollLeft) + 'px)';
+      rec.prevValue = displayVal;
+
+      var hasSel =
+        typeof input.selectionStart === 'number' &&
+        typeof input.selectionEnd === 'number' &&
+        input.selectionStart !== input.selectionEnd;
+      input.classList.toggle('typing-mirror-paused', hasSel);
+    }
+
+    function typewriterFill(input, targetText, charDelayMs, onDone) {
+      if (!input) return;
+      cancelTypewriter(input);
+      var text = String(targetText || '');
+      if (prefersReducedTyping || !text) {
+        input.value = text;
+        syncMirrorForInput(input);
+        if (typeof onDone === 'function') onDone();
+        return;
+      }
+
+      input.value = '';
+      syncMirrorForInput(input);
+      var idx = 0;
+      var step = function () {
+        idx += 1;
+        input.value = text.slice(0, idx);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        if (idx < text.length) {
+          typewriterTimers.set(input, setTimeout(step, charDelayMs || 20));
+        } else {
+          typewriterTimers.delete(input);
+          if (typeof onDone === 'function') onDone();
+        }
+      };
+      typewriterTimers.set(input, setTimeout(step, 16));
+    }
+
+    function initSpectralTyping() {
+      var prefersReduced = prefersReducedTyping;
+      var lanternWrapEl = document.getElementById('lantern-wrap');
+      var measureCanvas = document.createElement('canvas');
+      var measureCtx = measureCanvas.getContext ? measureCanvas.getContext('2d') : null;
+      var pulseTimers = new WeakMap();
+      var idleTimers = new WeakMap();
+      var lanternTimer = null;
+      var activeSparks = 0;
+      var MAX_SPARKS = 20;
+
+      function isAnimatableInput(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.tagName !== 'INPUT') return false;
+        var t = (el.type || 'text').toLowerCase();
+        return t === 'text' || t === 'search' || t === 'password' || t === 'email';
+      }
+
+      function estimateCaretX(input, rect) {
+        var padLeft = 14;
+        var val = String(input.value || '');
+        var pos = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
+        var slice = input.type === 'password' ? new Array(pos + 1).join('\u2022') : val.slice(0, pos);
+        var textWidth = slice.length * 8;
+        if (measureCtx && typeof window.getComputedStyle === 'function') {
+          var cs = window.getComputedStyle(input);
+          padLeft = parseFloat(cs.paddingLeft) || 14;
+          measureCtx.font =
+            (cs.fontWeight || '500') + ' ' + (cs.fontSize || '15px') + ' ' + (cs.fontFamily || 'sans-serif');
+          textWidth = measureCtx.measureText(slice).width;
+        }
+        var scrollLeft = input.scrollLeft || 0;
+        var rawX = rect.left + padLeft + Math.max(0, textWidth - scrollLeft);
+        return Math.max(rect.left + 14, Math.min(rect.right - 14, rawX));
+      }
+
+      function spawnTypingSparks(input) {
+        if (prefersReduced || activeSparks >= MAX_SPARKS) return;
+        var rect = input.getBoundingClientRect();
+        if (!rect || rect.width <= 0 || rect.height <= 0) return;
+
+        var originX = estimateCaretX(input, rect);
+        var originY = rect.top + rect.height * 0.5;
+        var spark = document.createElement('span');
+        spark.className = 'typing-spark';
+        spark.setAttribute('aria-hidden', 'true');
+        activeSparks += 1;
+        var size = 4 + Math.random() * 3;
+        var dx = (Math.random() - 0.5) * 28;
+        var dy = -(14 + Math.random() * 20);
+        spark.style.width = size.toFixed(1) + 'px';
+        spark.style.height = size.toFixed(1) + 'px';
+        spark.style.left = (originX + (Math.random() - 0.5) * 6).toFixed(1) + 'px';
+        spark.style.top = (originY + (Math.random() - 0.5) * 8).toFixed(1) + 'px';
+        spark.style.setProperty('--spark-dx', dx.toFixed(1) + 'px');
+        spark.style.setProperty('--spark-dy', dy.toFixed(1) + 'px');
+        document.body.appendChild(spark);
+
+        setTimeout(function () {
+          if (spark.parentNode) spark.parentNode.removeChild(spark);
+          activeSparks = Math.max(0, activeSparks - 1);
+        }, 600);
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (isAnimatableInput(e.target)) {
+          cancelTypewriter(e.target);
+        }
+      });
+
+      document.addEventListener('focusin', function (e) {
+        if (isAnimatableInput(e.target)) {
+          syncMirrorForInput(e.target);
+        }
+      });
+
+      document.addEventListener('input', function (e) {
+        var input = e.target;
+        if (!isAnimatableInput(input)) return;
+
+        syncMirrorForInput(input);
+
+        var host = (input.closest && input.closest('.input-wrap')) || input;
+        if (host) {
+          host.classList.add('is-typing');
+          host.classList.remove('typing-pulse');
+          void host.offsetWidth;
+          host.classList.add('typing-pulse');
+
+          var prevPulse = pulseTimers.get(host);
+          if (prevPulse) clearTimeout(prevPulse);
+          pulseTimers.set(
+            host,
+            setTimeout(function () {
+              host.classList.remove('typing-pulse');
+            }, 280)
+          );
+
+          var prevIdle = idleTimers.get(host);
+          if (prevIdle) clearTimeout(prevIdle);
+          idleTimers.set(
+            host,
+            setTimeout(function () {
+              host.classList.remove('is-typing');
+            }, 650)
+          );
+        }
+
+        spawnTypingSparks(input);
+
+        if (lanternWrapEl && (input === summonerInput || input === offenseInput)) {
+          lanternWrapEl.classList.add('typing-flicker');
+          if (lanternTimer) clearTimeout(lanternTimer);
+          lanternTimer = setTimeout(function () {
+            lanternWrapEl.classList.remove('typing-flicker');
+          }, 260);
+        }
+      });
+
+      // Initialize mirrors for inputs already present on the page
+      if (summonerInput) syncMirrorForInput(summonerInput);
+      if (offenseInput) syncMirrorForInput(offenseInput);
+    }
+
     // Initial render
+    initSpectralTyping();
     ledger.syncCountBadge();
     renderOffensePills();
     renderRitualCards();

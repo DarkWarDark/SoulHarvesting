@@ -61,6 +61,18 @@
     './audio/kalista-voice-trust.mp3',
   ];
 
+  // Karthus Requiem intervention voice pool (cycled through shuffled deck)
+  var KARTHUS_VOICES = [
+    './audio/karthus-voice-certainty.mp3',
+    './audio/karthus-voice-crossover.mp3',
+    './audio/karthus-voice-crown.mp3',
+    './audio/karthus-voice-death.mp3',
+    './audio/karthus-voice-laugh.mp3',
+    './audio/karthus-voice-song.mp3',
+    './audio/karthus-voice-souls.mp3',
+    './audio/karthus-voice-time.mp3',
+  ];
+
   // Trigger probability by tilt score (1-8 scales up; 9-10 is guaranteed 100%)
   var TILT_TRIGGER_CHANCES = {
     1: 0.08,
@@ -90,6 +102,8 @@
     this.lastMordeCycleClip = null;
     this.kalistaCycleDeck = [];
     this.lastKalistaClip = null;
+    this.karthusCycleDeck = [];
+    this.lastKarthusClip = null;
     this.mordeLanternCooldown = 0;
     this.lastHighTiltQuote = null;
   }
@@ -361,6 +375,27 @@
     return next;
   };
 
+  SoulAudioEngine.prototype.pickKarthusVoice = function () {
+    if (!this.karthusCycleDeck.length) {
+      var deck = KARTHUS_VOICES.slice();
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+      }
+      if (deck.length > 1 && deck[deck.length - 1] === this.lastKarthusClip) {
+        var swap = deck[0];
+        deck[0] = deck[deck.length - 1];
+        deck[deck.length - 1] = swap;
+      }
+      this.karthusCycleDeck = deck;
+    }
+    var next = this.karthusCycleDeck.pop();
+    this.lastKarthusClip = next;
+    return next;
+  };
+
   SoulAudioEngine.prototype.triggerTiltVoice = function (tiltLevel, ritualId) {
     if (this.muted) return;
     var level = Math.max(1, Math.min(10, Math.round(Number(tiltLevel) || 5)));
@@ -485,6 +520,39 @@
     var voiceSrc = this.pickKalistaVoice();
     if (voiceSrc) {
       this.playVoiceClip(voiceSrc, 0.28);
+    }
+  };
+
+  /** Karthus's Requiem (1% rare encounter): Rising eerie choir channel + sky-beam lock + thunderous +3 Souls detonation. */
+  SoulAudioEngine.prototype.playKarthusRequiem = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var self = this;
+
+    // 1. Rising Requiem channel hum (0.0s - 1.75s)
+    this.playTone(ctx, { type: 'sine', freqStart: 110, freqEnd: 220, duration: 1.75, gain: 0.11, startOffset: 0.0 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 220, freqEnd: 440, duration: 1.7, gain: 0.07, startOffset: 0.06 });
+    this.playTone(ctx, { type: 'sine', freqStart: 329.63, freqEnd: 659.25, duration: 1.6, gain: 0.055, startOffset: 0.16 });
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 164.81, freqEnd: 329.63, duration: 1.45, gain: 0.032, startOffset: 0.25 });
+
+    // 2. Sky-beam detonation slam (1.72s - 2.95s)
+    this.playTone(ctx, { type: 'sine', freqStart: 130.81, freqEnd: 41.2, duration: 1.1, gain: 0.18, startOffset: 1.72 });
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 261.63, freqEnd: 65.41, duration: 0.65, gain: 0.075, startOffset: 1.72 });
+    [523.25, 622.25, 783.99, 1046.5].forEach(function (freq, idx) {
+      self.playTone(ctx, {
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        freqStart: freq,
+        freqEnd: freq * 0.96,
+        duration: 1.2,
+        gain: idx < 2 ? 0.06 : 0.04,
+        startOffset: 1.74 + idx * 0.035,
+      });
+    });
+
+    // 3. Play next cycled Karthus voiceline right as he emerges
+    var voiceSrc = this.pickKarthusVoice();
+    if (voiceSrc) {
+      this.playVoiceClip(voiceSrc, 0.24);
     }
   };
 

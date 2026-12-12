@@ -17,27 +17,18 @@ Blueprint for upcoming sessions on the static HTML/CSS/JS + Cloudflare Pages Fun
 - [x] **SEO, Structured Data & Search Engine Indexing** — Canonical URL, `robots.txt`, `sitemap.xml`, JSON-LD `WebApplication` schema, Google Search Console & Bing Webmaster Tools verification.
 - [x] **PWA App Manifest & Cloudflare Web Analytics** — `manifest.json`, Shadow Isles lantern icons (`img/icon.svg`, `img/icon-192.png`, `img/icon-512.png`), mobile web-app tags, and cookie-free Cloudflare Web Analytics.
 - [x] **Single-Screen UI, Canvas Performance Overhaul & QoL** — Zero-scroll desktop layout, delta-time normalized canvas with cached `64×64` glow sprites & zero `shadowBlur`, cleaner HUD (no debug status pills), master volume slider (`localStorage`), smart League lobby/chat paste cleanup, auto-region detection on `#TAG`, `prefers-reduced-motion` polish, and `.gitattributes`.
+- [x] **Security, Polish & Self-Reap Mirror Ward Easter Egg** — First-play voice volume fix, per-IP write rate limiting + same-origin guards across `/api/*`, Cloudflare `_headers`, Shadow Isles `404.html`, *My Souls* search & Card/`9:16` export, mobile Web Share sheet for Story Posters, `:focus-visible` & modal focus restoration, and white-dark monochrome **Mirror Ward** self-reap popup.
 
 ---
 
-## Next Up — Cool Feature Ideas
+## Next Up — Planned for Next Session
 
-### 1. Duo / "Bot Diff" Multi-Soul Harvest
-Add an optional **"Harvest a Duo"** toggle on the altar so players can seal **two teammates at once** (e.g., an inting ADC + Support) in a single combo ritual with a dual-name bounty receipt card.
+### 1. Karthus — *Requiem* (1% Rare Encounter)
+- **Sky-Beam Ritual & Bonus:** Vertical Requiem sky-beam locks onto the target and detonates for a **Multiple Harvest (`+3 Souls`)** on the user's **My Souls** ledger, **Daily Harvest Counter**, and **Daily Leaderboard**, plus a special **"Marked by Requiem"** highlight broadcast in *Whispers from the Mist*.
+- **Mutually Exclusive Exact 1% Rolls:** Use a single partitioned RNG roll (`0.00–0.01` Kalista *Fate's Call*, `0.01–0.02` Karthus *Requiem*, `0.02–1.00` normal harvest) in both `functions/api/souls.js` and local fallback so both rare encounters have an exact 1% chance and can never collide or interfere with each other.
+- **Visual Apparition (Left-Side Entry):** Crop out Karthus cleanly like `img/kalista-cutout.png`, horizontally **invert/mirror** the image so he faces right, and animate him emerging from the **left side of the screen** (mirroring Kalista's right-side lunge).
 
-### 2. Role-Filtered Sin Presets
-Organize quick-pick crime chips by League role (**Top / Jungle / Mid / ADC / Support**) so tilted players can one-click role-specific classics (*"Smited my cannon"*, *"Never roamed"*, *"0/10 powerspike"*, *"Support stole 3 kills"*, *"Split-pushed during Elder"*).
-
-### 3. "Forgive & Release" Redemption Ritual
-Add a **"Forgive & Release"** button inside **My Souls** for when a duo friend carries the next game (or you mistyped a name) — triggers a golden absolution flash and chime to free their spirit from your lantern.
-
-### 4. Live Global "Rift Tilt Forecast"
-Derive a lightweight daily weather line from `/api/leaderboard` showing today's Rift mood (e.g., *"Forecast: Severe Black Mist — #1 sin today: Blames Jungler"*).
-
-### 5. Keyboard Shortcuts for Between-Queue Speed
-Add quick hotkeys when not typing in an input: `1`–`5` to pick rituals, `/` to focus the Riot ID box, `M` to toggle mute, and `Esc` to close any open modal.
-
-### 6. Custom Domain + Dynamic OG Card Image
+### 2. Custom Domain + Dynamic OG Card Image
 Connect a custom domain to Cloudflare Pages (stronger branding + dedicated Search Console quota) and optionally render dynamic Discord embed images showing the exact target Riot ID and ritual color on the card itself.
 
 ---

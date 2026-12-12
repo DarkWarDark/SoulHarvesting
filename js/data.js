@@ -252,6 +252,19 @@
     'AFK Under Tower',
   ];
 
+  // Returns the canonical preset sin for public feeds/leaderboards, or '' for custom free-text
+  ns.getPublicSin = function getPublicSin(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    var needle = raw.trim().toLowerCase();
+    if (!needle) return '';
+    for (var i = 0; i < ns.OFFENSE_TAGS.length; i++) {
+      if (ns.OFFENSE_TAGS[i].toLowerCase() === needle) {
+        return ns.OFFENSE_TAGS[i];
+      }
+    }
+    return '';
+  };
+
   ns.SAMPLE_TARGETS = [
     'xXMidOrFeedXx #NA1',
     'Yasuo010Spike #EUW',
@@ -376,13 +389,33 @@
   ns.KALISTA_EVENT = {
     chance: 0.01,
     protectionHours: 12,
-    accent: '#00e5c3',
+    accent: '#17c3d1',
     durationMs: 2800,
     headline: 'Reaping prevented by Kalista',
     quips: [
       'The Black Spear answers its oath. Kalista yanked this spirit out of the lantern into spectral safety.',
       'Fate\u2019s Call echoes across the Black Mist \u2014 your scythe strikes empty air for 12 hours.',
       'An Oathsworn bond cannot be broken by tilt alone. Kalista pulled them beyond your reach.',
+    ],
+  };
+
+  // Rare 1% boss intervention: Karthus's Requiem detonates for a Multiple Harvest (+3 Souls)
+  ns.KARTHUS_EVENT = {
+    chance: 0.01,
+    bonusSouls: 3,
+    accent: '#16804a',
+    durationMs: 4600,
+    headline: 'MARKED BY REQUIEM',
+    verdict: 'REQUIEM DETONATED \u00B7 +3 SOULS',
+    ritualNotes: [
+      'The Deathsinger channels Requiem across the Shadow Isles...',
+      'A pillar of death-green light locks onto their soul...',
+      'No Zhonya\u2019s, no Stopwatch \u2014 Requiem detonates for +3 Souls...',
+    ],
+    calmQuotes: [
+      'The Deathsinger answered your tilt with a triple harvest (+3 Souls). Breathe easy.',
+      'Requiem echoed across every lane. +3 Souls sealed into your lantern — queue fresh.',
+      'Not even a Stopwatch could save them from Karthus. Take a slow breath and enjoy the silence.',
     ],
   };
 
@@ -466,6 +499,12 @@
           '<path d="M15 3 21 9 18 12 12 6Z"/>' +
           '<path d="M18 3v3"/><path d="M21 6h-3"/>' +
           '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3" stroke-opacity="0.55"/>' +
+          '</svg>'
+        );
+      case 'karthus_requiem':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M12 2v20"/><path d="M5 12h14"/><circle cx="12" cy="12" r="5"/>' +
           '</svg>'
         );
       default:

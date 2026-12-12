@@ -55,6 +55,17 @@ function sanitizeWardenName(raw) {
   return cleaned.slice(0, MAX_WARDEN_LEN).trim() || DEFAULT_WARDEN;
 }
 
+const ALLOWED_PUBLIC_SINS = new Map([
+  ['0/10 powerspike', '0/10 Powerspike'],
+  ['pings ? 20x', 'Pings ? 20x'],
+  ['never rotates', 'Never Rotates'],
+  ['stole cannon', 'Stole Cannon'],
+  ['ff@15 merchant', 'FF@15 Merchant'],
+  ['blames jungler', 'Blames Jungler'],
+  ['first-time ranked', 'First-Time Ranked'],
+  ['afk under tower', 'AFK Under Tower'],
+]);
+
 function sanitizeCrime(raw) {
   if (!raw || typeof raw !== 'string') return '';
   const cleaned = raw
@@ -62,9 +73,10 @@ function sanitizeCrime(raw) {
     .replace(CONTROL_CHARS, '')
     .replace(HTML_PATTERN, '')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .toLowerCase();
   if (!cleaned || URL_PATTERN.test(cleaned)) return '';
-  return cleaned.slice(0, MAX_CRIME_LEN).trim();
+  return ALLOWED_PUBLIC_SINS.get(cleaned) || '';
 }
 
 function toSortedTop(map, limit) {
@@ -149,9 +161,6 @@ export async function onRequestGet({ env }) {
     );
   }
 
-  const guardErr = await enforceWriteGuards(request, kv, 'leaderboard', 20);
-  if (guardErr) return guardErr;
-
   const board = await readBoard(kv, dayKey);
   return jsonResponse(buildPayload(dayKey, now, board, 'global'));
 }
@@ -188,9 +197,11 @@ export async function onRequestPost({ request, env }) {
 
   const wardenName = sanitizeWardenName(body && body.wardenName);
   const crime = sanitizeCrime(body && body.crime);
+  const parsedAmount = parseInt(body && body.amount, 10);
+  const amount = Number.isFinite(parsedAmount) && parsedAmount >= 1 && parsedAmount <= 3 ? parsedAmount : 1;
 
   const board = await readBoard(kv, dayKey);
-  board.harvesters[wardenName] = (Number(board.harvesters[wardenName]) || 0) + 1;
+  board.harvesters[wardenName] = (Number(board.harvesters[wardenName]) || 0) + amount;
   if (crime) {
     board.sins[crime] = (Number(board.sins[crime]) || 0) + 1;
   }
