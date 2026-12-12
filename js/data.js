@@ -119,6 +119,13 @@
     endpoint: '/api/daily',
   };
 
+  // Daily Leaderboard (Top 10 Harvesters & Top 5 Sins, resets at 03:00 UTC)
+  ns.LEADERBOARD = {
+    endpoint: '/api/leaderboard',
+    maxWardenLen: 18,
+    defaultWarden: 'Anonymous Warden',
+  };
+
   // Profile & Reap-Graph ("who reaped whom") endpoint
   ns.REAP_GRAPH = {
     endpoint: '/api/reaps',

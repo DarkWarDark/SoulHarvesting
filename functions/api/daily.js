@@ -10,10 +10,10 @@
  *   KV namespace:  (create one, e.g. "soul-harvester-kv")
  */
 
-const RESET_HOUR_UTC = 3;
-const KV_TTL_SECONDS = 48 * 60 * 60; // Auto-expire old daily buckets after 48h
+export const RESET_HOUR_UTC = 3;
+export const KV_TTL_SECONDS = 48 * 60 * 60; // Auto-expire old daily buckets after 48h
 
-function getHarvestDayKey(nowMs, resetHourUtc = RESET_HOUR_UTC) {
+export function getHarvestDayKey(nowMs, resetHourUtc = RESET_HOUR_UTC) {
   const shifted = new Date(nowMs - resetHourUtc * 60 * 60 * 1000);
   const y = shifted.getUTCFullYear();
   const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
@@ -21,7 +21,7 @@ function getHarvestDayKey(nowMs, resetHourUtc = RESET_HOUR_UTC) {
   return `${y}-${m}-${d}`;
 }
 
-function getNextResetAt(nowMs, resetHourUtc = RESET_HOUR_UTC) {
+export function getNextResetAt(nowMs, resetHourUtc = RESET_HOUR_UTC) {
   const now = new Date(nowMs);
   const reset = Date.UTC(
     now.getUTCFullYear(),

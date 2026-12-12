@@ -383,7 +383,7 @@
             </svg>
             <div>
               <h3>Sanctum Vault</h3>
-              <p>Daily harvest tally &amp; Sanctum Soul Ward lookup</p>
+              <p>Daily top reapers, top sins &amp; Sanctum Soul Ward</p>
             </div>
           </div>
           <button type="button" id="close-vault-btn" class="icon-btn" aria-label="Close Vault">
@@ -410,8 +410,63 @@
           </div>
         </section>
 
+        <!-- Vault Tabs: Daily Leaderboard & Soul Ward -->
+        <div class="vault-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            id="vault-tab-leaderboard"
+            class="profile-tab active"
+            data-vault-tab="leaderboard"
+            aria-selected="true"
+          >
+            <span>Daily Leaderboard</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="vault-tab-ward"
+            class="profile-tab"
+            data-vault-tab="ward"
+            aria-selected="false"
+          >
+            <span>Soul Ward Lookup</span>
+          </button>
+        </div>
+
+        <!-- Daily Leaderboard Panel -->
+        <section id="vault-panel-leaderboard" class="leaderboard-panel" aria-labelledby="leaderboard-title">
+          <div class="leaderboard-head">
+            <div>
+              <div class="registry-title-row">
+                <h4 id="leaderboard-title">Daily Top Reapers</h4>
+                <span id="leaderboard-mode-badge" class="mode-badge">Local (Offline)</span>
+              </div>
+              <p id="leaderboard-subtitle">Top 10 Harvesters &amp; Top 5 Sins today &middot; resets at 03:00 UTC.</p>
+            </div>
+          </div>
+
+          <div class="leaderboard-grid">
+            <div class="leaderboard-col">
+              <div class="leaderboard-col-head">
+                <span>Top 10 Harvesters</span>
+                <span class="leaderboard-col-unit">Souls</span>
+              </div>
+              <ol id="leaderboard-harvesters-list" class="leaderboard-list"></ol>
+            </div>
+
+            <div class="leaderboard-col">
+              <div class="leaderboard-col-head">
+                <span>Top 5 Sins</span>
+                <span class="leaderboard-col-unit">Logged</span>
+              </div>
+              <ol id="leaderboard-sins-list" class="leaderboard-list"></ol>
+            </div>
+          </div>
+        </section>
+
         <!-- Soul Registry: exact Riot ID lookup (no leaderboard by design) -->
-        <section class="registry-panel" aria-labelledby="registry-title">
+        <section id="vault-panel-ward" class="registry-panel hidden" aria-labelledby="registry-title">
           <div class="registry-head">
             <div>
               <div class="registry-title-row">

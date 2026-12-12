@@ -75,6 +75,20 @@
     var registryLastQuery = '';
     var registrySearchSeq = 0;
 
+    var vaultTabLeaderboard = document.getElementById('vault-tab-leaderboard');
+    var vaultTabWard = document.getElementById('vault-tab-ward');
+    var vaultPanelLeaderboard = document.getElementById('vault-panel-leaderboard');
+    var vaultPanelWard = document.getElementById('vault-panel-ward');
+    var leaderboardModeBadge = document.getElementById('leaderboard-mode-badge');
+    var leaderboardHarvestersEl = document.getElementById('leaderboard-harvesters-list');
+    var leaderboardSinsEl = document.getElementById('leaderboard-sins-list');
+    var activeVaultTab = 'leaderboard';
+    var leaderboardState = {
+      harvesters: [],
+      sins: [],
+      scope: 'local',
+    };
+
     var soulStore = new ns.SoulStoreService();
     var shield = new ns.SoulShieldRegistry(ns.SOUL_SHIELD, soulStore);
 
@@ -390,6 +404,107 @@
       renderDailyCounter();
     }
 
+    function renderLeaderboard(data) {
+      if (data) {
+        leaderboardState.harvesters = Array.isArray(data.harvesters) ? data.harvesters : [];
+        leaderboardState.sins = Array.isArray(data.sins) ? data.sins : [];
+        leaderboardState.scope = data.scope || 'local';
+      }
+
+      var isGlobal = leaderboardState.scope === 'global';
+      if (leaderboardModeBadge) {
+        leaderboardModeBadge.textContent = isGlobal ? 'Global · Live' : 'Local (Offline)';
+        leaderboardModeBadge.classList.toggle('mode-remote', isGlobal);
+      }
+
+      var activeProfile = profile.getProfile();
+      var myWarden = activeProfile ? String(activeProfile.riotId || '').slice(0, 18).toLowerCase() : '';
+
+      if (leaderboardHarvestersEl) {
+        if (!leaderboardState.harvesters.length) {
+          leaderboardHarvestersEl.innerHTML =
+            '<li class="leaderboard-empty">No souls claimed yet today. Be the first on the board.</li>';
+        } else {
+          leaderboardHarvestersEl.innerHTML = leaderboardState.harvesters
+            .map(function (entry, idx) {
+              var rank = idx + 1;
+              var rankClass = rank <= 3 ? ' rank-' + rank : '';
+              var isSelf = myWarden && String(entry.name || '').toLowerCase() === myWarden;
+              return (
+                '<li class="leaderboard-row' +
+                rankClass +
+                (isSelf ? ' is-self' : '') +
+                '">' +
+                '  <span class="lb-rank">#' + rank + '</span>' +
+                '  <span class="lb-name" title="' + ns.escapeHtml(entry.name) + '">' + ns.escapeHtml(entry.name) + '</span>' +
+                '  <span class="lb-count">' + entry.count + '</span>' +
+                '</li>'
+              );
+            })
+            .join('');
+        }
+      }
+
+      if (leaderboardSinsEl) {
+        if (!leaderboardState.sins.length) {
+          leaderboardSinsEl.innerHTML =
+            '<li class="leaderboard-empty">No crimes logged yet today.</li>';
+        } else {
+          var maxSin = Math.max(1, leaderboardState.sins[0].count || 1);
+          leaderboardSinsEl.innerHTML = leaderboardState.sins
+            .map(function (entry, idx) {
+              var rank = idx + 1;
+              var pct = Math.max(12, Math.round((entry.count / maxSin) * 100));
+              return (
+                '<li class="leaderboard-row sin-row">' +
+                '  <div class="sin-row-top">' +
+                '    <span class="lb-rank">#' + rank + '</span>' +
+                '    <span class="lb-name" title="' + ns.escapeHtml(entry.name) + '">' + ns.escapeHtml(entry.name) + '</span>' +
+                '    <span class="lb-count">&times;' + entry.count + '</span>' +
+                '  </div>' +
+                '  <div class="sin-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
+                '</li>'
+              );
+            })
+            .join('');
+        }
+      }
+    }
+
+    function refreshLeaderboard() {
+      if (!soulStore.getDailyLeaderboard) return Promise.resolve();
+      return soulStore.getDailyLeaderboard().then(renderLeaderboard);
+    }
+
+    function setVaultTab(tabName) {
+      activeVaultTab = tabName === 'ward' ? 'ward' : 'leaderboard';
+      var isBoard = activeVaultTab === 'leaderboard';
+      if (vaultTabLeaderboard) {
+        vaultTabLeaderboard.classList.toggle('active', isBoard);
+        vaultTabLeaderboard.setAttribute('aria-selected', String(isBoard));
+      }
+      if (vaultTabWard) {
+        vaultTabWard.classList.toggle('active', !isBoard);
+        vaultTabWard.setAttribute('aria-selected', String(!isBoard));
+      }
+      if (vaultPanelLeaderboard) vaultPanelLeaderboard.classList.toggle('hidden', !isBoard);
+      if (vaultPanelWard) vaultPanelWard.classList.toggle('hidden', isBoard);
+
+      if (isBoard) {
+        stopRegistryTick();
+        refreshLeaderboard();
+      } else {
+        if (registryLastQuery) {
+          renderRegistryResult(registryLastQuery, { skipRateLimit: true });
+        } else {
+          renderRegistryIdle();
+        }
+        setTimeout(function () {
+          if (registryInput) registryInput.focus();
+        }, 60);
+      }
+    }
+
     function refreshDailyCount() {
       return soulStore.getDailyCount().then(applyDailyPayload);
     }
@@ -521,6 +636,14 @@
           mistCanvas.triggerBurst(ritualObj.id);
           ledger.record(displayName, ritualObj.id, cleanOffense, region);
           soulStore.incrementDailyCount().then(applyDailyPayload);
+          if (soulStore.recordLeaderboardHarvest) {
+            soulStore
+              .recordLeaderboardHarvest({
+                wardenName: activeProfile ? activeProfile.riotId : '',
+                crime: cleanOffense,
+              })
+              .then(renderLeaderboard);
+          }
           profile.recordHarvest({
             targetKey: attempt.record.key,
             targetRiotId: displayName,
@@ -724,18 +847,11 @@
         });
     }
 
-    function openVault() {
+    function openVault(initialTab) {
       syncRegistryModeBadge();
       refreshDailyCount();
       vaultBackdrop.classList.remove('hidden');
-      if (registryLastQuery) {
-        renderRegistryResult(registryLastQuery, { skipRateLimit: true });
-      } else {
-        renderRegistryIdle();
-      }
-      setTimeout(function () {
-        registryInput.focus();
-      }, 60);
+      setVaultTab(initialTab || activeVaultTab || 'leaderboard');
     }
 
     function closeVault() {
@@ -794,8 +910,27 @@
     });
 
     openVaultBtn.addEventListener('click', function () {
-      openVault();
+      openVault('leaderboard');
     });
+
+    if (dailyCounterPill) {
+      dailyCounterPill.style.cursor = 'pointer';
+      dailyCounterPill.addEventListener('click', function () {
+        openVault('leaderboard');
+      });
+    }
+
+    if (vaultTabLeaderboard) {
+      vaultTabLeaderboard.addEventListener('click', function () {
+        setVaultTab('leaderboard');
+      });
+    }
+
+    if (vaultTabWard) {
+      vaultTabWard.addEventListener('click', function () {
+        setVaultTab('ward');
+      });
+    }
 
     closeVaultBtn.addEventListener('click', function () {
       closeVault();

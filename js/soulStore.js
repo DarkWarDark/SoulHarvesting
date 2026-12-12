@@ -25,6 +25,7 @@
 
   var STORAGE_KEY = 'soul_harvester_shield_v1';
   var DAILY_STORAGE_KEY = 'soul_harvester_daily_v1';
+  var LEADERBOARD_STORAGE_KEY = 'soul_harvester_leaderboard_v1';
   var REAP_GRAPH_STORAGE_KEY = 'soul_harvester_reap_graph_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
@@ -282,6 +283,11 @@
     this.dailyEndpoint = cfg.dailyEndpoint || dailyCfg.endpoint || '/api/daily';
     this.dailyTimeoutMs = cfg.dailyTimeoutMs || 3500;
     this.dailyScope = 'local';
+
+    var lbCfg = ns.LEADERBOARD || {};
+    this.leaderboardEndpoint = cfg.leaderboardEndpoint || lbCfg.endpoint || '/api/leaderboard';
+    this.leaderboardTimeoutMs = cfg.leaderboardTimeoutMs || 3500;
+    this.leaderboardScope = 'local';
 
     var graphCfg = ns.REAP_GRAPH || {};
     this.reapsEndpoint = cfg.reapsEndpoint || graphCfg.endpoint || '/api/reaps';
@@ -662,6 +668,196 @@
 
   SoulStoreService.prototype.getLocalReapEvents = function () {
     return this.readLocalReapEvents();
+  };
+
+  /* ---- Daily Leaderboard (Top 10 Harvesters & Top 5 Sins, 03:00 UTC reset) ---- */
+
+  function sanitizeWardenNameLocal(raw) {
+    var def = (ns.LEADERBOARD && ns.LEADERBOARD.defaultWarden) || 'Anonymous Warden';
+    var maxLen = (ns.LEADERBOARD && ns.LEADERBOARD.maxWardenLen) || 18;
+    if (!raw || typeof raw !== 'string') return def;
+    var cleaned = raw
+      .replace(/[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g, '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleaned || /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i.test(cleaned)) return def;
+    return cleaned.slice(0, maxLen).trim() || def;
+  }
+
+  function sortTopEntries(map, limit) {
+    var out = [];
+    if (!map || typeof map !== 'object') return out;
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var c = Number(map[k]) || 0;
+      if (k && c > 0) out.push({ name: k, count: c });
+    }
+    out.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return a.name.localeCompare(b.name);
+    });
+    return out.slice(0, limit);
+  }
+
+  SoulStoreService.prototype.canUseRemoteLeaderboard = function () {
+    if (typeof fetch !== 'function' || !this.leaderboardEndpoint) return false;
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+      return false;
+    }
+    return true;
+  };
+
+  SoulStoreService.prototype.readLocalLeaderboardRaw = function (nowMs) {
+    var ts = nowMs || Date.now();
+    var dayKey = getHarvestDayKey(ts, this.resetHourUtc);
+    var board = { harvesters: {}, sins: {} };
+    try {
+      var raw = localStorage.getItem(LEADERBOARD_STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.dayKey === dayKey) {
+          if (parsed.harvesters && typeof parsed.harvesters === 'object') board.harvesters = parsed.harvesters;
+          if (parsed.sins && typeof parsed.sins === 'object') board.sins = parsed.sins;
+        }
+      }
+    } catch (_err) {
+      // ignore
+    }
+    return { dayKey: dayKey, board: board, ts: ts };
+  };
+
+  SoulStoreService.prototype.writeLocalLeaderboardRaw = function (dayKey, board) {
+    try {
+      localStorage.setItem(
+        LEADERBOARD_STORAGE_KEY,
+        JSON.stringify({ dayKey: dayKey, harvesters: board.harvesters, sins: board.sins })
+      );
+    } catch (_err) {
+      // ignore
+    }
+  };
+
+  SoulStoreService.prototype.formatLocalLeaderboard = function (nowMs) {
+    var state = this.readLocalLeaderboardRaw(nowMs);
+    return {
+      dayKey: state.dayKey,
+      harvesters: sortTopEntries(state.board.harvesters, 10),
+      sins: sortTopEntries(state.board.sins, 5),
+      resetHourUtc: this.resetHourUtc,
+      nextResetAt: getNextResetAt(state.ts, this.resetHourUtc),
+      scope: 'local',
+    };
+  };
+
+  SoulStoreService.prototype.getDailyLeaderboard = function () {
+    var self = this;
+    if (!this.canUseRemoteLeaderboard()) {
+      this.leaderboardScope = 'local';
+      return Promise.resolve(this.formatLocalLeaderboard());
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.leaderboardTimeoutMs);
+    }
+
+    return fetch(this.leaderboardEndpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        var ct = (res.headers && res.headers.get('content-type')) || '';
+        if (!res.ok || ct.toLowerCase().indexOf('application/json') < 0) {
+          throw new Error('Leaderboard HTTP ' + res.status);
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.harvesters)) throw new Error('Invalid leaderboard payload');
+        self.leaderboardScope = data.scope === 'global' ? 'global' : 'local';
+        return {
+          dayKey: data.dayKey || getHarvestDayKey(Date.now(), self.resetHourUtc),
+          harvesters: data.harvesters,
+          sins: Array.isArray(data.sins) ? data.sins : [],
+          resetHourUtc: typeof data.resetHourUtc === 'number' ? data.resetHourUtc : self.resetHourUtc,
+          nextResetAt: data.nextResetAt || getNextResetAt(Date.now(), self.resetHourUtc),
+          scope: self.leaderboardScope,
+        };
+      })
+      .catch(function () {
+        if (timerId) clearTimeout(timerId);
+        self.leaderboardScope = 'local';
+        return self.formatLocalLeaderboard();
+      });
+  };
+
+  SoulStoreService.prototype.recordLeaderboardHarvest = function (payload) {
+    var self = this;
+    var wardenName = sanitizeWardenNameLocal(payload && payload.wardenName);
+    var crime = ns.sanitizeCrime ? ns.sanitizeCrime(payload && payload.crime) : String((payload && payload.crime) || '').trim();
+    if (crime.length > 48) crime = crime.slice(0, 48).trim();
+
+    // Always update local cache so offline mode stays accurate
+    var local = this.readLocalLeaderboardRaw();
+    local.board.harvesters[wardenName] = (Number(local.board.harvesters[wardenName]) || 0) + 1;
+    if (crime) {
+      local.board.sins[crime] = (Number(local.board.sins[crime]) || 0) + 1;
+    }
+    this.writeLocalLeaderboardRaw(local.dayKey, local.board);
+
+    if (!this.canUseRemoteLeaderboard()) {
+      this.leaderboardScope = 'local';
+      return Promise.resolve(this.formatLocalLeaderboard());
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timerId = null;
+    if (controller) {
+      timerId = setTimeout(function () {
+        controller.abort();
+      }, this.leaderboardTimeoutMs);
+    }
+
+    return fetch(this.leaderboardEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ wardenName: wardenName, crime: crime }),
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined,
+    })
+      .then(function (res) {
+        if (timerId) clearTimeout(timerId);
+        var ct = (res.headers && res.headers.get('content-type')) || '';
+        if (!res.ok || ct.toLowerCase().indexOf('application/json') < 0) {
+          throw new Error('Leaderboard HTTP ' + res.status);
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.harvesters)) throw new Error('Invalid leaderboard payload');
+        self.leaderboardScope = data.scope === 'global' ? 'global' : 'local';
+        return {
+          dayKey: data.dayKey || local.dayKey,
+          harvesters: data.harvesters,
+          sins: Array.isArray(data.sins) ? data.sins : [],
+          resetHourUtc: typeof data.resetHourUtc === 'number' ? data.resetHourUtc : self.resetHourUtc,
+          nextResetAt: data.nextResetAt || getNextResetAt(Date.now(), self.resetHourUtc),
+          scope: self.leaderboardScope,
+        };
+      })
+      .catch(function () {
+        if (timerId) clearTimeout(timerId);
+        self.leaderboardScope = 'local';
+        return self.formatLocalLeaderboard();
+      });
   };
 
   ns.getHarvestDayKey = getHarvestDayKey;
