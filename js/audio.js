@@ -1,9 +1,50 @@
 (function (ns) {
   'use strict';
 
+  // Guaranteed on Tilt 9-10 (weighted random; 4th clip is rare at 10%)
+  var HIGH_TILT_VOICES = [
+    { src: './audio/high-laugh-1.mp3', weight: 30 },
+    { src: './audio/high-laugh-2.mp3', weight: 30 },
+    { src: './audio/high-laugh-3.mp3', weight: 30 },
+    { src: './audio/high-rare-me.mp3', weight: 10 },
+  ];
+
+  // Cycled on Tilt 1-8 (shuffled deck so all 5 play before repeating)
+  var CYCLE_TILT_VOICES = [
+    './audio/voice-this-way.mp3',
+    './audio/voice-screaming.mp3',
+    './audio/voice-no-one.mp3',
+    './audio/voice-seen-soul.mp3',
+    './audio/voice-my-house.mp3',
+  ];
+
+  // Voice playback tuning (balanced with procedural SFX, 1s after ritual impact)
+  var VOICE_VOLUME = 0.35;
+  var VOICE_DELAY_SEC = 1.05;
+
+  // Trigger probability by tilt score (1-8 scales up; 9-10 is guaranteed 100%)
+  var TILT_TRIGGER_CHANCES = {
+    1: 0.08,
+    2: 0.1,
+    3: 0.12,
+    4: 0.15,
+    5: 0.18,
+    6: 0.22,
+    7: 0.27,
+    8: 0.34,
+  };
+
   function SoulAudioEngine() {
     this.ctx = null;
     this.muted = false;
+    this.decodedBuffers = {};
+    this.audioElements = {};
+    this.activeVoiceNode = null;
+    this.activeVoiceEl = null;
+    this.voiceTimerId = null;
+    this.voicePlayToken = 0;
+    this.cycleDeck = [];
+    this.lastCycleClip = null;
   }
 
   SoulAudioEngine.prototype.ensureContext = function () {
@@ -22,6 +63,195 @@
 
   SoulAudioEngine.prototype.setMuted = function (muted) {
     this.muted = Boolean(muted);
+    if (this.muted) {
+      this.stopVoiceLine();
+    }
+  };
+
+  SoulAudioEngine.prototype.stopVoiceLine = function () {
+    this.voicePlayToken += 1;
+    if (this.voiceTimerId) {
+      clearTimeout(this.voiceTimerId);
+      this.voiceTimerId = null;
+    }
+    if (this.activeVoiceNode) {
+      try {
+        this.activeVoiceNode.stop();
+      } catch (_err) {
+        // already stopped
+      }
+      this.activeVoiceNode = null;
+    }
+    if (this.activeVoiceEl) {
+      try {
+        this.activeVoiceEl.pause();
+        this.activeVoiceEl.currentTime = 0;
+      } catch (_err) {
+        // ignore
+      }
+      this.activeVoiceEl = null;
+    }
+  };
+
+  SoulAudioEngine.prototype.pickHighTiltVoice = function () {
+    var totalWeight = 0;
+    for (var i = 0; i < HIGH_TILT_VOICES.length; i++) {
+      totalWeight += HIGH_TILT_VOICES[i].weight;
+    }
+    var roll = Math.random() * totalWeight;
+    for (var j = 0; j < HIGH_TILT_VOICES.length; j++) {
+      roll -= HIGH_TILT_VOICES[j].weight;
+      if (roll < 0) {
+        return HIGH_TILT_VOICES[j].src;
+      }
+    }
+    return HIGH_TILT_VOICES[0].src;
+  };
+
+  SoulAudioEngine.prototype.pickCycleVoice = function () {
+    if (!this.cycleDeck.length) {
+      var deck = CYCLE_TILT_VOICES.slice();
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = deck[i];
+        deck[i] = deck[j];
+        deck[j] = tmp;
+      }
+      // Avoid repeating the exact same clip across deck boundaries
+      if (deck.length > 1 && deck[deck.length - 1] === this.lastCycleClip) {
+        var swap = deck[0];
+        deck[0] = deck[deck.length - 1];
+        deck[deck.length - 1] = swap;
+      }
+      this.cycleDeck = deck;
+    }
+    var next = this.cycleDeck.pop();
+    this.lastCycleClip = next;
+    return next;
+  };
+
+  SoulAudioEngine.prototype.playVoiceWithElement = function (src, delaySec, token, fallbackFn) {
+    var self = this;
+    var triggerEl = function () {
+      if (self.muted || token !== self.voicePlayToken) return;
+      try {
+        var el = self.audioElements[src];
+        if (!el) {
+          el = new Audio(src);
+          el.preload = 'auto';
+          self.audioElements[src] = el;
+        }
+        el.currentTime = 0;
+        el.volume = VOICE_VOLUME;
+        self.activeVoiceEl = el;
+        var p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            if (token === self.voicePlayToken && fallbackFn) fallbackFn();
+          });
+        }
+      } catch (_err) {
+        if (token === self.voicePlayToken && fallbackFn) fallbackFn();
+      }
+    };
+
+    if (delaySec > 0) {
+      this.voiceTimerId = setTimeout(function () {
+        self.voiceTimerId = null;
+        triggerEl();
+      }, Math.round(delaySec * 1000));
+    } else {
+      triggerEl();
+    }
+  };
+
+  SoulAudioEngine.prototype.playVoiceClip = function (src, delaySec, fallbackFn) {
+    if (this.muted || !src) return;
+    this.stopVoiceLine();
+    var token = this.voicePlayToken;
+    var self = this;
+    var delay = delaySec !== undefined ? delaySec : VOICE_DELAY_SEC;
+
+    var ctx = this.ensureContext();
+    var playBuffer = function (buffer) {
+      if (self.muted || token !== self.voicePlayToken || !ctx) return;
+      var source = ctx.createBufferSource();
+      source.buffer = buffer;
+      var gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(VOICE_VOLUME, ctx.currentTime);
+      source.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      source.onended = function () {
+        if (self.activeVoiceNode === source) {
+          self.activeVoiceNode = null;
+        }
+      };
+      self.activeVoiceNode = source;
+      source.start(ctx.currentTime + delay);
+    };
+
+    if (ctx && this.decodedBuffers[src]) {
+      playBuffer(this.decodedBuffers[src]);
+      return;
+    }
+
+    if (ctx && typeof fetch === 'function' && window.location && window.location.protocol !== 'file:') {
+      var requestedAt = ctx.currentTime;
+      fetch(src)
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.arrayBuffer();
+        })
+        .then(function (arr) {
+          return ctx.decodeAudioData(arr);
+        })
+        .then(function (buffer) {
+          self.decodedBuffers[src] = buffer;
+          if (self.muted || token !== self.voicePlayToken) return;
+          var elapsed = ctx.currentTime - requestedAt;
+          var remaining = Math.max(0, delay - elapsed);
+          var source = ctx.createBufferSource();
+          source.buffer = buffer;
+          var gainNode = ctx.createGain();
+          gainNode.gain.setValueAtTime(VOICE_VOLUME, ctx.currentTime);
+          source.connect(gainNode);
+          gainNode.connect(ctx.destination);
+          source.onended = function () {
+            if (self.activeVoiceNode === source) {
+              self.activeVoiceNode = null;
+            }
+          };
+          self.activeVoiceNode = source;
+          source.start(ctx.currentTime + remaining);
+        })
+        .catch(function () {
+          if (self.muted || token !== self.voicePlayToken) return;
+          self.playVoiceWithElement(src, delay, token, fallbackFn);
+        });
+      return;
+    }
+
+    this.playVoiceWithElement(src, delay, token, fallbackFn);
+  };
+
+  SoulAudioEngine.prototype.triggerTiltVoice = function (tiltLevel) {
+    if (this.muted) return;
+    var level = Math.max(1, Math.min(10, Math.round(Number(tiltLevel) || 5)));
+    var self = this;
+
+    if (level >= 9) {
+      var highSrc = this.pickHighTiltVoice();
+      this.playVoiceClip(highSrc, VOICE_DELAY_SEC, function () {
+        self.playThreshLaugh(0);
+      });
+      return;
+    }
+
+    var chance = TILT_TRIGGER_CHANCES[level] || 0.1;
+    if (Math.random() < chance) {
+      var cycleSrc = this.pickCycleVoice();
+      this.playVoiceClip(cycleSrc, VOICE_DELAY_SEC);
+    }
   };
 
   SoulAudioEngine.prototype.createNoiseBuffer = function (ctx, durationSec) {
@@ -481,9 +711,7 @@
         this.playLanternCapture();
     }
 
-    if ((tiltLevel || 5) >= 9) {
-      this.playThreshLaugh(0.75);
-    }
+    this.triggerTiltVoice(tiltLevel);
   };
 
   ns.audio = new SoulAudioEngine();
