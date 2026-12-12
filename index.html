@@ -456,6 +456,46 @@
     <!-- Reap Ritual Stage Modal -->
     <div id="reap-overlay" class="reap-overlay hidden" role="dialog" aria-modal="true" aria-label="Soul harvest ritual">
       <div id="reap-backdrop" class="reap-backdrop"></div>
+      <div id="kalista-apparition" class="kalista-apparition" aria-hidden="true"></div>
+      <svg
+        id="kalista-page-swirl"
+        class="kalista-page-swirl"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <filter id="kalistaMistBlur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="8" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <linearGradient id="kalistaSwirlLeft" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stop-color="#0d9488" stop-opacity="0" />
+            <stop offset="35%" stop-color="#00e5c3" stop-opacity="0.78" />
+            <stop offset="80%" stop-color="#5eead4" stop-opacity="0.92" />
+            <stop offset="100%" stop-color="#ecfeff" stop-opacity="0.2" />
+          </linearGradient>
+          <linearGradient id="kalistaSwirlRight" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#0d9488" stop-opacity="0" />
+            <stop offset="35%" stop-color="#00e5c3" stop-opacity="0.78" />
+            <stop offset="80%" stop-color="#5eead4" stop-opacity="0.92" />
+            <stop offset="100%" stop-color="#ecfeff" stop-opacity="0.2" />
+          </linearGradient>
+        </defs>
+        <g class="kalista-swirl-group" filter="url(#kalistaMistBlur)">
+          <!-- Left-side swirling mist ribbons curving into the center vortex -->
+          <path d="M-80 180 C160 80, 420 620, 620 490 C760 400, 690 340, 720 450" class="kalista-swirl-ribbon from-left r1" />
+          <path d="M-100 470 C180 650, 390 210, 610 380 C740 480, 680 540, 720 450" class="kalista-swirl-ribbon from-left r2" />
+          <path d="M-60 760 C220 790, 440 310, 660 430 C760 485, 700 520, 720 450" class="kalista-swirl-ribbon from-left r3" />
+          <!-- Right-side swirling mist ribbons curving into the center vortex -->
+          <path d="M1520 720 C1280 820, 1020 280, 820 410 C680 500, 750 560, 720 450" class="kalista-swirl-ribbon from-right r1" />
+          <path d="M1540 430 C1260 250, 1050 690, 830 520 C700 420, 760 360, 720 450" class="kalista-swirl-ribbon from-right r2" />
+          <path d="M1500 140 C1220 110, 1000 590, 780 470 C680 415, 740 380, 720 450" class="kalista-swirl-ribbon from-right r3" />
+        </g>
+      </svg>
       <div id="reap-stage-card" class="reap-stage-card"></div>
     </div>
 

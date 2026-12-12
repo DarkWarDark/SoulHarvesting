@@ -16,6 +16,7 @@ Implementation blueprint for upcoming sessions. Everything below is designed for
 - [x] **Interactive Lantern Easter Egg & Mordekaiser Voicelines** — Clickable lantern pokes with custom audio cues (`audio/lantern-poke-*.mp3`, `audio/morde-*.mp3`) and Mordekaiser background glimpse (`img/morde-glimpse.jpg`) while the event is active.
 - [x] **SEO, Structured Data & Search Engine Indexing** — Canonical URL, `robots.txt`, `sitemap.xml`, JSON-LD `WebApplication` schema, Google Search Console & Bing Webmaster Tools verification, and crawler-friendly static HTML copy in `index.html`.
 - [x] **PWA App Manifest & Cloudflare Web Analytics** — `manifest.json`, Shadow Isles lantern app icons (`img/icon.svg`, `img/icon-192.png`, `img/icon-512.png`), Apple/mobile web app meta tags, and privacy-friendly Cloudflare Web Analytics.
+- [x] **Expanded Ritual Dialogue Variety** — Non-repeating shuffled pools of live ritual messages, verdict banners, and post-harvest calm quotes for every ritual.
 
 ---
 

@@ -14,9 +14,23 @@
 const HOUR_MS = 60 * 60 * 1000;
 const COOLDOWN_HOURS = 1;
 const COOLDOWN_MS = COOLDOWN_HOURS * HOUR_MS;
+const KALISTA_CHANCE = 0.01;
+const KALISTA_COOLDOWN_HOURS = 12;
+const KALISTA_COOLDOWN_MS = KALISTA_COOLDOWN_HOURS * HOUR_MS;
 const HOURLY_REAP_LIMIT = 14;
 const SOUL_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days
 const RATE_TTL_SECONDS = 65 * 60; // 65 minutes (clears right after the hour window)
+
+function getRecordShieldUntil(rec) {
+  if (!rec) return 0;
+  if (typeof rec.shieldUntil === 'number' && rec.shieldUntil > 0) {
+    return rec.shieldUntil;
+  }
+  if (typeof rec.reapedAt === 'number') {
+    return rec.reapedAt + COOLDOWN_MS;
+  }
+  return 0;
+}
 
 const VALID_RITUALS = new Set(['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death']);
 const VALID_REGIONS = new Set(['euw', 'na', 'eune', 'kr', 'br', 'lan', 'las', 'oce', 'tr', 'jp', 'ru']);
@@ -114,8 +128,8 @@ export async function handleSoulGet(request, env, keyParam) {
   }
 
   const record = await readSoulRecord(kv, key);
-  if (record && typeof record.reapedAt === 'number') {
-    record.shieldUntil = record.reapedAt + COOLDOWN_MS;
+  if (record) {
+    record.shieldUntil = getRecordShieldUntil(record);
   }
 
   return jsonResponse({
@@ -151,9 +165,9 @@ export async function handleSoulPut(request, env, keyParam) {
   const now = Date.now();
   const existing = await readSoulRecord(kv, key);
 
-  // 1. Enforce 1-hour Soul Shield server-side BEFORE incrementing reapCount or hourly quota
-  if (existing && typeof existing.reapedAt === 'number') {
-    const shieldUntil = existing.reapedAt + COOLDOWN_MS;
+  // 1. Enforce active Soul Shield (standard 1h or Kalista 12h) BEFORE incrementing reapCount or hourly quota
+  if (existing) {
+    const shieldUntil = getRecordShieldUntil(existing);
     if (shieldUntil > now) {
       existing.shieldUntil = shieldUntil;
       return jsonResponse(
@@ -196,12 +210,51 @@ export async function handleSoulPut(request, env, keyParam) {
   const lastReaperRiotId = sanitizeText(body && body.lastReaperRiotId, 48) || null;
   const lastReaperRegion = sanitizeRegion(body && body.lastReaperRegion);
 
+  // 3. Rare 1% Boss Intervention: Kalista's Fate's Call prevents reaping & grants 12h protection
+  if (Math.random() < KALISTA_CHANCE) {
+    const kalistaRecord = {
+      key,
+      riotId,
+      region,
+      reapedAt: existing && typeof existing.reapedAt === 'number' ? existing.reapedAt : now,
+      shieldUntil: now + KALISTA_COOLDOWN_MS,
+      shieldType: 'kalista',
+      protectedBy: 'kalista',
+      protectedAt: now,
+      reapCount: existing && typeof existing.reapCount === 'number' ? existing.reapCount : 0,
+      lastCrime: existing && existing.lastCrime ? existing.lastCrime : lastCrime,
+      lastRitual: existing && existing.lastRitual ? existing.lastRitual : lastRitual,
+      lastReaperKey: existing ? existing.lastReaperKey || null : null,
+      lastReaperRiotId: existing ? existing.lastReaperRiotId || null : null,
+      lastReaperRegion: existing ? existing.lastReaperRegion || null : null,
+    };
+
+    await kv.put(`soul:${key}`, JSON.stringify(kalistaRecord), {
+      expirationTtl: SOUL_TTL_SECONDS,
+    });
+
+    return jsonResponse({
+      ok: true,
+      kalistaSaved: true,
+      record: kalistaRecord,
+      hourly: {
+        used: usedThisHour,
+        limit: HOURLY_REAP_LIMIT,
+        resetAt,
+      },
+      scope: 'global',
+    });
+  }
+
   const record = {
     key,
     riotId,
     region,
     reapedAt: now,
     shieldUntil: now + COOLDOWN_MS,
+    shieldType: 'standard',
+    protectedBy: null,
+    protectedAt: null,
     reapCount: (existing && typeof existing.reapCount === 'number' ? existing.reapCount : 0) + 1,
     lastCrime,
     lastRitual,

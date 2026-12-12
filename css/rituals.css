@@ -964,6 +964,443 @@ a.mini-btn {
   100% { transform: none; }
 }
 
+/* ============================================================
+   Kalista — Fate's Call (Full-Page Apparition, Mist & 12h Ward)
+   ============================================================ */
+
+.kalista-apparition {
+  position: fixed;
+  right: -2vw;
+  bottom: -4vh;
+  width: min(94vw, 1360px);
+  height: min(104vh, 1020px);
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(30%, 4%, 0) scale(1.06);
+  background-image: url('../img/kalista-cutout.png');
+  background-size: contain;
+  background-position: right bottom;
+  background-repeat: no-repeat;
+  mix-blend-mode: lighten;
+  image-rendering: high-quality;
+  filter:
+    brightness(0.84)
+    contrast(1.12)
+    saturate(1.08)
+    drop-shadow(0 0 36px rgba(0, 229, 195, 0.36))
+    drop-shadow(0 0 84px rgba(5, 34, 36, 0.8));
+  -webkit-mask-image:
+    radial-gradient(
+      ellipse 84% 88% at 62% 46%,
+      rgba(0, 0, 0, 0.94) 0%,
+      rgba(0, 0, 0, 0.72) 52%,
+      rgba(0, 0, 0, 0.18) 82%,
+      transparent 100%
+    );
+  mask-image:
+    radial-gradient(
+      ellipse 84% 88% at 62% 46%,
+      rgba(0, 0, 0, 0.94) 0%,
+      rgba(0, 0, 0, 0.72) 52%,
+      rgba(0, 0, 0, 0.18) 82%,
+      transparent 100%
+    );
+  transition:
+    opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reap-overlay.kalista-apparition-active .kalista-apparition {
+  opacity: 0.62;
+  transform: translate3d(0%, 0%, 0) scale(1);
+}
+
+.reap-overlay.kalista-apparition-fade .kalista-apparition {
+  opacity: 0;
+  transform: translate3d(-4%, -2%, 0) scale(1.03);
+  transition: opacity 1.05s ease-in-out, transform 1.15s ease-out;
+}
+
+/* Full-viewport swirling Shadow Isles mist ribbons (no boxy edges) */
+.kalista-page-swirl {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity 0.45s ease-out;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-page-swirl {
+  opacity: 1;
+}
+
+.reap-overlay.kalista-apparition-fade .kalista-page-swirl {
+  opacity: 0;
+  transition: opacity 1.05s ease-in-out;
+}
+
+.kalista-swirl-group {
+  transform-origin: 720px 450px;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-swirl-group {
+  animation: kalistaPageSwirlSpin 2.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.kalista-swirl-ribbon {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 420 1400;
+  stroke-dashoffset: 420;
+  opacity: 0;
+}
+
+.kalista-swirl-ribbon.from-left {
+  stroke: url(#kalistaSwirlLeft);
+}
+
+.kalista-swirl-ribbon.from-right {
+  stroke: url(#kalistaSwirlRight);
+}
+
+.kalista-swirl-ribbon.r1 {
+  stroke-width: 24;
+}
+
+.kalista-swirl-ribbon.r2 {
+  stroke-width: 32;
+}
+
+.kalista-swirl-ribbon.r3 {
+  stroke-width: 18;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-swirl-ribbon {
+  animation: kalistaRibbonSwirlIn 1.95s cubic-bezier(0.18, 0.85, 0.32, 1) forwards;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-swirl-ribbon.r1 {
+  animation-delay: 0.05s;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-swirl-ribbon.r2 {
+  animation-delay: 0.16s;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-swirl-ribbon.r3 {
+  animation-delay: 0.28s;
+}
+
+@keyframes kalistaPageSwirlSpin {
+  0% { transform: scale(1.16) rotate(-14deg); }
+  55% { transform: scale(1.0) rotate(12deg); }
+  100% { transform: scale(0.92) rotate(32deg); }
+}
+
+@keyframes kalistaRibbonSwirlIn {
+  0% { stroke-dashoffset: 420; opacity: 0; }
+  18% { opacity: 0.95; }
+  75% { stroke-dashoffset: -980; opacity: 0.85; }
+  100% { stroke-dashoffset: -1460; opacity: 0; }
+}
+
+.reap-overlay .reap-stage-card {
+  position: relative;
+  z-index: 4;
+}
+
+.stage-impact-kalista {
+  animation: kalistaStageShake 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.15s;
+  border-color: rgba(0, 229, 195, 0.55) !important;
+  background: rgba(6, 16, 20, 0.72) !important;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 60px rgba(0, 229, 195, 0.24), inset 0 0 40px rgba(0, 229, 195, 0.08) !important;
+}
+
+.fx-kalista-stage {
+  overflow: hidden;
+}
+
+/* Dense spectral mist rushing from left & right edges into the center */
+.kalista-side-mist {
+  position: absolute;
+  top: -12%;
+  bottom: -12%;
+  width: 68%;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(20px);
+}
+
+.kalista-side-mist.left {
+  left: -34%;
+  background: radial-gradient(
+    ellipse at 72% 50%,
+    rgba(0, 229, 195, 0.58) 0%,
+    rgba(13, 148, 136, 0.34) 42%,
+    rgba(4, 47, 46, 0) 76%
+  );
+  animation: kalistaMistInLeft 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+.kalista-side-mist.right {
+  right: -34%;
+  background: radial-gradient(
+    ellipse at 28% 50%,
+    rgba(0, 229, 195, 0.58) 0%,
+    rgba(13, 148, 136, 0.34) 42%,
+    rgba(4, 47, 46, 0) 76%
+  );
+  animation: kalistaMistInRight 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+.kalista-side-mist.left.secondary {
+  animation-delay: 0.48s;
+  background: radial-gradient(
+    ellipse at 75% 50%,
+    rgba(204, 251, 241, 0.42) 0%,
+    rgba(0, 229, 195, 0.28) 45%,
+    rgba(4, 47, 46, 0) 78%
+  );
+}
+
+.kalista-side-mist.right.secondary {
+  animation-delay: 0.48s;
+  background: radial-gradient(
+    ellipse at 25% 50%,
+    rgba(204, 251, 241, 0.42) 0%,
+    rgba(0, 229, 195, 0.28) 45%,
+    rgba(4, 47, 46, 0) 78%
+  );
+}
+
+/* Channeling mist tendrils converging from both sides into center */
+.kalista-channel-tendril {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-dasharray: 380;
+  stroke-dashoffset: 380;
+  opacity: 0;
+  filter: drop-shadow(0 0 10px rgba(0, 229, 195, 0.9));
+}
+
+.kalista-channel-tendril.from-left {
+  stroke: url(#kalistaChannelLeft);
+  animation: kalistaChannelConverge 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kalista-channel-tendril.from-right {
+  stroke: url(#kalistaChannelRight);
+  animation: kalistaChannelConverge 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kalista-channel-tendril.t1 {
+  animation-delay: 0.28s;
+}
+
+.kalista-channel-tendril.t2 {
+  stroke-width: 4.5;
+  animation-delay: 0.4s;
+}
+
+.kalista-channel-tendril.t3 {
+  animation-delay: 0.52s;
+}
+
+/* Center protection impact flash & dome */
+.kalista-impact-glow {
+  transform-origin: 300px 180px;
+  opacity: 0;
+  animation: kalistaImpactPulse 1.65s cubic-bezier(0.16, 1, 0.3, 1) 1.05s forwards;
+}
+
+.kalista-protection-dome {
+  fill: rgba(0, 229, 195, 0.08);
+  stroke: #5eead4;
+  stroke-width: 2.6;
+  transform-origin: 300px 180px;
+  opacity: 0;
+  filter: drop-shadow(0 0 18px rgba(0, 229, 195, 0.85));
+  animation: kalistaDomeLock 1.6s cubic-bezier(0.16, 1, 0.3, 1) 1.12s forwards;
+}
+
+.kalista-black-spear {
+  opacity: 0;
+  transform-origin: 300px 180px;
+  filter: drop-shadow(0 0 14px rgba(0, 229, 195, 0.95));
+  animation: kalistaSpearThrust 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.05s forwards;
+}
+
+.kalista-shockwave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #00e5c3;
+  box-shadow: 0 0 28px rgba(0, 229, 195, 0.8), inset 0 0 18px rgba(204, 251, 241, 0.5);
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  animation: kalistaShockwaveExpand 1.35s cubic-bezier(0.16, 1, 0.3, 1) 1.15s forwards;
+}
+
+.kalista-fate-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%) scale(0.85);
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 229, 195, 0.65);
+  background: rgba(4, 28, 30, 0.88);
+  color: #ccfbf1;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  box-shadow: 0 0 24px rgba(0, 229, 195, 0.45);
+  animation: kalistaBannerSlam 1.4s cubic-bezier(0.22, 1, 0.36, 1) 1.2s forwards;
+}
+
+.plate-name-wrap.kalista-yank {
+  animation: kalistaNameYank 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+}
+
+/* Kalista 12h Shielded Screen */
+.kalista-shield-card {
+  border-color: rgba(0, 229, 195, 0.45);
+  box-shadow: 0 0 46px rgba(0, 229, 195, 0.18);
+}
+
+.kalista-shielded .shield-timer {
+  color: #ccfbf1;
+  text-shadow: 0 0 24px rgba(0, 229, 195, 0.65);
+}
+
+.kalista-shielded .shield-bar span {
+  background: linear-gradient(90deg, #0d9488, #00e5c3, #99f6e4);
+}
+
+.kalista-prevented-banner {
+  margin: 0 auto 14px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 229, 195, 0.42);
+  background: linear-gradient(135deg, rgba(0, 229, 195, 0.14), rgba(6, 36, 40, 0.72));
+  text-align: center;
+  max-width: 390px;
+}
+
+.kalista-prevented-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #5eead4;
+  margin-bottom: 4px;
+}
+
+.kalista-prevented-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #ecfeff;
+  text-shadow: 0 0 18px rgba(0, 229, 195, 0.45);
+}
+
+.status-chip.kalista-ward {
+  background: rgba(0, 229, 195, 0.16);
+  border: 1px solid rgba(0, 229, 195, 0.48);
+  color: #5eead4;
+}
+
+.registry-card.status-kalista {
+  border-color: rgba(0, 229, 195, 0.42);
+  box-shadow: 0 0 24px rgba(0, 229, 195, 0.1);
+}
+
+@keyframes kalistaStageShake {
+  0% { transform: scale(0.96); }
+  25% { transform: translate(-5px, 3px) scale(1.015); }
+  50% { transform: translate(5px, -3px) scale(1.01); }
+  75% { transform: translate(-3px, 2px); }
+  100% { transform: none; }
+}
+
+@keyframes kalistaSpearThrust {
+  0% { opacity: 0; transform: translate(-180px, 120px) scale(0.7); }
+  35% { opacity: 1; transform: translate(0, 0) scale(1.04); }
+  75% { opacity: 0.9; transform: translate(18px, -10px) scale(1); }
+  100% { opacity: 0.15; transform: translate(40px, -24px) scale(0.95); }
+}
+
+@keyframes kalistaMistInLeft {
+  0% { opacity: 0; transform: translateX(-28%) scaleY(0.82); }
+  30% { opacity: 0.95; transform: translateX(18%) scaleY(1.06); }
+  62% { opacity: 0.85; transform: translateX(46%) scaleY(0.95); }
+  100% { opacity: 0; transform: translateX(62%) scaleY(0.75); }
+}
+
+@keyframes kalistaMistInRight {
+  0% { opacity: 0; transform: translateX(28%) scaleY(0.82); }
+  30% { opacity: 0.95; transform: translateX(-18%) scaleY(1.06); }
+  62% { opacity: 0.85; transform: translateX(-46%) scaleY(0.95); }
+  100% { opacity: 0; transform: translateX(-62%) scaleY(0.75); }
+}
+
+@keyframes kalistaChannelConverge {
+  0% { stroke-dashoffset: 380; opacity: 0; }
+  20% { opacity: 1; }
+  70% { stroke-dashoffset: 0; opacity: 0.95; }
+  100% { stroke-dashoffset: -120; opacity: 0; }
+}
+
+@keyframes kalistaImpactPulse {
+  0% { opacity: 0; transform: scale(0.25); }
+  22% { opacity: 1; transform: scale(1.12); }
+  60% { opacity: 0.72; transform: scale(0.96); }
+  100% { opacity: 0.3; transform: scale(1.08); }
+}
+
+@keyframes kalistaDomeLock {
+  0% { opacity: 0; transform: scale(1.45); stroke-width: 4.5; }
+  28% { opacity: 0.96; transform: scale(0.96); stroke-width: 2.8; }
+  65% { opacity: 0.85; transform: scale(1.02); stroke-width: 2.2; }
+  100% { opacity: 0.4; transform: scale(1); stroke-width: 1.8; }
+}
+
+@keyframes kalistaShockwaveExpand {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(14); }
+}
+
+@keyframes kalistaNameYank {
+  0% { transform: scale(1); opacity: 1; filter: none; }
+  35% { transform: scale(0.94); opacity: 0.85; filter: drop-shadow(0 0 18px rgba(0, 229, 195, 0.85)); }
+  65% { transform: translateY(-18px) scale(0.86); opacity: 0.45; filter: drop-shadow(0 0 28px rgba(0, 229, 195, 0.95)); }
+  100% { transform: translateY(0) scale(1); opacity: 1; filter: drop-shadow(0 0 14px rgba(0, 229, 195, 0.5)); }
+}
+
+@keyframes kalistaBannerSlam {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.8); }
+  30% { opacity: 1; transform: translateX(-50%) scale(1.04); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
 @media (max-width: 620px) {
   .registry-head {
     flex-direction: column;
