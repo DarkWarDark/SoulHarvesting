@@ -56,6 +56,8 @@ SoulHarvesting/
 │       ├── eventsHud.js         # Mordekaiser timed event, Viego Ruined King HUD & 1s ticker
 │       ├── devPreview.js        # DevTools preview commands (SoulHarvester.preview*)
 │       └── app.js               # Main Sanctum wiring, form handlers, URL params & audio controls
+├── scripts/
+│   └── verify.mjs               # Zero-dependency syntax, asset, CSS, frontend & API test runner
 ├── .vs/launch.vs.json           # Visual Studio 2026 F5 browser preview launcher
 └── Open-VisualStudio.exe        # Double-click to open this folder in Visual Studio 2026
 ```
@@ -86,6 +88,16 @@ SoulHarvesting/
   - **My Harvests** (session-verified personal harvest history & Reaper Rank from *Wandering Wisp* to *Lord of the Black Mist*, counting `+3` Karthus bonuses)
   - **Soul Alerts** (private, strictly anonymous notifications once Riot ID binding via the Riot API is enabled — reapers are never named)
   - **League Account Binding** (ready for Riot API / RSO summoner verification)
+
+## Verification & Automated Tests
+
+Run the zero-dependency verification suite anytime after editing files (requires Node 18+):
+
+```bash
+node scripts/verify.mjs
+```
+
+It validates frontend/backend syntax, HTML/CSS/JS asset links (including orphan asset detection), DOM ID cross-references, CSS brace/keyframe integrity, core frontend unit tests, and end-to-end Cloudflare Functions integration tests against an in-memory `SOUL_KV` mock.
 
 ## Deploying to Cloudflare Pages
 
