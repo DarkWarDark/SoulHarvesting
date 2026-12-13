@@ -1,0 +1,654 @@
+#!/usr/bin/env node
+/**
+ * Soul Harvester — Zero-Dependency Verification & Integration Test Suite
+ * Run: node scripts/verify.mjs
+ *
+ * Verifies:
+ *  1. Frontend classic JS & Cloudflare Pages Functions ESM syntax
+ *  2. HTML/CSS/JS asset links, orphan assets & DOM ID cross-references
+ *  3. CSS brace balance, unique/defined @keyframes & stray !important checks
+ *  4. Frontend core unit tests (utils, data, share, soulStore, soulShield)
+ *  5. Backend Cloudflare Pages Functions integration tests with MockKV
+ *     (/api/auth, /api/souls, /api/souls/[key], /api/daily, /api/feed, /api/leaderboard, /api/reaps)
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+let passed = 0;
+let failed = 0;
+
+function pass(label) {
+  passed += 1;
+  console.log(`  [PASS] ${label}`);
+}
+
+function fail(label, err) {
+  failed += 1;
+  console.error(`  [FAIL] ${label}${err ? `\n         ${err.stack || err.message || err}` : ''}`);
+}
+
+async function test(label, fn) {
+  try {
+    await fn();
+    pass(label);
+  } catch (err) {
+    fail(label, err);
+  }
+}
+
+function walk(dir, extFilter) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full, extFilter));
+    else if (!extFilter || extFilter.some((e) => entry.name.endsWith(e))) out.push(full);
+  }
+  return out;
+}
+
+// ============================================================================
+// Suite 1: Syntax & Structural Integrity
+// ============================================================================
+console.log('\n1. Syntax & Structural Integrity');
+
+const jsFiles = walk(path.join(ROOT, 'js'), ['.js']);
+const fnFiles = walk(path.join(ROOT, 'functions'), ['.js']);
+const cssFiles = walk(path.join(ROOT, 'css'), ['.css']);
+const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const notFoundHtml = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
+const allJsText = jsFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+
+await test(`Frontend JS syntax (${jsFiles.length} modules)`, () => {
+  assert.ok(jsFiles.length > 0, 'No frontend JS files found');
+  for (const f of jsFiles) {
+    new vm.Script(fs.readFileSync(f, 'utf8'), { filename: path.relative(ROOT, f) });
+  }
+});
+
+await test(`Backend Cloudflare Functions ESM syntax (${fnFiles.length} modules)`, () => {
+  assert.ok(fnFiles.length > 0, 'No backend function files found');
+  for (const f of fnFiles) {
+    const code = fs.readFileSync(f, 'utf8');
+    execFileSync(process.execPath, ['--input-type=module', '--check'], {
+      input: code,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  }
+});
+
+await test('HTML stacking context & lazy-loaded champion cutouts', () => {
+  const canvasIdx = indexHtml.indexOf('<canvas id="mist-canvas"');
+  const shellIdx = indexHtml.indexOf('<div class="app-shell">');
+  assert.ok(canvasIdx > 0 && shellIdx > canvasIdx, '<canvas id="mist-canvas"> must appear before .app-shell');
+  assert.ok(
+    indexHtml.includes('data-src="./img/champions/morde-cutout.png'),
+    'Mordekaiser presence cutout should use lazy data-src'
+  );
+  assert.ok(
+    indexHtml.includes('data-src="./img/champions/viego-cutout.png'),
+    'Viego presence cutout should use lazy data-src'
+  );
+});
+
+// ============================================================================
+// Suite 2: Asset, Link, Orphan & DOM ID Integrity
+// ============================================================================
+console.log('\n2. Asset, Link & DOM Integrity');
+
+const referencedFiles = new Set();
+
+function collectRelativeRefs(sourceText, baseDir, label, regex) {
+  let count = 0;
+  for (const m of sourceText.matchAll(regex)) {
+    const raw = m[1];
+    if (!raw || raw.startsWith('http') || raw.startsWith('data:') || raw.startsWith('#')) continue;
+    const clean = raw.split('?')[0].split('#')[0];
+    const resolved = path.resolve(baseDir, clean);
+    assert.ok(fs.existsSync(resolved), `Broken reference in ${label}: "${raw}" -> ${resolved}`);
+    referencedFiles.add(path.normalize(resolved).toLowerCase());
+    count += 1;
+  }
+  return count;
+}
+
+await test('All relative href/src/data-src links in index.html & 404.html resolve', () => {
+  const count =
+    collectRelativeRefs(indexHtml, ROOT, 'index.html', /(?:href|src|data-src)="(\.[^"]+)"/g) +
+    collectRelativeRefs(notFoundHtml, ROOT, '404.html', /(?:href|src)="(\.[^"]+)"/g);
+  assert.ok(count >= 25, `Expected >=25 HTML refs, got ${count}`);
+});
+
+await test('All JS ./audio/ and ./img/ asset references resolve', () => {
+  const count = collectRelativeRefs(allJsText, ROOT, 'js/**/*.js', /['"](\.\/(?:audio|img)\/[^'"]+)['"]/g);
+  assert.ok(count >= 50, `Expected >=50 JS asset refs, got ${count}`);
+});
+
+await test('Every CSS url() resolves and no audio/img assets are orphaned', () => {
+  for (const f of cssFiles) {
+    const noComments = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    collectRelativeRefs(noComments, path.dirname(f), path.relative(ROOT, f), /url\(['"]?([^'")]+)['"]?\)/g);
+  }
+  // Also mark manifest.json icons as referenced
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  for (const icon of manifest.icons || []) {
+    if (icon.src) {
+      const resolved = path.resolve(ROOT, icon.src.replace(/^\//, ''));
+      referencedFiles.add(path.normalize(resolved).toLowerCase());
+    }
+  }
+
+  const allAssets = [...walk(path.join(ROOT, 'audio')), ...walk(path.join(ROOT, 'img'))];
+  const orphans = allAssets.filter((f) => !referencedFiles.has(path.normalize(f).toLowerCase()));
+  assert.deepEqual(
+    orphans.map((f) => path.relative(ROOT, f)),
+    [],
+    `Found unreferenced assets: ${orphans.map((f) => path.relative(ROOT, f)).join(', ')}`
+  );
+});
+
+await test('All getElementById() calls match an ID in index.html or dynamic templates', () => {
+  const allIds = new Set();
+  for (const m of indexHtml.matchAll(/\bid="([^"]+)"/g)) allIds.add(m[1]);
+  for (const m of allJsText.matchAll(/\bid="([^"]+)"/g)) allIds.add(m[1]);
+
+  const missing = [];
+  for (const m of allJsText.matchAll(/getElementById\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    if (!allIds.has(m[1])) missing.push(m[1]);
+  }
+  assert.deepEqual([...new Set(missing)], [], `Missing DOM IDs: ${missing.join(', ')}`);
+});
+
+// ============================================================================
+// Suite 3: CSS Static Analysis
+// ============================================================================
+console.log('\n3. CSS Static Analysis');
+
+await test(`Balanced braces, unique & defined @keyframes, zero stray !important (${cssFiles.length} stylesheets)`, () => {
+  const keyframesMap = new Map();
+  const usedAnimations = [];
+  const cssKeywords = new Set([
+    'none', 'normal', 'reverse', 'alternate', 'alternate-reverse', 'infinite', 'forwards', 'backwards', 'both',
+    'ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'step-start', 'step-end', 'running', 'paused',
+    'inherit', 'initial', 'unset',
+  ]);
+
+  for (const f of cssFiles) {
+    const rel = path.relative(ROOT, f);
+    const noComments = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+    const opens = (noComments.match(/\{/g) || []).length;
+    const closes = (noComments.match(/\}/g) || []).length;
+    assert.equal(opens, closes, `Unbalanced braces in ${rel}: ${opens} '{' vs ${closes} '}'`);
+
+    for (const m of noComments.matchAll(/@keyframes\s+([a-zA-Z0-9_-]+)/g)) {
+      const name = m[1];
+      assert.ok(!keyframesMap.has(name), `Duplicate @keyframes "${name}" in ${rel} (also in ${keyframesMap.get(name)})`);
+      keyframesMap.set(name, rel);
+    }
+
+    for (const m of noComments.matchAll(/animation(?:-name)?\s*:\s*([^;]+);/g)) {
+      const val = m[1].replace(/cubic-bezier\([^)]*\)/g, '').replace(/var\([^)]*\)/g, '');
+      for (const part of val.split(',')) {
+        for (const tok of part.trim().split(/\s+/)) {
+          if (!tok || /^[\d.]+m?s$/.test(tok) || /^\d+$/.test(tok) || cssKeywords.has(tok) || tok === '!important') continue;
+          usedAnimations.push({ name: tok, file: rel });
+        }
+      }
+    }
+
+    const withoutReduced = noComments.replace(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\n\}/g, '');
+    const withoutHidden = withoutReduced.replace(/\.hidden\s*\{\s*display:\s*none\s*!important;\s*\}/g, '');
+    assert.equal(withoutHidden.match(/!important/g), null, `Unexpected !important found in ${rel}`);
+  }
+
+  for (const ref of usedAnimations) {
+    assert.ok(keyframesMap.has(ref.name), `Undefined animation keyframe "${ref.name}" referenced in ${ref.file}`);
+  }
+});
+
+// ============================================================================
+// Suite 4: Frontend Core Unit Tests (VM Sandbox)
+// ============================================================================
+console.log('\n4. Frontend Core Unit Tests');
+
+function createFrontendEnv() {
+  const storageMap = new Map();
+  const sandbox = {
+    window: null,
+    document: { createElement: () => ({}), addEventListener: () => {} },
+    location: { protocol: 'file:', hostname: '', origin: 'null', href: 'file:///index.html', search: '' },
+    navigator: {},
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+    },
+    console, Date, Math, JSON, Promise, setTimeout, clearTimeout,
+    RegExp, Array, Object, Number, String, Boolean, Error, URLSearchParams,
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+
+  for (const scriptPath of [
+    'js/core/utils.js',
+    'js/core/data.js',
+    'js/core/soulStore.js',
+    'js/core/soulShield.js',
+    'js/core/share.js',
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, scriptPath), 'utf8'), sandbox, { filename: scriptPath });
+  }
+  return { ns: sandbox.SoulHarvester, storageMap };
+}
+
+await test('utils.js: escaping, sanitization, colors, decks & weighted pick', () => {
+  const { ns } = createFrontendEnv();
+  assert.equal(ns.escapeHtml('<img src="x" onerror=\'1&2\'>'), '&lt;img src=&quot;x&quot; onerror=&#39;1&amp;2&#39;&gt;');
+  assert.equal(ns.utils.sanitizeText('  hello\x00\tworld\n<b>!</b>  ', 15), 'hello world !');
+  assert.equal(ns.utils.sanitizeText('  hello\x00\tworld\n<b>!</b>  ', 12), 'hello world');
+  assert.equal(ns.utils.sanitizeText('visit https://evil.test', 40, 'fb', true), 'fb');
+  assert.deepEqual({ ...ns.utils.hexToRgb('#2de2b3') }, { r: 45, g: 226, b: 179 });
+  assert.equal(ns.utils.mixWithWhite('#2de2b3', 0.5), 'rgb(150, 241, 217)');
+
+  const deck = ns.utils.createShuffledDeck(['A', 'B', 'C']);
+  let prev = null;
+  for (let i = 0; i < 18; i++) {
+    const val = deck.next();
+    assert.notEqual(val, prev, 'Shuffled deck repeated immediately');
+    prev = val;
+  }
+});
+
+await test('data.js: ritual metadata, icons, tilt tiers & midnight-crossing UTC windows', () => {
+  const { ns } = createFrontendEnv();
+  for (const id of ['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death', 'kalista_save', 'karthus_requiem', 'viego_domination', 'viego_echo']) {
+    const meta = ns.getRitualMeta(id);
+    assert.equal(meta.id, id);
+    assert.ok(ns.getRitualIconSvg(id, 16).includes('<svg'), `Missing SVG icon for ${id}`);
+  }
+  assert.equal(ns.getTiltMeta(1).tier, 'low');
+  assert.equal(ns.getTiltMeta(5).tier, 'mid');
+  assert.equal(ns.getTiltMeta(8).tier, 'high');
+  assert.equal(ns.getTiltMeta(10).tier, 'max');
+
+  const morde = ns.getRitualMeta('realm_of_death');
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 1, 30, 0)).unlocked, true);
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 5, 0, 0)).unlocked, false);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 0, 1, 0)), true);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 3, 0, 0)), false);
+
+  const wrap = { utcWindow: { startHourUtc: 22, endHourUtc: 2 } };
+  assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 23, 0, 0)).unlocked, true);
+  assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 1, 0, 0)).unlocked, true);
+  assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 12, 0, 0)).unlocked, false);
+});
+
+await test('share.js: $-safe receipts, Karthus +3, Viego +2, OP.GG URLs & region inference', () => {
+  const { ns } = createFrontendEnv();
+  const dollarName = 'Cash$$$&King#EUW';
+  const r = ns.buildHarvestReceipt({
+    riotId: dollarName,
+    region: 'euw',
+    ritual: ns.getRitualMeta('lantern'),
+    crime: 'Stole $& cannon',
+    tiltLevel: 9,
+  });
+  assert.ok(r.includes(dollarName), `Receipt mangled $ in name: ${r}`);
+  assert.ok(r.includes('Stole $& cannon'), `Receipt mangled $ in crime: ${r}`);
+
+  for (let i = 0; i < 16; i++) {
+    const kr = ns.buildHarvestReceipt({
+      riotId: 'IntLord#NA1',
+      region: 'na',
+      ritual: ns.getRitualMeta('karthus_requiem'),
+      crime: '0/10 Powerspike',
+      tiltLevel: 8,
+    });
+    assert.ok(/\+3\b/i.test(kr), `Missing +3 in Karthus receipt: ${kr}`);
+  }
+
+  const vr = ns.buildHarvestReceipt({
+    riotId: 'SoloBolo#KR',
+    region: 'kr',
+    ritual: ns.getRitualMeta('lantern'),
+    crime: 'Blames Jungler',
+    tiltLevel: 7,
+    viegoDouble: true,
+  });
+  assert.ok(vr.includes('RUINED ECHO'), `Missing Viego double tag: ${vr}`);
+
+  assert.equal(ns.buildOpggUrl('euw', 'Hide on bush #KR1'), 'https://op.gg/lol/summoners/euw/Hide%20on%20bush-KR1');
+  assert.equal(ns.guessRegionFromTag('EUW1'), 'euw');
+  assert.equal(ns.guessRegionFromTag('LA1'), 'lan');
+  assert.equal(ns.guessRegionFromTag('LA2'), 'las');
+  assert.equal(ns.guessRegionFromTag('EUN1'), 'eune');
+});
+
+await test('soulShield.js: ward protection, zero quota/limiter burn on shield/Kalista, preview Viego', async () => {
+  const { ns } = createFrontendEnv();
+  assert.equal(ns.cleanLeagueChatPaste('Faker #KR1 joined the lobby'), 'Faker#KR1');
+
+  const store = new ns.SoulStoreService({ preferRemote: false });
+  const shield = new ns.SoulShieldRegistry({ store });
+
+  const r1 = await shield.tryReap('YasuoMain#EUW', 'lantern', '0/10 Powerspike', 'euw');
+  assert.equal(r1.ok, true);
+  assert.equal(shield.getHourlyQuotaStatus().used, 1);
+
+  // Simulate minGapMs elapsing, then re-reap warded soul -> must NOT consume quota or limiter
+  shield.reapLimiter.timestamps = [];
+  const r2 = await shield.tryReap('yasuomain#euw', 'shatter', '', 'euw');
+  assert.equal(r2.ok, false);
+  assert.equal(r2.reason, 'shielded');
+  assert.equal(shield.getHourlyQuotaStatus().used, 1);
+  assert.equal(shield.reapLimiter.timestamps.length, 0);
+
+  // Immediately force Kalista save on new soul -> must NOT consume quota or limiter
+  ns._forceNextKalista = true;
+  const r3 = await shield.tryReap('VayneTop#NA1', 'lantern', '', 'na');
+  assert.equal(r3.ok, false);
+  assert.equal(r3.reason, 'kalista_saved');
+  assert.equal(shield.getHourlyQuotaStatus().used, 1);
+  assert.equal(shield.reapLimiter.timestamps.length, 0);
+  assert.equal(r3.status.record.shieldType, 'kalista');
+
+  // Non-destructive Viego preview
+  assert.equal(shield.getViegoState().active, false);
+  const hq = shield.getHourlyQuotaStatus();
+  shield.setPreviewViegoState({ active: true, hourBucket: hq.hourBucket, resetAt: hq.resetAt });
+  assert.equal(shield.getViegoState().active, true);
+  shield.setPreviewViegoState(null);
+  assert.equal(shield.getViegoState().active, false);
+});
+
+// ============================================================================
+// Suite 5: Backend Cloudflare Pages Functions Integration Tests (MockKV)
+// ============================================================================
+console.log('\n5. Backend API Integration Tests (Mock SOUL_KV)');
+
+class MockKV {
+  constructor() {
+    this.map = new Map();
+  }
+  async get(key, type = 'text') {
+    const entry = this.map.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt && Date.now() > entry.expiresAt) {
+      this.map.delete(key);
+      return null;
+    }
+    return type === 'json' ? JSON.parse(entry.value) : entry.value;
+  }
+  async put(key, value, opts = {}) {
+    const expiresAt = opts.expirationTtl ? Date.now() + opts.expirationTtl * 1000 : null;
+    this.map.set(key, { value: String(value), expiresAt });
+  }
+  async delete(key) {
+    this.map.delete(key);
+  }
+}
+
+// Recursive in-memory ESM loader (rewrites relative imports to data: URLs so no package.json is needed)
+const esmDataUrlCache = new Map();
+function buildEsmDataUrl(filePath) {
+  const abs = path.resolve(filePath);
+  if (esmDataUrlCache.has(abs)) return esmDataUrlCache.get(abs);
+  let src = fs.readFileSync(abs, 'utf8');
+  src = src.replace(/(\bfrom\s+['"])(\.[^'"]+)(['"])/g, (_m, pre, rel, post) => {
+    const target = path.resolve(path.dirname(abs), rel);
+    return `${pre}${buildEsmDataUrl(target)}${post}`;
+  });
+  const url = 'data:text/javascript;base64,' + Buffer.from(src).toString('base64');
+  esmDataUrlCache.set(abs, url);
+  return url;
+}
+
+async function importFn(relPath) {
+  return import(buildEsmDataUrl(path.join(ROOT, relPath)));
+}
+
+const ORIGIN = 'https://soulharvesting.pages.dev';
+function makeReq(urlPath, { method = 'GET', body, origin = ORIGIN, cookie, ip = '203.0.113.10' } = {}) {
+  const headers = new Headers({ 'CF-Connecting-IP': ip });
+  if (origin) headers.set('Origin', origin);
+  if (cookie) headers.set('Cookie', cookie);
+  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  return new Request(ORIGIN + urlPath, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+}
+
+function extractCookie(res) {
+  const setCookie = res.headers.get('Set-Cookie') || '';
+  return setCookie.split(';')[0] || '';
+}
+
+const sharedApi = await importFn('functions/api/_shared.js');
+const authApi = await importFn('functions/api/auth.js');
+const soulsApi = await importFn('functions/api/souls.js');
+const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+const dailyApi = await importFn('functions/api/daily.js');
+const feedApi = await importFn('functions/api/feed.js');
+const leaderboardApi = await importFn('functions/api/leaderboard.js');
+const reapsApi = await importFn('functions/api/reaps.js');
+
+await test('_shared.js: toPublicSoulRecord strips private fields & preserves protectedAt', () => {
+  const pub = sharedApi.toPublicSoulRecord({
+    key: 'yasuo#euw',
+    riotId: 'Yasuo#EUW',
+    region: 'euw',
+    reapCount: 7,
+    reapedAt: 1000,
+    shieldUntil: 5000,
+    protectedAt: 2000,
+    shieldType: 'kalista',
+    protectedBy: 'kalista',
+    lastRitual: 'lantern',
+    lastCrime: 'PRIVATE CRIME',
+    lastReaperRiotId: 'PrivateReaper',
+    lastReaperKey: 'privatereaper',
+  });
+  assert.equal('lastCrime' in pub, false);
+  assert.equal('lastReaperRiotId' in pub, false);
+  assert.equal('lastReaperKey' in pub, false);
+  assert.equal('reapCount' in pub, false);
+  assert.equal(pub.protectedAt, 2000);
+  assert.equal(pub.shieldType, 'kalista');
+  assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 10, 2, 59, 0)), '2026-06-09');
+  assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 10, 3, 0, 0)), '2026-06-10');
+});
+
+await test('/api/auth: register, duplicate rejection, login, session verify, malformed cookie & logout', async () => {
+  const env = { SOUL_KV: new MockKV() };
+
+  // Register
+  const regRes = await authApi.onRequestPost({
+    request: makeReq('/api/auth', { method: 'POST', body: { action: 'register', username: 'MistWarden', password: 'password123' } }),
+    env,
+  });
+  assert.equal(regRes.status, 201);
+  const regBody = await regRes.json();
+  assert.equal(regBody.authenticated, true);
+  assert.equal(regBody.user.username, 'MistWarden');
+  const cookie = extractCookie(regRes);
+  assert.ok(cookie.startsWith('sh_session='), 'Expected HttpOnly session cookie');
+
+  // Duplicate username rejected
+  const dupRes = await authApi.onRequestPost({
+    request: makeReq('/api/auth', { method: 'POST', body: { action: 'register', username: 'mistwarden', password: 'password123' } }),
+    env,
+  });
+  assert.equal(dupRes.status, 409);
+
+  // Wrong password rejected
+  const badLogin = await authApi.onRequestPost({
+    request: makeReq('/api/auth', { method: 'POST', body: { action: 'login', username: 'MistWarden', password: 'wrongpassword' } }),
+    env,
+  });
+  assert.equal(badLogin.status, 401);
+
+  // Session check works & malformed cookie does not crash
+  const meRes = await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie }), env });
+  assert.equal((await meRes.json()).authenticated, true);
+
+  const badCookieRes = await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie: 'sh_session=%E0%A4%A' }), env });
+  assert.equal(badCookieRes.status, 200);
+  assert.equal((await badCookieRes.json()).authenticated, false);
+
+  // Logout clears session
+  const outRes = await authApi.onRequestPost({
+    request: makeReq('/api/auth', { method: 'POST', cookie, body: { action: 'logout' } }),
+    env,
+  });
+  assert.equal(outRes.status, 200);
+  const afterOut = await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie }), env });
+  assert.equal((await afterOut.json()).authenticated, false);
+});
+
+await test('/api/souls & /api/souls/[key]: same-origin guard, sanitized public records & 1h shield 409', async () => {
+  const env = { SOUL_KV: new MockKV() };
+
+  // Cross-origin PUT blocked
+  const badOrigin = await soulsKeyApi.onRequestPut({
+    request: makeReq('/api/souls/yasuo%23euw', {
+      method: 'PUT',
+      origin: 'https://evil.example',
+      body: { riotId: 'Yasuo#EUW', region: 'euw', lastRitual: 'lantern', lastCrime: 'Secret' },
+    }),
+    env,
+    params: { key: 'yasuo%23euw' },
+  });
+  assert.equal(badOrigin.status, 403);
+
+  // Valid PUT succeeds with sanitized public record (no private fields leaked)
+  const putRes = await soulsKeyApi.onRequestPut({
+    request: makeReq('/api/souls/yasuo%23euw', {
+      method: 'PUT',
+      body: {
+        riotId: 'Yasuo#EUW',
+        region: 'euw',
+        lastRitual: 'lantern',
+        lastCrime: 'Secret crime should never leak',
+        lastReaperRiotId: 'SecretReaper',
+      },
+    }),
+    env,
+    params: { key: 'yasuo%23euw' },
+  });
+  assert.equal(putRes.status, 200);
+  const putData = await putRes.json();
+  assert.equal('lastCrime' in putData.record, false);
+  assert.equal('lastReaperRiotId' in putData.record, false);
+  assert.equal('reapCount' in putData.record, false);
+
+  // Re-reap inside 1h shield -> 409 shielded, still sanitized
+  const shieldedRes = await soulsKeyApi.onRequestPut({
+    request: makeReq('/api/souls/yasuo%23euw', {
+      method: 'PUT',
+      body: { riotId: 'Yasuo#EUW', region: 'euw', lastRitual: 'shatter' },
+    }),
+    env,
+    params: { key: 'yasuo%23euw' },
+  });
+  assert.equal(shieldedRes.status, 409);
+  const shieldedData = await shieldedRes.json();
+  assert.equal(shieldedData.error, 'shielded');
+  assert.equal('lastCrime' in shieldedData.record, false);
+
+  // GET /api/souls/:key returns sanitized public record
+  const getRes = await soulsKeyApi.onRequestGet({
+    request: makeReq('/api/souls/yasuo%23euw'),
+    env,
+    params: { key: 'yasuo%23euw' },
+  });
+  assert.equal(getRes.status, 200);
+  const getData = await getRes.json();
+  assert.equal(getData.record.riotId, 'Yasuo#EUW');
+  assert.equal('lastCrime' in getData.record, false);
+});
+
+await test('/api/daily, /api/feed, /api/leaderboard & /api/reaps: privacy, preset sins & session auth', async () => {
+  const env = { SOUL_KV: new MockKV() };
+
+  // Register account to test session-verified endpoints
+  const reg = await authApi.onRequestPost({
+    request: makeReq('/api/auth', { method: 'POST', body: { action: 'register', username: 'ThreshMain', password: 'password123' } }),
+    env,
+  });
+  const cookie = extractCookie(reg);
+
+  // Daily counter
+  const d0 = await (await dailyApi.onRequestGet({ request: makeReq('/api/daily'), env })).json();
+  assert.equal(d0.count, 0);
+  const d1 = await (await dailyApi.onRequestPost({ request: makeReq('/api/daily', { method: 'POST', body: { amount: 3 } }), env })).json();
+  assert.equal(d1.count, 3);
+
+  // Feed strips non-preset custom text & keeps official preset sins
+  await feedApi.onRequestPost({
+    request: makeReq('/api/feed', { method: 'POST', body: { region: 'euw', ritualId: 'lantern', crime: 'Custom insult text' } }),
+    env,
+  });
+  await feedApi.onRequestPost({
+    request: makeReq('/api/feed', { method: 'POST', body: { region: 'na', ritualId: 'shatter', crime: '0/10 powerspike' } }),
+    env,
+  });
+  const feedData = await (await feedApi.onRequestGet({ request: makeReq('/api/feed'), env })).json();
+  assert.equal(feedData.items.length, 2);
+  assert.equal(feedData.items[0].crime, '0/10 Powerspike');
+  assert.equal(feedData.items[1].crime, '');
+
+  // Leaderboard ignores spoofed warden names & custom sins; credits verified account username
+  await leaderboardApi.onRequestPost({
+    request: makeReq('/api/leaderboard', {
+      method: 'POST',
+      body: { warden: 'SpoofedName', crime: 'Custom non-preset sin', amount: 1 },
+    }),
+    env,
+  });
+  await leaderboardApi.onRequestPost({
+    request: makeReq('/api/leaderboard', { method: 'POST', cookie, body: { crime: 'Blames Jungler', amount: 3 } }),
+    env,
+  });
+  const lbData = await (await leaderboardApi.onRequestGet({ request: makeReq('/api/leaderboard'), env })).json();
+  assert.equal(lbData.harvesters.length, 2);
+  assert.equal(lbData.harvesters[0].name, 'ThreshMain');
+  assert.equal(lbData.harvesters[0].count, 3);
+  assert.equal(lbData.harvesters[1].name, 'Anonymous Warden');
+  assert.equal(lbData.harvesters[1].count, 1);
+  assert.equal(lbData.sins.length, 1);
+  assert.equal(lbData.sins[0].name, 'Blames Jungler');
+
+  // Reaps history requires matching session cookie to read outgoing harvests
+  const reapPost = await reapsApi.onRequestPost({
+    request: makeReq('/api/reaps', {
+      method: 'POST',
+      cookie,
+      body: { targetKey: 'yasuo#euw', targetRiotId: 'Yasuo#EUW', targetRegion: 'euw', ritualId: 'lantern', crime: '0/10 Powerspike' },
+    }),
+    env,
+  });
+  assert.equal(reapPost.status, 200);
+
+  const anonReaps = await (await reapsApi.onRequestGet({ request: makeReq('/api/reaps?account=threshmain'), env })).json();
+  assert.equal(anonReaps.outgoing.length, 0, 'Unauthenticated request should not read private outgoing history');
+
+  const authReaps = await (await reapsApi.onRequestGet({ request: makeReq('/api/reaps?account=threshmain', { cookie }), env })).json();
+  assert.equal(authReaps.outgoing.length, 1);
+  assert.equal(authReaps.outgoing[0].targetRiotId, 'Yasuo#EUW');
+});
+
+// Summary
+console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
+if (failed > 0) process.exit(1);
