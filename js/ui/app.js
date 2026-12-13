@@ -40,7 +40,6 @@
     var muteIconOn = document.getElementById('mute-icon-on');
     var muteIconOff = document.getElementById('mute-icon-off');
     var volumeSlider = document.getElementById('volume-slider');
-    var openLedgerBtn = document.getElementById('open-ledger-btn');
     var openVaultBtn = document.getElementById('open-vault-btn');
     var openTributeBtn = document.getElementById('open-tribute-btn');
     var tributeFabLabel = document.getElementById('tribute-fab-label');
@@ -155,8 +154,23 @@
     });
 
     var eventsHud;
-    var ledger;
     var reapStage;
+
+    var LOCAL_SOULS_KEY = 'soul_harvester_local_souls_v1';
+    var localSoulCount = (function () {
+      var saved = Number(ns.utils.storage.get(LOCAL_SOULS_KEY, ''));
+      if (Number.isFinite(saved) && saved >= 0) return Math.floor(saved);
+      var legacy = ns.utils.storage.getJson('soul_harvester_ledger_v1', []);
+      return Array.isArray(legacy)
+        ? legacy.reduce(function (sum, s) { return sum + ((s && s.count) || 1); }, 0)
+        : 0;
+    })();
+    function bumpLocalSoulCount(amount) {
+      var add = Math.max(0, Math.floor(Number(amount) || 0));
+      if (add <= 0) return;
+      localSoulCount += add;
+      ns.utils.storage.set(LOCAL_SOULS_KEY, String(localSoulCount));
+    }
 
     function syncLantern() {
       var ritual = getSelectedRitual();
@@ -167,7 +181,7 @@
       document.documentElement.style.setProperty('--ritual-accent', effectiveAccent);
       mistCanvas.setAccent(effectiveAccent);
       lantern.update({
-        soulCount: ledger ? ledger.getTotalReaps() : 0,
+        soulCount: localSoulCount,
         tiltLevel: state.tiltValue,
         accent: effectiveAccent,
         viegoActive: viegoActive,
@@ -199,26 +213,6 @@
         mistCanvas.triggerBurst('viego_explosion');
         eventsHud.syncViegoPresence();
         syncLantern();
-      },
-    });
-
-    ledger = new ns.LedgerController({
-      onChange: syncLantern,
-      getReaperRiotId: function () {
-        var p = profile.getProfile();
-        return p ? p.username : null;
-      },
-      onReReap: function (entry) {
-        var ritualObj = ns.RITUALS.find(function (r) { return r.id === entry.ritualId; }) || getSelectedRitual();
-        if (!isRitualUnlocked(ritualObj)) ritualObj = getSelectedRitual();
-        ledger.close();
-        if (summonerInput) { summonerInput.value = entry.name; ns.typingFx.syncMirror(summonerInput); }
-        if (offenseInput) { offenseInput.value = entry.offense || ''; ns.typingFx.syncMirror(offenseInput); }
-        state.selectedRitualId = ritualObj.id;
-        if (entry.region) setRegion(entry.region);
-        syncOffensePillSelection();
-        syncActiveRitualCard();
-        executeReap(entry.name, entry.offense || '', ritualObj);
       },
     });
 
@@ -457,7 +451,6 @@
               var kalQuip = (kCfg.quips && kCfg.quips[Math.floor(Math.random() * kCfg.quips.length)]) || shieldQuipDeck.next();
               ns.audio.playKalistaFatesCall();
               mistCanvas.triggerBurst('kalista_save');
-              ledger.record(attempt.record.riotId, 'kalista_save', cleanOffense, region, state.tiltValue, 0);
               mistFeed.push({ region: region, ritualId: 'kalista_save', crime: 'Saved by Kalista (12h Ward)' });
               reapStage.startKalistaSave({
                 status: attempt.status,
@@ -526,7 +519,7 @@
           mistCanvas.triggerBurst(effectiveRitualId);
           if (isViegoDouble) setTimeout(function () { mistCanvas.triggerBurst('viego_echo'); }, 680);
 
-          ledger.record(displayName, effectiveRitualId, cleanOffense, region, state.tiltValue, bonusSouls);
+          bumpLocalSoulCount(bonusSouls);
           soulStore.incrementDailyCount(bonusSouls).then(function (d) { vault.applyDailyPayload(d); }).catch(function () {});
 
           var publicSin = ns.getPublicSin ? ns.getPublicSin(cleanOffense) : '';
@@ -704,7 +697,6 @@
         syncAudioControls();
       });
     }
-    if (openLedgerBtn) openLedgerBtn.addEventListener('click', function () { ledger.open(); });
     if (openVaultBtn) openVaultBtn.addEventListener('click', function () { vault.open('leaderboard'); });
     if (ns.KOFI) {
       if (tributeFabLabel && ns.KOFI.label) tributeFabLabel.textContent = ns.KOFI.label;
@@ -767,9 +759,9 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (tributeModal.isOpen()) tributeModal.close();
+      else if (profile.isCompendiumOpen()) profile.closeCompendium();
       else if (profile.isOpen()) profile.close();
       else if (vault.isOpen()) vault.close();
-      else if (ledger.isOpen()) ledger.close();
       else if (reapStage.isOpen() && reapStage.isDismissable()) reapStage.close();
     });
 
@@ -845,7 +837,6 @@
     }
     syncAudioControls();
     ns.typingFx.init({ primaryInputs: [summonerInput, offenseInput] });
-    ledger.syncCountBadge();
     initOffensePills();
     renderRitualCards();
     eventsHud.syncMordeAura();

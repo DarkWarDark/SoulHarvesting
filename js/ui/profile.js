@@ -106,6 +106,12 @@
     this.navBtn = document.getElementById('open-profile-btn');
     this.navLabel = document.getElementById('profile-nav-label');
     this.navBadge = document.getElementById('profile-nav-badge');
+    this.compendiumBackdrop = document.getElementById('compendium-backdrop');
+    this.compendiumBody = document.getElementById('compendium-modal-body');
+    this.compendiumSubtitle = document.getElementById('compendium-modal-subtitle');
+    this.compendiumCloseBtn = document.getElementById('close-compendium-btn');
+    this.compendiumNavBtn = document.getElementById('open-compendium-btn');
+    this.compendiumNavLabel = document.getElementById('compendium-nav-label');
 
     // Clean up any legacy local password accounts from previous builds
     ns.utils.storage.remove(LEGACY_LOCAL_ACCOUNTS_KEY);
@@ -127,7 +133,23 @@
       closeBtn: this.closeBtn,
     });
 
+    this.compendiumModal = ns.utils.bindModal({
+      backdrop: this.compendiumBackdrop,
+      closeBtn: this.compendiumCloseBtn,
+    });
+
     if (this.navBtn) this.navBtn.addEventListener('click', function () { self.open(); });
+    if (this.compendiumNavBtn) this.compendiumNavBtn.addEventListener('click', function () { self.openCompendium(); });
+
+    if (this.compendiumBody) {
+      this.compendiumBody.addEventListener('click', function (e) {
+        var signInBtn = e.target.closest ? e.target.closest('#compendium-signin-btn') : null;
+        if (signInBtn) {
+          self.closeCompendium();
+          self.open();
+        }
+      });
+    }
 
     // Single delegated listener on modal body prevents listener rebinding on every re-render
     if (this.body) {
@@ -198,8 +220,41 @@
 
   ProfileController.prototype.getProfile = function () { return this.profile; };
   ProfileController.prototype.isOpen = function () { return this.modal.isOpen(); };
+  ProfileController.prototype.isCompendiumOpen = function () { return this.compendiumModal.isOpen(); };
+
+  ProfileController.prototype.openCompendium = function () {
+    this.renderCompendiumModal();
+    this.compendiumModal.open();
+  };
+
+  ProfileController.prototype.closeCompendium = function () {
+    this.compendiumModal.close();
+  };
+
+  ProfileController.prototype.getCompendiumProgress = function () {
+    var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
+    var p = this.profile;
+    var unlocked = 0;
+    if (p) {
+      for (var i = 0; i < champs.length; i++) {
+        var ch = champs[i];
+        if ((p.achievements && p.achievements[ch.achievementId]) || (ch.statFlag && p.stats && p.stats[ch.statFlag])) {
+          unlocked++;
+        }
+      }
+    }
+    return { unlocked: unlocked, total: champs.length };
+  };
 
   ProfileController.prototype.syncNavButton = function () {
+    var comp = this.getCompendiumProgress();
+    if (this.compendiumNavLabel) {
+      this.compendiumNavLabel.textContent = this.profile
+        ? 'Compendium (' + comp.unlocked + '/' + comp.total + ')'
+        : 'Compendium';
+    }
+    if (this.isCompendiumOpen()) this.renderCompendiumModal();
+
     if (!this.navBtn || !this.navLabel) return;
     if (!this.profile) {
       this.navBtn.classList.remove('signed-in');
@@ -582,34 +637,6 @@
       return perksHtml + '<div class="achievement-list">' + cardsHtml + '</div>';
     }
 
-    if (this.activeTab === 'compendium') {
-      var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
-      var achMap = p.achievements || {};
-      var pStats = p.stats || {};
-      var champCards = champs.map(function (ch) {
-        var isUnlocked = Boolean(achMap[ch.achievementId] || (ch.statFlag && pStats[ch.statFlag]));
-        var reqMeta = ns.getAchievementMeta ? ns.getAchievementMeta(ch.achievementId) : null;
-        var unlockText = ch.unlockHint || (reqMeta ? 'Unlock ' + reqMeta.name : 'Unlock the corresponding achievement');
-        return (
-          '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
-          '  <div class="compendium-art-wrap" aria-hidden="true">' +
-          '    <img src="' + ns.escapeHtml(ch.image) + '" alt="" class="compendium-art" loading="lazy" />' +
-          '  </div>' +
-          '  <div class="compendium-info">' +
-          '    <div class="compendium-head">' +
-          '      <div><strong>' + (isUnlocked ? ns.escapeHtml(ch.name) : '???') + '</strong><span class="compendium-title">' + (isUnlocked ? ns.escapeHtml(ch.title) : 'Unseen Shadow Isles Entity') + '</span></div>' +
-          '      <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Discovered' : 'Locked') + '</span>' +
-          '    </div>' +
-          (isUnlocked
-            ? '<p class="compendium-lore">' + ns.escapeHtml(ch.lore) + '</p><p class="compendium-mechanic"><strong>' + ns.escapeHtml(ch.encounterName) + ':</strong> ' + ns.escapeHtml(ch.mechanic) + '</p>'
-            : '<p class="compendium-lore"><strong>' + ns.escapeHtml(unlockText) + '</strong> to reveal this champion\u2019s Sanctum dossier.</p>') +
-          '  </div>' +
-          '</article>'
-        );
-      }).join('');
-      return '<div class="compendium-grid">' + champCards + '</div>';
-    }
-
     if (this.activeTab === 'security') {
       return (
         '<div class="security-panel">' +
@@ -710,10 +737,6 @@
 
     var unlockedCount = Object.keys(p.achievements || {}).length;
     var totalAch = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS.length : 3;
-    var totalComp = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS.length : 2;
-    var unlockedComp = (ns.COMPENDIUM_CHAMPIONS || []).filter(function (c) {
-      return Boolean((p.achievements && p.achievements[c.achievementId]) || (c.statFlag && p.stats && p.stats[c.statFlag]));
-    }).length;
 
     this.body.innerHTML =
       this.renderAuthBanner() +
@@ -733,10 +756,55 @@
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'alerts' ? ' active' : '') + '" data-tab="alerts" aria-selected="' + (this.activeTab === 'alerts') + '"><span>Alerts</span><span class="tab-count">' + incomingCount + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'outgoing' ? ' active' : '') + '" data-tab="outgoing" aria-selected="' + (this.activeTab === 'outgoing') + '"><span>Harvests</span><span class="tab-count">' + totalHarvestedSouls + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'achievements' ? ' active' : '') + '" data-tab="achievements" aria-selected="' + (this.activeTab === 'achievements') + '"><span>Achievements</span><span class="tab-count">' + unlockedCount + '/' + totalAch + '</span></button>' +
-      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'compendium' ? ' active' : '') + '" data-tab="compendium" aria-selected="' + (this.activeTab === 'compendium') + '"><span>Compendium</span><span class="tab-count">' + unlockedComp + '/' + totalComp + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'security' ? ' active' : '') + '" data-tab="security" aria-selected="' + (this.activeTab === 'security') + '"><span>Security</span></button>' +
       '</div>' +
       '<div class="profile-tab-panel">' + this.renderTabContent() + '</div>';
+  };
+
+  ProfileController.prototype.renderCompendiumModal = function () {
+    if (!this.compendiumBody) return;
+    var p = this.profile;
+    var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
+    var achMap = (p && p.achievements) || {};
+    var pStats = (p && p.stats) || {};
+    var progress = this.getCompendiumProgress();
+
+    if (this.compendiumSubtitle) {
+      this.compendiumSubtitle.textContent = p
+        ? progress.unlocked + ' of ' + progress.total + ' Shadow Isles champions discovered'
+        : 'Sign in with Discord to track and unlock champion dossiers';
+    }
+
+    var guestBanner = p
+      ? ''
+      : '<div class="compendium-guest-banner">' +
+        '  <span>Sign in with Discord to permanently save your discovered champions.</span>' +
+        '  <button type="button" id="compendium-signin-btn" class="mini-btn">Sign In</button>' +
+        '</div>';
+
+    var champCards = champs.map(function (ch) {
+      var isUnlocked = Boolean(p && (achMap[ch.achievementId] || (ch.statFlag && pStats[ch.statFlag])));
+      var reqMeta = ns.getAchievementMeta ? ns.getAchievementMeta(ch.achievementId) : null;
+      var unlockText = ch.unlockHint || (reqMeta ? 'Unlock ' + reqMeta.name : 'Unlock the corresponding achievement');
+      return (
+        '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
+        '  <div class="compendium-art-wrap" aria-hidden="true">' +
+        '    <img src="' + ns.escapeHtml(ch.image) + '" alt="" class="compendium-art" loading="lazy" />' +
+        '  </div>' +
+        '  <div class="compendium-info">' +
+        '    <div class="compendium-head">' +
+        '      <div><strong>' + (isUnlocked ? ns.escapeHtml(ch.name) : '???') + '</strong><span class="compendium-title">' + (isUnlocked ? ns.escapeHtml(ch.title) : 'Unseen Shadow Isles Entity') + '</span></div>' +
+        '      <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Discovered' : 'Locked') + '</span>' +
+        '    </div>' +
+        (isUnlocked
+          ? '<p class="compendium-lore">' + ns.escapeHtml(ch.lore) + '</p><p class="compendium-mechanic"><strong>' + ns.escapeHtml(ch.encounterName) + ':</strong> ' + ns.escapeHtml(ch.mechanic) + '</p>'
+          : '<p class="compendium-lore"><strong>' + ns.escapeHtml(unlockText) + '</strong> to reveal this champion\u2019s Sanctum dossier.</p>') +
+        '  </div>' +
+        '</article>'
+      );
+    }).join('');
+
+    this.compendiumBody.innerHTML = guestBanner + '<div class="compendium-grid">' + champCards + '</div>';
   };
 
   ProfileController.prototype.render = function () {

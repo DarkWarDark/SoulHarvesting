@@ -1,7 +1,6 @@
-﻿/* Soul Harvester — Drawers, Sanctum Vault, Profile Account & Ko-fi Tribute */
+﻿/* Soul Harvester — Sanctum Vault, Compendium, Profile Account & Ko-fi Tribute */
 
 /* Backdrops & Shared Headers */
-.drawer-backdrop,
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -10,16 +9,11 @@
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   display: flex;
-  justify-content: flex-end;
-}
-
-.modal-backdrop {
   justify-content: center;
   align-items: center;
   padding: 20px;
 }
 
-.drawer-header,
 .modal-header {
   display: flex;
   align-items: flex-start;
@@ -28,7 +22,6 @@
   margin-bottom: 16px;
 }
 
-.drawer-header h3,
 .modal-header h3 {
   margin: 0;
   font-family: var(--font-display);
@@ -36,7 +29,6 @@
   letter-spacing: 0.05em;
 }
 
-.drawer-sub,
 .modal-header p {
   margin: 3px 0 0;
   font-size: 0.8rem;
@@ -53,81 +45,7 @@
   color: var(--accent-gold);
 }
 
-/* My Souls Ledger Drawer */
-.ledger-drawer {
-  width: 100%;
-  max-width: 400px;
-  height: 100%;
-  background: #071116;
-  border-left: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  padding: 22px;
-  animation: slideLeft 0.24s ease;
-}
-
-.ledger-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ledger-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 10px;
-  color: var(--text-secondary);
-  padding: 24px;
-}
-
-.ledger-empty svg { color: var(--accent-teal); opacity: 0.7; }
-.ledger-empty p { margin: 0; font-weight: 700; color: var(--text-primary); }
-.ledger-empty span { font-size: 0.84rem; line-height: 1.45; }
-
-.ledger-search-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 11px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(5, 13, 18, 0.85);
-  color: var(--text-muted);
-  transition: border-color 0.18s;
-}
-
-.ledger-search-wrap:focus-within {
-  border-color: var(--border-bright);
-  color: var(--ritual-accent);
-}
-
-.ledger-search-input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: 0.82rem;
-  outline: none;
-}
-
-.ledger-search-input::placeholder { color: var(--text-muted); }
-
-.ledger-list {
-  flex: 1;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-right: 4px;
-}
-
+/* Shared Harvest History Cards (Profile Alerts & Harvests) */
 .ledger-item {
   padding: 13px 14px;
   border-radius: 14px;
@@ -189,33 +107,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-}
-
-.drawer-footer {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.btn-danger-ghost {
-  width: 100%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(251, 113, 133, 0.25);
-  background: rgba(251, 113, 133, 0.08);
-  color: #fda4af;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.16s;
-}
-
-.btn-danger-ghost:hover {
-  background: rgba(251, 113, 133, 0.18);
 }
 
 /* Sanctum Vault Modal */
@@ -1093,6 +984,20 @@
   font-size: 0.72rem;
   line-height: 1.4;
   color: #a7f3d0;
+}
+
+.compendium-guest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.85rem;
+  border-radius: 11px;
+  border: 1px solid rgba(45, 226, 179, 0.22);
+  background: rgba(10, 26, 23, 0.72);
+  color: var(--text-dim);
+  font-size: 0.82rem;
 }
 
 .compendium-card {
