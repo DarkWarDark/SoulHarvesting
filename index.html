@@ -94,6 +94,35 @@
           />
         </div>
       </div>
+      <div class="kindred-bg-gaze" id="kindred-bg-gaze" aria-hidden="true">
+        <svg class="kindred-filter-defs" width="0" height="0" aria-hidden="true">
+          <defs>
+            <filter id="kindredSharpen">
+              <feConvolveMatrix
+                order="3"
+                preserveAlpha="true"
+                kernelMatrix="0 -0.42 0 -0.42 2.68 -0.42 0 -0.42 0"
+              />
+            </filter>
+          </defs>
+        </svg>
+        <div class="kindred-gaze-motion">
+          <img
+            id="kindred-gaze-img"
+            class="kindred-gaze-img"
+            data-src="./img/champions/kindred-gaze.jpg?v=20261213v4"
+            alt=""
+          />
+          <img
+            id="kindred-gaze-bloom"
+            class="kindred-gaze-bloom"
+            data-src="./img/champions/kindred-gaze.jpg?v=20261213v4"
+            alt=""
+          />
+        </div>
+      </div>
+      <div class="kindred-gaze-mist left" aria-hidden="true"></div>
+      <div class="kindred-gaze-mist right" aria-hidden="true"></div>
       <div class="viego-sanctum-presence" id="viego-sanctum-presence" aria-hidden="true">
         <div class="viego-presence-motion">
           <img
@@ -551,8 +580,12 @@
     <!-- Reap Ritual Stage Modal -->
     <div id="reap-overlay" class="reap-overlay hidden" role="dialog" aria-modal="true" aria-label="Soul harvest ritual">
       <div id="reap-backdrop" class="reap-backdrop"></div>
-      <div id="kalista-apparition" class="kalista-apparition" aria-hidden="true"></div>
-      <div id="karthus-apparition" class="karthus-apparition" aria-hidden="true"></div>
+      <div id="kalista-apparition" class="kalista-apparition" aria-hidden="true">
+        <div class="kalista-apparition-art"></div>
+      </div>
+      <div id="karthus-apparition" class="karthus-apparition" aria-hidden="true">
+        <div class="karthus-apparition-art"></div>
+      </div>
       <div id="karthus-sky-beam" class="karthus-sky-beam" aria-hidden="true"></div>
       <svg
         id="viego-page-swirl"
@@ -673,6 +706,66 @@
       <div id="viego-apparition" class="viego-apparition" aria-hidden="true">
         <div class="viego-apparition-art"></div>
       </div>
+      <div id="kindred-apparition" class="kindred-apparition" aria-hidden="true">
+        <div class="kindred-apparition-art">
+          <div class="kindred-pose-layer pose-ready"></div>
+          <div class="kindred-pose-layer pose-draw"></div>
+          <div class="kindred-pose-layer pose-shot"></div>
+          <div class="kindred-arrow-flare" aria-hidden="true"></div>
+        </div>
+      </div>
+      <svg
+        id="kindred-volley"
+        class="kindred-volley"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="kindredArrowCore" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+            <stop offset="18%" stop-color="#00d4ff" stop-opacity="0.88" />
+            <stop offset="52%" stop-color="#e0f2fe" stop-opacity="0.98" />
+            <stop offset="86%" stop-color="#ffffff" stop-opacity="1" />
+            <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.95" />
+          </linearGradient>
+          <linearGradient id="kindredArrowHalo" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#0284c7" stop-opacity="0" />
+            <stop offset="28%" stop-color="#00d4ff" stop-opacity="0.52" />
+            <stop offset="72%" stop-color="#7dd3fc" stop-opacity="0.66" />
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.35" />
+          </linearGradient>
+          <radialGradient id="kindredImpactBurst" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+            <stop offset="26%" stop-color="#bae6fd" stop-opacity="0.78" />
+            <stop offset="56%" stop-color="#00d4ff" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <!-- Full-span arrow (launches straight from Lamb's raised bow tip at ~905,505 into the rival champion) -->
+        <g class="kindred-arrow-rival-group">
+          <path d="M905 505 L215 450" class="kindred-arrow-halo" />
+          <path d="M905 505 L215 450" class="kindred-arrow-core" />
+          <path d="M905 505 C760 462, 600 518, 445 466 C345 446, 275 468, 215 450" class="kindred-arrow-wisp w1" />
+          <path d="M905 505 C750 528, 595 456, 440 488 C340 490, 270 440, 215 450" class="kindred-arrow-wisp w2" />
+          <polygon points="184,450 258,430 238,450 258,470" class="kindred-arrow-head" />
+          <circle cx="215" cy="450" r="145" fill="url(#kindredImpactBurst)" class="kindred-impact-orb" />
+          <circle cx="215" cy="450" r="64" class="kindred-impact-ring" />
+          <circle cx="215" cy="450" r="42" class="kindred-impact-ring r2" />
+        </g>
+        <!-- Center-card arrow (launches straight from Lamb's raised bow tip at ~905,505 into the card center) -->
+        <g class="kindred-arrow-card-group">
+          <path d="M905 505 L720 450" class="kindred-arrow-halo" />
+          <path d="M905 505 L720 450" class="kindred-arrow-core" />
+          <path d="M905 505 C852 464, 784 494, 720 450" class="kindred-arrow-wisp w1" />
+          <path d="M905 505 C844 510, 778 446, 720 450" class="kindred-arrow-wisp w2" />
+          <polygon points="692,450 758,432 740,450 758,468" class="kindred-arrow-head card-head" />
+          <circle cx="720" cy="450" r="135" fill="url(#kindredImpactBurst)" class="kindred-impact-orb" />
+          <circle cx="720" cy="450" r="58" class="kindred-impact-ring" />
+          <circle cx="720" cy="450" r="36" class="kindred-impact-ring r2" />
+        </g>
+      </svg>
+      <div id="kindred-respite-flash" class="kindred-respite-flash" aria-hidden="true"></div>
       <svg
         id="kalista-page-swirl"
         class="kalista-page-swirl"

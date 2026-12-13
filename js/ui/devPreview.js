@@ -150,8 +150,37 @@
       ctx.syncLantern();
     };
 
+    ns.previewKindred = function (interrupted, sampleName) {
+      var mode = String(interrupted || 'karthus').trim().toLowerCase();
+      if (mode !== 'karthus' && mode !== 'kalista' && mode !== 'viego' && mode !== 'normal') mode = 'karthus';
+      var payload = buildPreviewBase(sampleName, ns.getRitualMeta('kindred_respite'), {
+        interrupted: mode,
+        onKindredShot: function () { ctx.mistCanvas.triggerBurst('kindred_respite'); },
+      });
+      if (ns.isLocalDevHost && ns.isLocalDevHost() && ctx.profile && ctx.profile.getProfile()) {
+        var kp = ctx.profile.getProfile();
+        ctx.profile.handleUnlockedAchievements([], null, Object.assign({}, kp.stats || {}, { kindredWitnessed: true }));
+      }
+      if (mode === 'karthus') {
+        ns.audio.playKarthusRequiem();
+        ctx.mistCanvas.triggerBurst('karthus_requiem');
+      } else if (mode === 'kalista') {
+        ns.audio.playKalistaFatesCall();
+        ctx.mistCanvas.triggerBurst('kalista_save');
+      } else if (mode === 'viego') {
+        ns.audio.playViegoDomination();
+        ctx.mistCanvas.triggerBurst('viego_domination');
+      } else {
+        ns.audio.playRitual(payload.ritual.id, ctx.state.tiltValue, {});
+        ctx.mistCanvas.triggerBurst(payload.ritual.id);
+      }
+      ctx.reapStage.startKindredRespite(payload);
+    };
+
     ns.previewMorde = function () { ctx.eventsHud.setMordePreview(true); };
     ns.clearMorde = function () { ctx.eventsHud.setMordePreview(false); };
+    ns.previewKindredGaze = function (durationMs) { ctx.eventsHud.triggerKindredGaze(durationMs); };
+    ns.clearKindredGaze = function () { ctx.eventsHud.clearKindredGaze(); };
 
     if (ns.isLocalDevHost && ns.isLocalDevHost()) {
       ns.devSignIn = function (username) {
@@ -222,10 +251,17 @@
           (ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive() : false);
         var base = 0.02 + (b.rareChanceBonus || 0);
         var surge = 0.05 + (b.rareChanceBonus || 0);
+        var kc = (ns.KINDRED_EVENT && ns.KINDRED_EVENT.chances) || { normal: 0.005, bossHijack: 0.08, viegoActive: 0.01 };
+        var effRare = isSurge ? surge : base;
+        var effKindred = (1 - effRare) * kc.normal + effRare * kc.bossHijack;
         return {
           rareBaseChance: (base * 100).toFixed(1) + '%',
           rareSurgeChance: (surge * 100).toFixed(1) + '%',
-          effectiveRareChance: ((isSurge ? surge : base) * 100).toFixed(1) + '%',
+          effectiveRareChance: (effRare * 100).toFixed(1) + '%',
+          kindredNormalChance: (kc.normal * 100).toFixed(2) + '%',
+          kindredBossHijackChance: (kc.bossHijack * 100).toFixed(1) + '%',
+          kindredUnderViegoChance: (kc.viegoActive * 100).toFixed(1) + '%',
+          effectiveKindredChance: (effKindred * 100).toFixed(2) + '%',
           shieldMinutes: Math.round(((ctx.shield && ctx.shield.cooldownMs) || 3600000) / 60000),
           hourlyLimit: ctx.shield ? ctx.shield.hourlyLimit : 14,
           viegoEchoChance: Math.round((0.1 + (b.viegoEchoBonus || 0)) * 100) + '%',

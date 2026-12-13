@@ -231,6 +231,7 @@ export function normalizeUserStats(raw) {
     dailyDayKey: typeof s.dailyDayKey === 'string' ? s.dailyDayKey.slice(0, 16) : '',
     mordeWindowSouls: Math.max(0, Math.floor(Number(s.mordeWindowSouls) || 0)),
     viegoWitnessed: Boolean(s.viegoWitnessed),
+    kindredWitnessed: Boolean(s.kindredWitnessed),
     kalistaStreak: Math.max(0, Math.floor(Number(s.kalistaStreak) || 0)),
     karthusStreak: Math.max(0, Math.floor(Number(s.karthusStreak) || 0)),
     surgeKarthusCount: Math.max(0, Math.floor(Number(s.surgeKarthusCount) || 0)),
@@ -276,6 +277,7 @@ export function computeAchievementBonuses(achievements, stats) {
       kalista: hasOathsworn,
       karthus: hasChorus,
       viego: hasSovereign || st.viegoWitnessed,
+      kindred: st.kindredWitnessed,
     },
   };
 }

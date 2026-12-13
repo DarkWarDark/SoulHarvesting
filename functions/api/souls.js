@@ -277,6 +277,59 @@ export async function handleSoulPut(request, env, keyParam) {
     return changed ? { ...userRec, achievements: achMap } : userRec;
   }
 
+  const KINDRED_NORMAL_CHANCE = 0.005;
+  const KINDRED_BOSS_HIJACK_CHANCE = 0.08;
+  const KINDRED_VIEGO_ACTIVE_CHANCE = 0.01;
+
+  function rollKindredSeparate(encounter, isUnderViego) {
+    const chance = isUnderViego
+      ? KINDRED_VIEGO_ACTIVE_CHANCE
+      : encounter === 'karthus' || encounter === 'kalista' || encounter === 'viego'
+        ? KINDRED_BOSS_HIJACK_CHANCE
+        : KINDRED_NORMAL_CHANCE;
+    return Math.random() < chance;
+  }
+
+  let rolledEncounter = null;
+  if (!activeViego) {
+    rolledEncounter = rollTwoStageEncounter(now, {
+      allowViego: remainingAfterReap > 0,
+      rareChanceBonus: bonuses.rareChanceBonus,
+    });
+  }
+
+  // Separate, independent Kindred wildcard roll (bypasses Viego lock & never dilutes Kalista/Karthus/Viego odds)
+  if (rollKindredSeparate(rolledEncounter, Boolean(activeViego))) {
+    const kindredInterrupted = activeViego ? 'viego' : rolledEncounter || 'normal';
+    const kindredWrites = [
+      kv.put(rateKey, String(nextUsed), { expirationTtl: RATE_TTL_SECONDS }),
+    ];
+    if (activeViego && typeof kv.delete === 'function') {
+      kindredWrites.push(kv.delete(viegoKey));
+    }
+    let nextStats = null;
+    if (updatedUserRecord) {
+      const prevStats = normalizeUserStats(updatedUserRecord.stats);
+      nextStats = { ...prevStats, kindredWitnessed: true };
+      updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+      bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats);
+      kindredWrites.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
+    }
+    await Promise.all(kindredWrites);
+
+    return jsonResponse({
+      ok: true,
+      kindredDenied: true,
+      kindredInterrupted,
+      bonusSouls: 0,
+      bonuses,
+      stats: nextStats,
+      hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
+      viego: inactiveViegoState(hourBucket, resetAt, remainingAfterReap),
+      scope: 'global',
+    });
+  }
+
   if (activeViego) {
     const echoChance = Math.min(0.5, VIEGO_DOUBLE_CHANCE + (bonuses.viegoEchoBonus || 0));
     isViegoDouble = Math.random() < echoChance;
@@ -294,10 +347,7 @@ export async function handleSoulPut(request, env, keyParam) {
       remainingReaps: remainingAfterReap,
     };
   } else {
-    const encounter = rollTwoStageEncounter(now, {
-      allowViego: remainingAfterReap > 0,
-      rareChanceBonus: bonuses.rareChanceBonus,
-    });
+    const encounter = rolledEncounter;
 
     if (encounter === 'kalista') {
       const kalistaRecord = {
@@ -401,6 +451,7 @@ export async function handleSoulPut(request, env, keyParam) {
       dailyDayKey: dayKey,
       mordeWindowSouls: nextMordeWindowSouls,
       viegoWitnessed: Boolean(prevStats.viegoWitnessed || isViegoTriggered),
+      kindredWitnessed: Boolean(prevStats.kindredWitnessed),
       kalistaStreak: 0,
       karthusStreak: nextKarthusStreak,
       surgeKarthusCount: nextSurgeKarthus,

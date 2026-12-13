@@ -2,7 +2,8 @@
 
 /* Shared Edge Mist Curtain Base */
 .morde-realm-mist,
-.viego-sanctum-mist {
+.viego-sanctum-mist,
+.kindred-gaze-mist {
   position: fixed;
   top: 0;
   bottom: 0;
@@ -423,6 +424,145 @@ body.viego-active .viego-sanctum-mist {
     transform: translate(-50%, -6px) scale(1.05);
     filter: drop-shadow(0 0 22px rgba(47, 168, 137, 0.88));
   }
+}
+
+/* ================================================================
+ * Kindred — Rare Background Gaze Easter Egg (2–3 min Temporary Theme)
+ * ================================================================ */
+.kindred-bg-gaze {
+  position: fixed;
+  top: clamp(18px, 5vh, 64px);
+  left: clamp(-40px, 2vw, 72px);
+  width: clamp(560px, 54vw, 880px);
+  aspect-ratio: 1024 / 576;
+  z-index: var(--z-presence);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 2.2s ease;
+}
+
+body.kindred-gaze-active .kindred-bg-gaze {
+  opacity: 1;
+}
+
+.kindred-filter-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.kindred-gaze-motion {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 52% 42%;
+}
+
+body.kindred-gaze-active .kindred-filter-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.kindred-gaze-motion {
+  will-change: transform;
+  animation: kindredGazeBreathe 22s ease-in-out infinite;
+}
+
+.kindred-gaze-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  opacity: 0.92;
+  mix-blend-mode: lighten;
+  filter: url(#kindredSharpen) brightness(1.06) contrast(1.18) saturate(1.14);
+  -webkit-mask-image: radial-gradient(ellipse 64% 66% at 52% 46%, #000 0%, #000 34%, rgba(0, 0, 0, 0.5) 56%, transparent 78%);
+  mask-image: radial-gradient(ellipse 64% 66% at 52% 46%, #000 0%, #000 34%, rgba(0, 0, 0, 0.5) 56%, transparent 78%);
+}
+
+/* Natural eye-only bloom extracted directly from Lamb's real eye pixels (no fake circles) */
+.kindred-gaze-bloom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: brightness(1.35) contrast(4.6) saturate(1.45) blur(8px);
+  -webkit-mask-image: radial-gradient(ellipse 26% 24% at 53% 36%, #000 0%, rgba(0, 0, 0, 0.7) 48%, transparent 82%);
+  mask-image: radial-gradient(ellipse 26% 24% at 53% 36%, #000 0%, rgba(0, 0, 0, 0.7) 48%, transparent 82%);
+  opacity: 0;
+}
+
+body.kindred-gaze-active .kindred-gaze-bloom {
+  animation: kindredEyesPulse 4.8s ease-in-out infinite;
+}
+
+.kindred-gaze-mist {
+  width: clamp(130px, 20vw, 310px);
+}
+
+.kindred-gaze-mist.left {
+  left: 0;
+  background: linear-gradient(90deg, rgba(14, 30, 56, 0.58) 0%, rgba(56, 189, 248, 0.16) 44%, transparent 100%);
+  border-left: 2px solid rgba(186, 230, 253, 0.32);
+}
+
+.kindred-gaze-mist.right {
+  right: 0;
+  background: linear-gradient(270deg, rgba(14, 30, 56, 0.58) 0%, rgba(56, 189, 248, 0.16) 44%, transparent 100%);
+  border-right: 2px solid rgba(186, 230, 253, 0.32);
+}
+
+body.kindred-gaze-active .kindred-gaze-mist {
+  opacity: 0.92;
+}
+
+body.kindred-gaze-active {
+  background: #040a14;
+  transition: background 2.4s ease;
+}
+
+body.kindred-gaze-active .vignette-overlay {
+  background:
+    radial-gradient(ellipse at 52% 40%, transparent 50%, rgba(2, 8, 18, 0.78) 100%),
+    linear-gradient(90deg, rgba(4, 12, 24, 0.68) 0%, transparent 20%, transparent 80%, rgba(4, 12, 24, 0.68) 100%);
+}
+
+body.kindred-gaze-active .altar-card,
+body.kindred-gaze-active .tilt-meter-card,
+body.kindred-gaze-active .mist-feed-card {
+  background: rgba(7, 15, 28, 0.84);
+  border-color: rgba(147, 197, 253, 0.34);
+  box-shadow: 0 12px 34px rgba(2, 8, 20, 0.68), inset 0 1px 0 rgba(224, 242, 254, 0.1);
+  transition: background 2.2s ease, border-color 2.2s ease, box-shadow 2.2s ease;
+}
+
+body.kindred-gaze-active .reap-cta-btn {
+  border-color: rgba(186, 230, 253, 0.62);
+  background: linear-gradient(135deg, #1b365d 0%, #0d1d36 55%, #060f1e 100%);
+  color: #f0f9ff;
+  box-shadow:
+    0 10px 30px rgba(2, 8, 20, 0.74),
+    0 0 24px rgba(56, 189, 248, 0.32),
+    inset 0 1px 0 rgba(224, 242, 254, 0.28);
+}
+
+@keyframes kindredGazeBreathe {
+  0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
+  50% { transform: scale(1.035) translate3d(0, -8px, 0); }
+}
+
+@keyframes kindredEyesPulse {
+  0%, 100% { opacity: 0.34; }
+  50% { opacity: 0.88; }
 }
 
 /* Presence Responsive Overrides */

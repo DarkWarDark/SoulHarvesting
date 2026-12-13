@@ -34,6 +34,10 @@
   function attachTransientFlags(target, src) {
     if (!target || !src) return target;
     if (src.kalistaSaved) target.kalistaSaved = true;
+    if (src.kindredDenied) {
+      target.kindredDenied = true;
+      target.kindredInterrupted = src.kindredInterrupted || 'normal';
+    }
     if (src.karthusRequiem) {
       target.karthusRequiem = true;
       target.bonusSouls = Number(src.bonusSouls) || 3;
@@ -128,6 +132,9 @@
 
   LocalSoulAdapter.prototype.upsertSoulRecord = function (key, payload) {
     if (!payload) return Promise.resolve(null);
+    if (payload.kindredDenied) {
+      return Promise.resolve(attachTransientFlags({ key: key, riotId: payload.riotId || key }, payload));
+    }
     var map = this.readAll();
     var stored = cloneRecord(payload, false);
     stored.key = key;
@@ -326,7 +333,7 @@
     return this.withFallback(
       function (a) {
         return a.upsertSoulRecord(key, payload).then(function (saved) {
-          if (saved) {
+          if (saved && !saved.kindredDenied) {
             self.fallbackAdapter.upsertSoulRecord(key, saved).catch(function () {});
           }
           return saved;

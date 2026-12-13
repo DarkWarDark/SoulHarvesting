@@ -449,6 +449,97 @@
     ],
   };
 
+  ns.KINDRED_EVENT = {
+    accent: '#f8fafc',
+    accentBlue: '#38bdf8',
+    accentBlueBright: '#7dd3fc',
+    durationMs: 4500,
+    chances: {
+      normal: 0.005,      // 0.5% independent wildcard roll on standard reaps
+      bossHijack: 0.08,   // 8% separate hijack roll when Karthus, Kalista, or Viego is rolled
+      viegoActive: 0.01,  // 1.0% separate roll per reap during Viego Ruined King Mode (ends it!)
+    },
+    interruptDelayMs: {
+      karthus: 1450,
+      kalista: 1400,
+      viego: 2450,
+      normal: 900,
+    },
+    headline: 'LAMB\u2019S RESPITE',
+    verdict: 'DENIED BY KINDRED (+0 SOULS)',
+    ritualNotes: [
+      'A pale arrow pierces the Black Mist \u2014 Lamb\u2019s Respite overrides the harvest...',
+      'Never one without the other \u2014 Kindred assimilates the altar in white and azure flame...',
+      'Not today. Lamb\u2019s Respite halts the reaping and spares the soul...',
+    ],
+    quips: [
+      'Tomorrow is a hope, never a promise. Lamb\u2019s Respite denied this harvest (+0 Souls).',
+      'All things must meet this man \u2014 just not today. Your scythe met spectral white.',
+      'Wolf wanted the chase, Lamb chose mercy. No soul was taken, yet the hour still ticked.',
+      'Even the Shadow Isles pause when Lamb draws her bow. +0 Souls claimed.',
+    ],
+    quipsByInterrupted: {
+      karthus: [
+        'The Deathsinger\u2019s chorus was cut short mid-note. Lamb\u2019s Respite silenced Requiem \u2014 +3 Souls denied.',
+        'Wolf liked the melody, Lamb ended the song. Karthus\u2019s triple harvest vanished into pale mist.',
+        'Not even Requiem can pierce Lamb\u2019s Respite. Your +3 Souls turned to +0 in a single arrow.',
+        'The singer mistook melody for substance. Kindred sniped Karthus and spared the target.',
+      ],
+      kalista: [
+        'Lamb\u2019s arrow severed the Black Spear mid-flight. Kalista\u2019s 12h Oathsworn ward shattered into nothing.',
+        'No spear, no pact, no shield. Kindred cancelled Kalista\u2019s save \u2014 leaving the target unwarded (+0 Souls).',
+        'Even an Oathsworn bond yields to Death itself. Kalista was banished before her 12h ward could lock.',
+        'Kalista tried to yank them to safety; Kindred denied you both. No soul claimed, no 12h protection granted.',
+      ],
+      viego: [
+        'A single pale arrow dethroned the Ruined King. Sovereign\u2019s Domination has been snuffed out.',
+        'The Black Mist recoiled from Lamb\u2019s bow. Viego\u2019s Ruined King Mode ended on the spot (+0 Souls).',
+        'Not even a king can outrun Death. Kindred bypassed Viego\u2019s dominion and stripped the crown.',
+        'Ruination halted mid-breath. Kindred banished Viego and left your lantern empty (+0 Souls).',
+      ],
+      normal: [
+        'Tomorrow is a hope, never a promise. Lamb\u2019s Respite stepped in and spared this soul (+0 Souls).',
+        'Wolf wanted the chase, Lamb chose mercy. No soul was taken, yet your hourly quota still ticked.',
+        'All things must meet Death \u2014 just not today. Your ritual dissolved into spectral white and blue.',
+        'Even the Chain Warden\u2019s altar pauses when Lamb draws her bow. +0 Souls harvested.',
+      ],
+    },
+    deniedLabels: {
+      karthus: 'KARTHUS DENIED \u2014 REQUIEM (+3 SOULS) CANCELLED',
+      kalista: 'KALISTA DENIED \u2014 12H OATHSWORN WARD SHATTERED',
+      viego: 'VIEGO DENIED \u2014 RUINED KING MODE ENDED',
+      normal: 'LAMB\u2019S RESPITE \u2014 HARVEST DENIED (+0 SOULS)',
+    },
+  };
+
+  ns.pickKindredQuip = function pickKindredQuip(interrupted) {
+    var mode = interrupted === 'karthus' || interrupted === 'kalista' || interrupted === 'viego' ? interrupted : 'normal';
+    var byMode = ns.KINDRED_EVENT && ns.KINDRED_EVENT.quipsByInterrupted;
+    var pool = (byMode && byMode[mode]) || (ns.KINDRED_EVENT && ns.KINDRED_EVENT.quips) || [];
+    return drawRitualDeck('kindred_quip:' + mode, pool, 'Lamb\u2019s Respite denied this harvest (+0 Souls).');
+  };
+
+  ns.rollKindredIntervention = function rollKindredIntervention(opts) {
+    var cfg = opts || {};
+    var c = (ns.KINDRED_EVENT && ns.KINDRED_EVENT.chances) || { normal: 0.005, bossHijack: 0.08, viegoActive: 0.01 };
+    var chance;
+    if (cfg.viegoActive) {
+      chance = c.viegoActive;
+    } else if (cfg.encounter === 'karthus' || cfg.encounter === 'kalista' || cfg.encounter === 'viego') {
+      chance = c.bossHijack;
+    } else {
+      chance = c.normal;
+    }
+    if (Math.random() < chance) {
+      return {
+        triggered: true,
+        interrupted: cfg.viegoActive ? 'viego' : cfg.encounter || 'normal',
+        chance: chance,
+      };
+    }
+    return { triggered: false, interrupted: null, chance: chance };
+  };
+
   /** Unified lookup for both base rituals and rare boss encounters (single source of truth). */
   var SPECIAL_RITUAL_META = {
     kalista_save: {
@@ -482,6 +573,14 @@
       verdict: 'RUINED ECHO (+2 SOULS)',
       accent: ns.VIEGO_EVENT.accent,
       calmQuote: ns.VIEGO_EVENT.echoQuotes[0],
+    },
+    kindred_respite: {
+      id: 'kindred_respite',
+      name: 'Lamb\u2019s Respite',
+      shortLabel: 'Kindred',
+      verdict: ns.KINDRED_EVENT.verdict,
+      accent: ns.KINDRED_EVENT.accent,
+      calmQuote: ns.KINDRED_EVENT.quips[0],
     },
   };
 
@@ -530,6 +629,8 @@
       '<path d="M12 2v20"/><path d="M5 12h14"/><circle cx="12" cy="12" r="5"/>',
     viego_domination:
       '<path d="M12 3l2.2 6.8L20 6l-2.6 10.5H6.6L4 6l5.8 3.8L12 3z"/><path d="M6.5 20h11"/>',
+    kindred_respite:
+      '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c2.2 0 4-2 4-4.5S14.2 12 12 12s-4-2-4-4.5S9.8 3 12 3z"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="16.5" r="1.2" fill="currentColor" stroke="none"/>',
   };
   RITUAL_ICON_PATHS.viego_echo = RITUAL_ICON_PATHS.viego_domination;
 
@@ -696,6 +797,18 @@
       mechanic: 'Takes over the Sanctum for the rest of the hour, empowering harvests with a Ruined Echo chance to claim +2 Souls.',
       lore: 'Once ruler of a long-lost kingdom, Viego commands the Black Mist itself — bending every lantern and every tilted soul to his Ruination.',
     },
+    {
+      id: 'kindred',
+      statFlag: 'kindredWitnessed',
+      unlockHint: 'Encounter Kindred\u2019s Lamb\u2019s Respite',
+      name: 'Kindred',
+      title: 'The Eternal Hunters',
+      accent: '#f8fafc',
+      image: './img/champions/kindred-cutout.png?v=' + ns.ASSET_VERSION,
+      encounterName: 'Lamb\u2019s Respite',
+      mechanic: 'Wildcard intervention that bypasses Viego\u2019s lock and can shoot Karthus, Kalista, Viego, or a standard reap — denying the harvest (+0 Souls) while still spending +1 hourly quota.',
+      lore: 'Separate, but never parted, Kindred represents the twin essences of death. Lamb\u2019s bow offers a swift release for those who accept their fate, while Wolf hunts down those who run.',
+    },
   ];
 
   ns.getAchievementMeta = function getAchievementMeta(id) {
@@ -743,6 +856,7 @@
         kalista: hasOathsworn,
         karthus: hasChorus,
         viego: hasSovereign || Boolean(st.viegoWitnessed),
+        kindred: Boolean(st.kindredWitnessed),
       },
     };
   };

@@ -393,7 +393,33 @@
       nextViego: null,
     };
 
+    var isForcedTest = Boolean(forceKalista || forceKarthus || forceViego || forceViegoDouble);
+
     if (activeViego.active && !forceKalista && !forceKarthus) {
+      if (!isForcedTest && typeof ns.rollKindredIntervention === 'function') {
+        var viegoKindred = ns.rollKindredIntervention({ encounter: null, viegoActive: true });
+        if (viegoKindred && viegoKindred.triggered) {
+          return {
+            kalista: false,
+            karthus: false,
+            viegoTriggered: false,
+            viegoDouble: false,
+            viegoEnded: true,
+            nextViego: {
+              active: false,
+              hourBucket: hourly.hourBucket,
+              resetAt: hourly.resetAt,
+              triggeredAt: null,
+              triggeredTarget: null,
+              doubleProcs: 0,
+              reapsUnderViego: 0,
+              remainingReaps: remainingAfterReap,
+            },
+            kindredDenied: true,
+            kindredInterrupted: 'viego',
+          };
+        }
+      }
       var echoChance = (viegoCfg.doubleChance || 0.1) + ((this.bonuses && this.bonuses.viegoEchoBonus) || 0);
       res.viegoDouble = forceViegoDouble || Math.random() < echoChance;
       var stillActive = remainingAfterReap > 0;
@@ -428,6 +454,23 @@
               })
             : null;
 
+    // Separate, independent Kindred wildcard roll (bypasses Viego lock & never dilutes Kalista/Karthus/Viego odds)
+    if (!isForcedTest && typeof ns.rollKindredIntervention === 'function') {
+      var kindredRoll = ns.rollKindredIntervention({ encounter: encounter, viegoActive: false });
+      if (kindredRoll && kindredRoll.triggered) {
+        return {
+          kalista: false,
+          karthus: false,
+          viegoTriggered: false,
+          viegoDouble: false,
+          viegoEnded: false,
+          nextViego: null,
+          kindredDenied: true,
+          kindredInterrupted: kindredRoll.interrupted || 'normal',
+        };
+      }
+    }
+
     if (encounter === 'kalista') {
       res.kalista = true;
     } else if (encounter === 'karthus') {
@@ -457,6 +500,18 @@
     var roll = opts.roll;
     var kalistaCfg = ns.KALISTA_EVENT || { protectionHours: 12 };
     var karthusCfg = ns.KARTHUS_EVENT || { bonusSouls: 3 };
+
+    if (roll && roll.kindredDenied) {
+      return {
+        key: id.key,
+        riotId: id.display,
+        region: opts.safeRegion || (existing && existing.region) || null,
+        kindredDenied: true,
+        kindredInterrupted: roll.kindredInterrupted || 'normal',
+        viego: roll.nextViego || null,
+        bonusSouls: 0,
+      };
+    }
 
     if (roll && roll.kalista) {
       return {
@@ -586,6 +641,30 @@
 
         return self.store.upsertSoulRecord(id.key, payload).then(
           function (saved) {
+            if (saved && saved.kindredDenied) {
+              self.reapLimiter.consume(now);
+              var kHourly;
+              if (saved.hourly && typeof saved.hourly.used === 'number') {
+                self.syncHourlyQuotaFromServer(saved.hourly.used, saved.hourly.resetAt, saved.hourly.limit);
+                kHourly = self.getHourlyQuotaStatus(now);
+              } else {
+                kHourly = self.recordHourlyReap(now);
+              }
+              self.clearViegoState();
+              if (saved.bonuses && typeof saved.bonuses === 'object') {
+                self.setAccountBonuses(saved.bonuses);
+              }
+              return {
+                ok: false,
+                prevented: true,
+                reason: 'kindred_denied',
+                kindredInterrupted: saved.kindredInterrupted || 'normal',
+                record: saved,
+                hourly: kHourly,
+                bonuses: saved.bonuses || null,
+                stats: saved.stats || null,
+              };
+            }
             if (saved && saved.kalistaSaved) {
               if (saved.bonuses && typeof saved.bonuses === 'object') {
                 self.setAccountBonuses(saved.bonuses);

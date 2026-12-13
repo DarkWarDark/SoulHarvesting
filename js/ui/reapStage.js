@@ -46,6 +46,7 @@
     this.viegoBlastTimerId = null;
     this.countdownId = null;
     this.shareTimers = [];
+    this.kindredTimers = [];
     this.lastFocusedEl = null;
     this.currentReap = null;
     this.currentShield = null;
@@ -60,7 +61,7 @@
 
   ReapStageController.prototype.isOpen = function () { return this.phase !== 'idle'; };
   ReapStageController.prototype.isDismissable = function () {
-    return this.phase === 'calm' || this.phase === 'shielded' || this.phase === 'self_reap';
+    return this.phase === 'calm' || this.phase === 'shielded' || this.phase === 'self_reap' || this.phase === 'kindred_denied';
   };
 
   ReapStageController.prototype.captureFocusIfOpening = function () {
@@ -85,16 +86,22 @@
     this.shareTimers = [];
   };
 
+  ReapStageController.prototype.clearKindredTimers = function () {
+    for (var i = 0; i < this.kindredTimers.length; i++) clearTimeout(this.kindredTimers[i]);
+    this.kindredTimers = [];
+  };
+
   ReapStageController.prototype.clearAllTimers = function (opts) {
     var keepKalistaTail = Boolean(opts && opts.keepKalistaTail);
     if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; }
     if (this.countdownId) { clearInterval(this.countdownId); this.countdownId = null; }
     if (this.viegoBlastTimerId) { clearTimeout(this.viegoBlastTimerId); this.viegoBlastTimerId = null; }
     this.clearShareTimers();
+    this.clearKindredTimers();
     if (!keepKalistaTail) {
       if (this.kalistaTailTimerId) { clearTimeout(this.kalistaTailTimerId); this.kalistaTailTimerId = null; }
       if (document.body) {
-        document.body.classList.remove('kalista-intervening', 'karthus-intervening', 'viego-intervening');
+        document.body.classList.remove('kalista-intervening', 'karthus-intervening', 'viego-intervening', 'kindred-intervening');
       }
     }
   };
@@ -106,7 +113,18 @@
     this.currentShield = null;
     this.syncDoubleCrown(false);
     if (this.overlay) {
-      this.overlay.classList.remove('kalista-apparition-active', 'karthus-apparition-active', 'viego-apparition-active');
+      this.overlay.classList.remove(
+        'kalista-apparition-active',
+        'karthus-apparition-active',
+        'viego-apparition-active',
+        'kindred-apparition-active',
+        'kindred-pose-draw',
+        'kindred-shot-active',
+        'kindred-victim-struck',
+        'kindred-from-left',
+        'kindred-from-right',
+        'kindred-target-card'
+      );
       this.overlay.classList.add('hidden');
     }
     if (this.card) this.card.innerHTML = '';
@@ -383,6 +401,241 @@
         }, 1200);
       },
     });
+  };
+
+  /* ---- Kindred — Lamb's Respite (Fake-Out Interruption, Shot & Card Assimilation) ---- */
+
+  ReapStageController.prototype.startKindredRespite = function (data) {
+    if (!this.overlay || !this.card) return;
+    var self = this;
+    var cfg = ns.KINDRED_EVENT || {};
+    var interrupted = (data && data.interrupted) || 'normal';
+    var delays = cfg.interruptDelayMs || {};
+    var interruptDelay = typeof delays[interrupted] === 'number' ? delays[interrupted] : 1350;
+    var durationMs = cfg.durationMs || 4200;
+    var mordeActive = Boolean(document.body && document.body.classList.contains('morde-event-active'));
+
+    // Kindred always enters from the OPPOSITE side of the interrupted champion:
+    // Karthus (left) -> Kindred right; Kalista (right) -> Kindred left;
+    // Viego (left, or right during Morde Surge) -> Kindred opposite; normal -> right.
+    var kindredFromLeft = interrupted === 'kalista' || (interrupted === 'viego' && mordeActive);
+
+    // 1) Launch the fake-out encounter first so the rival champion appears normally
+    if (interrupted === 'karthus') {
+      this.startKarthusRequiem(data);
+    } else if (interrupted === 'viego') {
+      this.startViegoDomination(data);
+    } else if (interrupted === 'kalista') {
+      var now = Date.now();
+      this.startKalistaSave({
+        status: data.status || {
+          id: data.id || { key: String(data.targetName || 'target').toLowerCase(), display: data.targetName || 'Target' },
+          status: 'shielded',
+          record: {
+            key: (data.id && data.id.key) || 'target',
+            riotId: data.targetName || 'Target',
+            region: data.region || 'euw',
+            reapedAt: now,
+            protectedAt: now,
+            shieldUntil: now + 12 * 3600000,
+            shieldType: 'kalista',
+            protectedBy: 'kalista',
+            reapCount: 0,
+            lastCrime: data.offense || '',
+            lastRitual: (data.ritual && data.ritual.id) || 'lantern',
+          },
+          remainingMs: 12 * 3600000,
+        },
+        ritual: data.ritual || ns.getRitualMeta('lantern'),
+        offense: data.offense || '',
+        tilt: data.tilt,
+        quip: '',
+        viewerKey: null,
+      });
+    } else {
+      this.start(data);
+    }
+
+    // Cancel the fake-out's completion & Viego's explosion so Kindred hijacks mid-ritual
+    if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; }
+    if (this.viegoBlastTimerId) { clearTimeout(this.viegoBlastTimerId); this.viegoBlastTimerId = null; }
+
+    var pickedNote = pickRandom(cfg.ritualNotes, 'A pale arrow pierces the Black Mist \u2014 Lamb\u2019s Respite overrides the harvest...');
+    var deniedLabels = cfg.deniedLabels || {};
+    var bannerText = deniedLabels[interrupted] || 'LAMB\u2019S RESPITE \u2014 HARVEST DENIED (+0 SOULS)';
+    var kindredIcon = ns.getRitualIconSvg ? ns.getRitualIconSvg('kindred_respite', 20) : '';
+
+    // 2) Kindred enters from the opposite side
+    var isNormalTarget = interrupted === 'normal';
+    var tArrive = setTimeout(function () {
+      if (!self.overlay || !self.card) return;
+      self.phase = 'kindred_respite';
+      if (document.body) {
+        document.body.classList.remove('karthus-intervening', 'kalista-intervening', 'viego-intervening');
+        document.body.classList.add('kindred-intervening');
+      }
+      self.overlay.classList.remove(
+        'kindred-from-left',
+        'kindred-from-right',
+        'kindred-pose-draw',
+        'kindred-shot-active',
+        'kindred-victim-struck',
+        'kindred-target-card'
+      );
+      self.overlay.classList.add(kindredFromLeft ? 'kindred-from-left' : 'kindred-from-right');
+      if (isNormalTarget) self.overlay.classList.add('kindred-target-card');
+      self.overlay.classList.add('kindred-apparition-active');
+      self.overlay.setAttribute('aria-label', "Kindred's Lamb's Respite interrupts the harvest");
+    }, interruptDelay);
+
+    // 2b) Lamb pulls the bowstring back with her hand (rival champion still finishes speaking their partial line)
+    var tDraw = setTimeout(function () {
+      if (self.phase !== 'kindred_respite' || !self.overlay) return;
+      self.overlay.classList.add('kindred-pose-draw');
+      if (ns.audio && typeof ns.audio.playKindredDraw === 'function') ns.audio.playKindredDraw();
+    }, interruptDelay + 420);
+
+    // 3) Lamb releases the string (cuts off rival voice mid-sentence, fires arrow & Kindred speaks!)
+    var tShot = setTimeout(function () {
+      if (self.phase !== 'kindred_respite' || !self.overlay) return;
+      self.overlay.classList.add('kindred-shot-active');
+      if (ns.audio && typeof ns.audio.playKindredRespite === 'function') ns.audio.playKindredRespite(interrupted);
+      if (typeof data.onKindredShot === 'function') data.onKindredShot();
+      else if (self.callbacks.onKindredShot) self.callbacks.onKindredShot();
+    }, interruptDelay + 840);
+
+    // 4) Arrow strikes rival champion in-place (if any) & corrupts/assimilates the card into Kindred's palette
+    var tCorrupt = setTimeout(function () {
+      if (self.phase !== 'kindred_respite' || !self.overlay || !self.card) return;
+      if (!isNormalTarget) self.overlay.classList.add('kindred-victim-struck');
+      self.overlay.classList.add('ritual-kindred_respite');
+      self.overlay.style.setProperty('--ritual-accent', cfg.accent || '#f8fafc');
+      self.card.classList.add('stage-corrupt-kindred');
+
+      var eyebrow = self.card.querySelector('.plate-eyebrow');
+      if (eyebrow) eyebrow.innerHTML = kindredIcon + '<span>WILDCARD INTERVENTION \u2014 KINDRED</span>';
+      var progressLabel = self.card.querySelector('.progress-label');
+      if (progressLabel) progressLabel.textContent = pickedNote;
+
+      var corruptLayer = document.createElement('div');
+      corruptLayer.className = 'fx-layer fx-kindred-corrupt';
+      corruptLayer.setAttribute('aria-hidden', 'true');
+      corruptLayer.innerHTML =
+        '<div class="kindred-corrupt-surface"></div>' +
+        '<div class="kindred-corrupt-wipe"></div>' +
+        '<svg class="fx-svg" viewBox="0 0 600 360">' +
+        '  <path d="M610 55 Q460 72 345 24 T-10 42" class="kindred-corrupt-vein"/>' +
+        '  <path d="M610 305 Q460 288 345 336 T-10 318" class="kindred-corrupt-vein v2"/>' +
+        '  <circle cx="300" cy="180" r="112" class="kindred-respite-ring"/>' +
+        '  <circle cx="300" cy="180" r="88" class="kindred-respite-ring inner"/>' +
+        '</svg>' +
+        '<div class="kindred-corrupt-banner">' + ns.escapeHtml(bannerText) + '</div>';
+      self.card.appendChild(corruptLayer);
+    }, interruptDelay + 1040);
+
+    // 5) Resolve into Kindred's Lamb's Respite Denied (+0 Souls) screen
+    var tResolve = setTimeout(function () {
+      if (self.phase !== 'kindred_respite') return;
+      self.showKindredDenied(data, interrupted, bannerText);
+    }, interruptDelay + durationMs + 150);
+
+    this.kindredTimers.push(tArrive, tDraw, tShot, tCorrupt, tResolve);
+  };
+
+  ReapStageController.prototype.showKindredDenied = function (data, interrupted, bannerText) {
+    if (!this.overlay || !this.card) return;
+    var self = this;
+    var cfg = ns.KINDRED_EVENT || {};
+    var mode = interrupted === 'karthus' || interrupted === 'kalista' || interrupted === 'viego' ? interrupted : 'normal';
+    var quip =
+      (data && data.quip) ||
+      (ns.pickKindredQuip ? ns.pickKindredQuip(mode) : pickRandom(cfg.quips, 'Lamb\u2019s Respite denied this harvest (+0 Souls).'));
+    var targetName = (data && data.targetName) || 'Unknown Soul';
+    var offense = (data && data.offense) || '';
+    var safeName = ns.escapeHtml(targetName);
+    var crimeHtml = offense ? '<div class="plate-offense">Attempted Crime: ' + ns.escapeHtml(offense) + '</div>' : '';
+    var kindredIcon = ns.getRitualIconSvg ? ns.getRitualIconSvg('kindred_respite', 20) : '';
+    var regionId = (data && data.region) || null;
+    var regionMeta = regionId && ns.getRegion ? ns.getRegion(regionId) : null;
+    var regionTag = regionMeta ? ' [' + regionMeta.label + ']' : '';
+    var verdictText = bannerText || 'HARVEST DENIED BY LAMB\u2019S RESPITE';
+
+    var receiptSuffix =
+      mode === 'karthus'
+        ? 'sniped Karthus\u2019s Requiem (+3 Souls denied)'
+        : mode === 'kalista'
+          ? 'shattered Kalista\u2019s 12h Oathsworn Ward'
+          : mode === 'viego'
+            ? 'ended Viego\u2019s Ruined King Mode'
+            : 'spared their soul with Lamb\u2019s Respite';
+
+    this.clearAllTimers();
+    this.phase = 'kindred_denied';
+    this.currentShield = null;
+    this.syncDoubleCrown(false);
+
+    this.currentReap = {
+      targetName: targetName,
+      offense: offense || 'Unspoken transgression',
+      ritual: Object.assign({}, ns.getRitualMeta('kindred_respite'), {
+        accent: '#f8fafc',
+        verdict: verdictText,
+        calmQuote: quip,
+      }),
+      verdict: verdictText,
+      calmQuote: quip,
+      tilt: (data && data.tilt) || (ns.getTiltMeta ? ns.getTiltMeta(5) : { level: 5, label: 'Tilted', tier: 'mid' }),
+      region: regionId,
+      reaperRiotId: (data && data.reaperRiotId) || null,
+      bonusSouls: 0,
+      timestamp: (data && data.timestamp) || Date.now(),
+      receiptText:
+        'Kindred intervened on ' +
+        targetName +
+        regionTag +
+        ' and ' +
+        receiptSuffix +
+        ' (+0 Souls, hourly quota still spent) \u2014 ' +
+        (ns.SITE_URL || 'https://soulharvesting.pages.dev'),
+    };
+
+    var shareHtml = this.buildShareActionsHtml();
+
+    this.overlay.className = 'reap-overlay ritual-kindred_respite phase-calm';
+    this.overlay.style.setProperty('--ritual-accent', cfg.accent || '#f8fafc');
+    this.overlay.setAttribute('aria-label', "Harvest denied by Kindred's Lamb's Respite");
+    this.card.className = 'reap-stage-card kindred-denied-card';
+
+    this.card.innerHTML =
+      '<div class="reap-target-plate">' +
+      '  <div class="plate-eyebrow">' + kindredIcon + '<span>LAMB\u2019S RESPITE \u2014 KINDRED</span></div>' +
+      '  <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
+      '</div>' +
+      '<div class="kindred-denied-banner">' +
+      '  <span class="kindred-denied-badge">WILDCARD INTERVENTION &middot; +0 SOULS</span>' +
+      '  <p class="kindred-denied-title">' + ns.escapeHtml(verdictText) + '</p>' +
+      '</div>' +
+      '<div class="calm-panel">' +
+      '  <p class="calm-quote">&ldquo;' + ns.escapeHtml(quip) + '&rdquo;</p>' +
+      '  <p class="kindred-quota-note"><strong>+0 Souls</strong> harvested &middot; Your hourly harvest quota was still spent (+1).</p>' +
+      '  <div class="calm-actions">' +
+      '    <button type="button" id="kindred-reap-another" class="btn-primary">' + CYCLE_ICON_SVG + '<span>Reap Another</span></button>' +
+      '    <button type="button" id="kindred-return-btn" class="btn-ghost">Return to Sanctum</button>' +
+      '  </div>' +
+      shareHtml +
+      '</div>';
+
+    var anotherBtn = document.getElementById('kindred-reap-another');
+    var returnBtn = document.getElementById('kindred-return-btn');
+    if (anotherBtn) {
+      anotherBtn.focus();
+      anotherBtn.addEventListener('click', function () {
+        self.close();
+        if (self.callbacks.onReapAnother) self.callbacks.onReapAnother();
+      });
+    }
+    if (returnBtn) returnBtn.addEventListener('click', function () { self.close(); });
+    this.bindShareButtons();
   };
 
   /* ---- Soul Shielded Countdown Screen ---- */

@@ -44,8 +44,15 @@
   width: min(94vw, 1360px);
   transform-origin: 75% 88%;
   transform: translate3d(38%, 5%, 0) rotate(3.2deg) scale(1.06);
+}
+
+.kalista-apparition-art {
+  width: 100%;
+  height: 100%;
   background-image: url('../img/champions/kalista-cutout.png?v=20261213v2');
+  background-size: contain;
   background-position: right bottom;
+  background-repeat: no-repeat;
   filter:
     brightness(0.84)
     contrast(1.12)
@@ -54,6 +61,7 @@
     drop-shadow(0 0 84px rgba(6, 40, 48, 0.82));
   -webkit-mask-image: radial-gradient(ellipse 84% 88% at 62% 46%, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.18) 82%, transparent 100%);
   mask-image: radial-gradient(ellipse 84% 88% at 62% 46%, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.18) 82%, transparent 100%);
+  transition: opacity 0.65s ease-out, filter 0.45s ease-out, transform 0.65s ease-out;
 }
 
 .reap-overlay.kalista-apparition-active .kalista-apparition {
@@ -278,8 +286,15 @@
   width: min(92vw, 1320px);
   transform-origin: 25% 88%;
   transform: translate3d(-48%, 4%, 0) rotate(-3.2deg) scale(1.04);
+}
+
+.karthus-apparition-art {
+  width: 100%;
+  height: 100%;
   background-image: url('../img/champions/karthus-cutout.png?v=20261213v2');
+  background-size: contain;
   background-position: left bottom;
+  background-repeat: no-repeat;
   filter:
     brightness(0.84)
     contrast(1.16)
@@ -288,6 +303,7 @@
     drop-shadow(0 0 88px rgba(6, 46, 26, 0.92));
   -webkit-mask-image: radial-gradient(ellipse 84% 88% at 38% 46%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.74) 52%, rgba(0, 0, 0, 0.18) 82%, transparent 100%);
   mask-image: radial-gradient(ellipse 84% 88% at 38% 46%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.74) 52%, rgba(0, 0, 0, 0.18) 82%, transparent 100%);
+  transition: opacity 0.65s ease-out, filter 0.45s ease-out, transform 0.65s ease-out;
 }
 
 .reap-overlay.karthus-apparition-active .karthus-apparition {
@@ -564,6 +580,7 @@
     drop-shadow(0 0 84px rgba(1, 6, 8, 0.98));
   -webkit-mask-image: linear-gradient(0deg, rgba(0, 0, 0, 0.65) 0%, #000 14%, #000 100%);
   mask-image: linear-gradient(0deg, rgba(0, 0, 0, 0.65) 0%, #000 14%, #000 100%);
+  transition: opacity 0.65s ease-out, filter 0.45s ease-out, transform 0.65s ease-out;
 }
 
 .reap-overlay.viego-apparition-active .viego-apparition {
@@ -962,4 +979,660 @@ body.morde-event-active .reap-overlay.viego-apparition-active .viego-apparition 
   30% { transform: scale(1.06); filter: drop-shadow(0 0 24px rgba(47, 168, 137, 0.92)); }
   65% { transform: scale(0.96); filter: drop-shadow(0 0 16px rgba(13, 107, 84, 0.8)); }
   100% { transform: scale(0.98); filter: drop-shadow(0 0 12px rgba(13, 107, 84, 0.55)); }
+}
+
+/* ================================================================
+ * 4) Kindred — Lamb's Respite (Opposite-Side Shot & Card Assimilation)
+ * ================================================================ */
+.kindred-apparition {
+  position: fixed;
+  right: clamp(-140px, -6vw, -24px);
+  bottom: 10vh;
+  width: clamp(720px, 66vw, 1180px);
+  aspect-ratio: 1131 / 850;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 76% 88%;
+  transform: translate3d(48%, 5%, 0) rotate(2.5deg) scale(1.04);
+}
+
+.kindred-apparition-art {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 50%;
+  transform: scaleX(-1);
+  filter:
+    brightness(0.98)
+    contrast(1.1)
+    saturate(1.15)
+    drop-shadow(0 0 16px rgba(248, 250, 252, 0.34))
+    drop-shadow(0 0 34px rgba(56, 189, 248, 0.42));
+}
+
+/* 3-Frame Pixel-Aligned Bow Animation: Pre-Draw -> Full Draw -> Arrow Released */
+.kindred-pose-layer {
+  position: absolute;
+  inset: 0;
+  background-size: 86% auto;
+  background-position: 50% 96%;
+  background-repeat: no-repeat;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.kindred-pose-layer.pose-ready {
+  background-image: url('../img/champions/kindred-ready.png?v=20261213v4');
+  opacity: 1;
+  transition: opacity 0.18s ease-out;
+}
+
+.kindred-pose-layer.pose-draw {
+  background-image: url('../img/champions/kindred-cutout.png?v=20261213v4');
+  transition: opacity 0.2s ease-out;
+}
+
+.kindred-pose-layer.pose-shot {
+  background-image: url('../img/champions/kindred-shot.png?v=20261213v4');
+  transition: opacity 0.06s ease-out;
+}
+
+.reap-overlay.kindred-pose-draw .kindred-pose-layer.pose-ready {
+  opacity: 0;
+}
+
+.reap-overlay.kindred-pose-draw .kindred-pose-layer.pose-draw {
+  opacity: 1;
+}
+
+.reap-overlay.kindred-shot-active .kindred-pose-layer.pose-ready,
+.reap-overlay.kindred-shot-active .kindred-pose-layer.pose-draw {
+  opacity: 0;
+  transition: opacity 0.05s ease-out;
+}
+
+.reap-overlay.kindred-shot-active .kindred-pose-layer.pose-shot {
+  opacity: 1;
+}
+
+/* Charging white + electric-blue flare aligned to Lamb's drawn arrowhead */
+.kindred-arrow-flare {
+  position: absolute;
+  left: 66%;
+  top: 56%;
+  width: 110px;
+  height: 110px;
+  margin: -55px 0 0 -55px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.98) 0%, rgba(125, 211, 252, 0.72) 32%, rgba(0, 212, 255, 0.28) 60%, transparent 100%);
+  mix-blend-mode: screen;
+}
+
+.reap-overlay.kindred-pose-draw .kindred-arrow-flare {
+  animation: kindredArrowFlareCharge 0.85s ease-out forwards;
+}
+
+.reap-overlay.kindred-from-left .kindred-apparition {
+  right: auto;
+  left: clamp(-140px, -6vw, -24px);
+  transform-origin: 24% 88%;
+  transform: translate3d(-48%, 5%, 0) rotate(-2.5deg) scale(1.04);
+}
+
+.reap-overlay.kindred-from-left .kindred-apparition-art {
+  transform: scaleX(1);
+}
+
+.reap-overlay.kindred-apparition-active .kindred-apparition {
+  will-change: transform, opacity;
+  animation: kindredEnterRight 4.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+.reap-overlay.kindred-apparition-active.kindred-from-left .kindred-apparition {
+  animation: kindredEnterLeft 4.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* Spectral White + Electric Blue Arrow Volley */
+.kindred-volley {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+}
+
+.kindred-arrow-card-group {
+  display: none;
+}
+
+.reap-overlay.kindred-target-card .kindred-arrow-rival-group {
+  display: none;
+}
+
+.reap-overlay.kindred-target-card .kindred-arrow-card-group {
+  display: block;
+}
+
+.reap-overlay.kindred-from-left .kindred-volley {
+  transform: scaleX(-1);
+}
+
+.reap-overlay.kindred-shot-active .kindred-volley {
+  opacity: 1;
+}
+
+.kindred-arrow-halo {
+  fill: none;
+  stroke: url(#kindredArrowHalo);
+  stroke-width: 24;
+  stroke-linecap: round;
+  stroke-dasharray: 700;
+  stroke-dashoffset: 700;
+  opacity: 0;
+}
+
+.kindred-arrow-core {
+  fill: none;
+  stroke: url(#kindredArrowCore);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 700;
+  stroke-dashoffset: 700;
+  opacity: 0;
+}
+
+.kindred-arrow-wisp {
+  fill: none;
+  stroke: #7dd3fc;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 760;
+  stroke-dashoffset: 760;
+  opacity: 0;
+}
+
+.kindred-arrow-wisp.w2 {
+  stroke: #f8fafc;
+  stroke-width: 2;
+}
+
+.kindred-arrow-card-group .kindred-arrow-halo,
+.kindred-arrow-card-group .kindred-arrow-core {
+  stroke-dasharray: 210;
+  stroke-dashoffset: 210;
+}
+
+.kindred-arrow-card-group .kindred-arrow-wisp {
+  stroke-dasharray: 250;
+  stroke-dashoffset: 250;
+}
+
+.kindred-arrow-head {
+  fill: #ffffff;
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.95));
+  opacity: 0;
+  transform: translate(690px, 55px) rotate(4.5deg) scale(0.8);
+  transform-origin: 215px 450px;
+}
+
+.kindred-arrow-head.card-head {
+  transform: translate(185px, 55px) rotate(16.5deg) scale(0.8);
+  transform-origin: 720px 450px;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-rival-group .kindred-arrow-halo {
+  animation: kindredArrowStreak 0.62s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-rival-group .kindred-arrow-core {
+  animation: kindredArrowStreak 0.56s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-rival-group .kindred-arrow-wisp.w1 {
+  animation: kindredWispStreak 0.66s cubic-bezier(0.2, 0.85, 0.3, 1) 0.02s forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-rival-group .kindred-arrow-wisp.w2 {
+  animation: kindredWispStreak 0.66s cubic-bezier(0.2, 0.85, 0.3, 1) 0.05s forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-card-group .kindred-arrow-halo {
+  animation: kindredCardArrowStreak 0.54s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-card-group .kindred-arrow-core {
+  animation: kindredCardArrowStreak 0.48s cubic-bezier(0.2, 0.85, 0.3, 1) forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-card-group .kindred-arrow-wisp.w1 {
+  animation: kindredCardWispStreak 0.58s cubic-bezier(0.2, 0.85, 0.3, 1) 0.02s forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-card-group .kindred-arrow-wisp.w2 {
+  animation: kindredCardWispStreak 0.58s cubic-bezier(0.2, 0.85, 0.3, 1) 0.05s forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-head {
+  animation: kindredArrowHeadFly 0.48s cubic-bezier(0.18, 0.88, 0.28, 1) forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-arrow-head.card-head {
+  animation: kindredCardHeadFly 0.42s cubic-bezier(0.18, 0.88, 0.28, 1) forwards;
+}
+
+.kindred-impact-orb,
+.kindred-impact-ring {
+  transform-origin: 215px 450px;
+  opacity: 0;
+}
+
+.kindred-arrow-card-group .kindred-impact-orb,
+.kindred-arrow-card-group .kindred-impact-ring {
+  transform-origin: 720px 450px;
+}
+
+.kindred-impact-ring {
+  fill: none;
+  stroke: #e0f2fe;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.95));
+}
+
+.kindred-impact-ring.r2 {
+  stroke: #38bdf8;
+  stroke-width: 2.2;
+}
+
+.reap-overlay.kindred-shot-active .kindred-impact-orb {
+  animation: kindredImpactBurstAnim 0.68s ease-out 0.16s forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-impact-ring {
+  animation: kindredImpactRingAnim 0.72s ease-out 0.16s forwards;
+}
+
+.reap-overlay.kindred-shot-active .kindred-impact-ring.r2 {
+  animation: kindredImpactRingAnim 0.78s ease-out 0.24s forwards;
+}
+
+.kindred-respite-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 68% 54% at 50% 50%, rgba(255, 255, 255, 0.48) 0%, rgba(125, 211, 252, 0.28) 36%, rgba(14, 165, 233, 0.1) 66%, transparent 100%);
+  mix-blend-mode: screen;
+}
+
+.reap-overlay.kindred-shot-active .kindred-respite-flash {
+  animation: kindredScreenFlash 0.68s ease-out 0.15s forwards;
+}
+
+/* Rival Champion Struck & Dissolves In-Place (Zero Sprite Jump — Outer Lifecycle Untouched) */
+.reap-overlay.karthus-apparition-active.kindred-victim-struck .karthus-apparition-art,
+.reap-overlay.kalista-apparition-active.kindred-victim-struck .kalista-apparition-art {
+  opacity: 0;
+  transform: scale(0.94);
+  filter:
+    brightness(2.6)
+    saturate(0.18)
+    blur(5px)
+    drop-shadow(0 0 34px rgba(125, 211, 252, 0.9));
+}
+
+.reap-overlay.viego-apparition-active.kindred-victim-struck .viego-apparition-art {
+  opacity: 0;
+  transform: scaleX(-0.94) scaleY(0.94);
+  filter:
+    brightness(2.6)
+    saturate(0.18)
+    blur(5px)
+    drop-shadow(0 0 34px rgba(125, 211, 252, 0.9));
+}
+
+body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-struck .viego-apparition-art {
+  transform: scale(0.94);
+}
+
+.reap-overlay.kindred-victim-struck .karthus-sky-beam,
+.reap-overlay.kindred-victim-struck .kalista-page-swirl,
+.reap-overlay.kindred-victim-struck .viego-page-swirl,
+.reap-overlay.kindred-victim-struck .viego-merge-core,
+.reap-overlay.kindred-victim-struck .viego-explosion-flash,
+.reap-overlay.kindred-victim-struck .viego-explosion-burst {
+  opacity: 0;
+  transition: opacity 0.26s ease-out;
+}
+
+/* Card Corruption / Assimilation — Smooth Clip-Path Palette Sweep (No Abrupt Color Snap) */
+.reap-stage-card.stage-corrupt-kindred {
+  border-color: rgba(248, 250, 252, 0.86);
+  box-shadow:
+    0 0 58px rgba(56, 189, 248, 0.42),
+    0 0 96px rgba(248, 250, 252, 0.22),
+    inset 0 0 40px rgba(125, 211, 252, 0.18);
+  transition:
+    border-color 0.68s ease-out,
+    box-shadow 0.68s ease-out;
+  animation: kindredCardCorruptShake 0.48s ease-out;
+}
+
+.reap-stage-card.stage-corrupt-kindred .fx-layer:not(.fx-kindred-corrupt) {
+  opacity: 0;
+  transition: opacity 0.42s ease-out;
+}
+
+.reap-stage-card.stage-corrupt-kindred .ritual-progress {
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+}
+
+.fx-kindred-corrupt {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.kindred-corrupt-surface {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 82% 62% at 50% 22%, rgba(248, 250, 252, 0.2) 0%, rgba(56, 189, 248, 0.16) 38%, rgba(8, 17, 32, 0.94) 82%),
+    linear-gradient(180deg, rgba(12, 24, 44, 0.96) 0%, rgba(5, 10, 20, 0.98) 100%);
+  animation: kindredSurfaceAssimilateFromRight 0.74s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reap-overlay.kindred-from-left .kindred-corrupt-surface {
+  animation: kindredSurfaceAssimilateFromLeft 0.74s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kindred-corrupt-wipe {
+  position: absolute;
+  inset: -10%;
+  background: linear-gradient(
+    90deg,
+    rgba(248, 250, 252, 0) 0%,
+    rgba(56, 189, 248, 0.56) 34%,
+    rgba(255, 255, 255, 0.98) 50%,
+    rgba(125, 211, 252, 0.56) 66%,
+    rgba(248, 250, 252, 0) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: kindredCorruptWipeFromRight 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reap-overlay.kindred-from-left .kindred-corrupt-wipe {
+  animation: kindredCorruptWipeFromLeft 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kindred-respite-ring {
+  fill: rgba(248, 250, 252, 0.04);
+  stroke: rgba(248, 250, 252, 0.88);
+  stroke-width: 2;
+  transform-origin: 300px 180px;
+  opacity: 0;
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.82));
+  animation: kindredSigilExpand 1.15s ease-out 0.16s forwards;
+}
+
+.kindred-respite-ring.inner {
+  fill: none;
+  stroke: rgba(56, 189, 248, 0.82);
+  stroke-width: 1.5;
+  stroke-dasharray: 12 8;
+  animation: kindredSigilSpin 4.8s linear 0.2s infinite;
+}
+
+.kindred-corrupt-vein {
+  fill: none;
+  stroke: #bae6fd;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.82));
+  animation: kindredVeinCreep 0.95s ease-out 0.14s forwards;
+}
+
+.kindred-corrupt-vein.v2 {
+  stroke: #ffffff;
+  stroke-width: 1.4;
+  animation-delay: 0.22s;
+}
+
+.kindred-corrupt-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%) scale(0.88);
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(248, 250, 252, 0.78);
+  background: rgba(8, 18, 36, 0.92);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.45), inset 0 0 10px rgba(248, 250, 252, 0.16);
+  animation: kindredBannerSlam 0.52s ease-out 0.3s forwards;
+}
+
+.reap-overlay.ritual-kindred_respite .plate-eyebrow,
+.reap-stage-card.stage-corrupt-kindred .plate-eyebrow {
+  background: rgba(248, 250, 252, 0.16);
+  border-color: rgba(125, 211, 252, 0.78);
+  color: #f8fafc;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.36);
+  transition: background 0.55s ease, border-color 0.55s ease, color 0.55s ease;
+}
+
+.reap-stage-card.stage-corrupt-kindred .plate-summoner {
+  color: #f8fafc;
+  text-shadow: 0 0 22px rgba(125, 211, 252, 0.78), 0 0 8px rgba(255, 255, 255, 0.5);
+  transition: color 0.55s ease, text-shadow 0.55s ease;
+}
+
+.reap-stage-card.stage-corrupt-kindred .progress-fill {
+  background: linear-gradient(90deg, #38bdf8, #e0f2fe, #ffffff);
+  box-shadow: 0 0 16px rgba(125, 211, 252, 0.85);
+}
+
+/* Kindred Resolution Card */
+.kindred-denied-card {
+  border-color: rgba(248, 250, 252, 0.72);
+  background:
+    radial-gradient(ellipse 80% 56% at 50% 16%, rgba(248, 250, 252, 0.16), rgba(56, 189, 248, 0.12) 42%, rgba(7, 14, 28, 0.96) 84%),
+    linear-gradient(180deg, rgba(10, 20, 38, 0.96), rgba(5, 9, 18, 0.98));
+  box-shadow: 0 0 58px rgba(56, 189, 248, 0.32), inset 0 0 36px rgba(248, 250, 252, 0.1);
+}
+
+.kindred-denied-banner {
+  margin: 0 auto 14px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(125, 211, 252, 0.62);
+  background: rgba(56, 189, 248, 0.12);
+  text-align: center;
+  max-width: 430px;
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.2);
+}
+
+.kindred-denied-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #7dd3fc;
+  margin-bottom: 4px;
+}
+
+.kindred-denied-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f8fafc;
+}
+
+.kindred-quota-note {
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  color: #bae6fd;
+}
+
+/* Kindred Keyframes — Silky Glide-In, Shot Recoil & Smooth Continuous Fade-Out Retreat */
+@keyframes kindredEnterRight {
+  0% { opacity: 0; transform: translate3d(44%, 4%, 0) rotate(2.2deg) scale(1.03); }
+  17% { opacity: 0.96; transform: translate3d(-1.2%, -1.4%, 0) rotate(-1deg) scale(1.01); }
+  25% { opacity: 1; transform: translate3d(-3.6%, -0.4%, 0) rotate(-1.6deg) scale(1.02); }
+  66% { opacity: 0.94; transform: translate3d(0.4%, -1.2%, 0) rotate(0.4deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(38%, 4%, 0) rotate(2.4deg) scale(1.03); }
+}
+
+@keyframes kindredEnterLeft {
+  0% { opacity: 0; transform: translate3d(-44%, 4%, 0) rotate(-2.2deg) scale(1.03); }
+  17% { opacity: 0.96; transform: translate3d(1.2%, -1.4%, 0) rotate(1deg) scale(1.01); }
+  25% { opacity: 1; transform: translate3d(3.6%, -0.4%, 0) rotate(1.6deg) scale(1.02); }
+  66% { opacity: 0.94; transform: translate3d(-0.4%, -1.2%, 0) rotate(-0.4deg) scale(1); }
+  100% { opacity: 0; transform: translate3d(-38%, 4%, 0) rotate(-2.4deg) scale(1.03); }
+}
+
+@keyframes kindredArrowFlareCharge {
+  0% { opacity: 0; transform: scale(0.25); }
+  48% { opacity: 0.95; transform: scale(1.18); }
+  66% { opacity: 1; transform: scale(1.55); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+
+@keyframes kindredArrowStreak {
+  0% { stroke-dashoffset: 700; opacity: 0; }
+  14% { opacity: 1; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -700; opacity: 0; }
+}
+
+@keyframes kindredWispStreak {
+  0% { stroke-dashoffset: 760; opacity: 0; }
+  16% { opacity: 0.9; }
+  54% { stroke-dashoffset: 0; opacity: 0.72; }
+  100% { stroke-dashoffset: -760; opacity: 0; }
+}
+
+@keyframes kindredCardArrowStreak {
+  0% { stroke-dashoffset: 210; opacity: 0; }
+  14% { opacity: 1; }
+  50% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -210; opacity: 0; }
+}
+
+@keyframes kindredCardWispStreak {
+  0% { stroke-dashoffset: 250; opacity: 0; }
+  16% { opacity: 0.9; }
+  54% { stroke-dashoffset: 0; opacity: 0.72; }
+  100% { stroke-dashoffset: -250; opacity: 0; }
+}
+
+@keyframes kindredArrowHeadFly {
+  0% { opacity: 0; transform: translate(690px, 55px) rotate(4.5deg) scale(0.75); }
+  12% { opacity: 1; }
+  52% { opacity: 1; transform: translate(0px, 0px) rotate(4.5deg) scale(1.12); }
+  100% { opacity: 0; transform: translate(-55px, -4px) rotate(4.5deg) scale(0.6); }
+}
+
+@keyframes kindredCardHeadFly {
+  0% { opacity: 0; transform: translate(185px, 55px) rotate(16.5deg) scale(0.75); }
+  14% { opacity: 1; }
+  52% { opacity: 1; transform: translate(0px, 0px) rotate(16.5deg) scale(1.1); }
+  100% { opacity: 0; transform: translate(-36px, -11px) rotate(16.5deg) scale(0.6); }
+}
+
+@keyframes kindredImpactBurstAnim {
+  0% { opacity: 0; transform: scale(0.18); }
+  24% { opacity: 0.94; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.68); }
+}
+
+@keyframes kindredImpactRingAnim {
+  0% { opacity: 0; transform: scale(0.24); stroke-width: 5.5; }
+  26% { opacity: 0.9; }
+  100% { opacity: 0; transform: scale(2.6); stroke-width: 1; }
+}
+
+@keyframes kindredScreenFlash {
+  0% { opacity: 0; }
+  20% { opacity: 0.72; }
+  100% { opacity: 0; }
+}
+
+@keyframes kindredCardCorruptShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  22% { transform: translate3d(-7px, 2px, 0) scale(1.014); }
+  48% { transform: translate3d(5px, -2px, 0) scale(0.996); }
+  74% { transform: translate3d(-2px, 1px, 0); }
+}
+
+@keyframes kindredSurfaceAssimilateFromRight {
+  0% { clip-path: inset(0 0 0 100%); }
+  100% { clip-path: inset(0 0 0 0%); }
+}
+
+@keyframes kindredSurfaceAssimilateFromLeft {
+  0% { clip-path: inset(0 100% 0 0); }
+  100% { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes kindredCorruptWipeFromRight {
+  0% { opacity: 0; transform: translateX(92%) skewX(-14deg); }
+  18% { opacity: 0.95; }
+  70% { opacity: 0.82; }
+  100% { opacity: 0; transform: translateX(-105%) skewX(-14deg); }
+}
+
+@keyframes kindredCorruptWipeFromLeft {
+  0% { opacity: 0; transform: translateX(-92%) skewX(14deg); }
+  18% { opacity: 0.95; }
+  70% { opacity: 0.82; }
+  100% { opacity: 0; transform: translateX(105%) skewX(14deg); }
+}
+
+@keyframes kindredSigilExpand {
+  0% { opacity: 0; transform: scale(0.4); }
+  34% { opacity: 0.85; transform: scale(1.03); }
+  100% { opacity: 0.58; transform: scale(1); }
+}
+
+@keyframes kindredSigilSpin {
+  0% { opacity: 0.64; transform: rotate(0deg); }
+  100% { opacity: 0.64; transform: rotate(360deg); }
+}
+
+@keyframes kindredVeinCreep {
+  0% { stroke-dashoffset: 340; opacity: 0; }
+  24% { opacity: 0.86; }
+  78% { stroke-dashoffset: 0; opacity: 0.62; }
+  100% { stroke-dashoffset: 0; opacity: 0.3; }
+}
+
+@keyframes kindredBannerSlam {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.84); }
+  40% { opacity: 1; transform: translateX(-50%) scale(1.04); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); }
 }

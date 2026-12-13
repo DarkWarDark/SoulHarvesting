@@ -33,6 +33,7 @@
     this.whisperEl = document.getElementById('lantern-whisper');
 
     this.pokeCount = 0;
+    this.kindredPokeCount = 0;
     this.pokeDir = 1;
     this.pokeAnimTimerId = null;
     this.whisperTimerId = null;
@@ -73,6 +74,7 @@
   LanternController.prototype.handlePoke = function () {
     var self = this;
     var isMordeEvent = Boolean(document.body && document.body.classList.contains('morde-event-active'));
+    var isKindredGaze = Boolean(!isMordeEvent && document.body && document.body.classList.contains('kindred-gaze-active'));
     if (ns.audio && typeof ns.audio.playLanternPoke === 'function') ns.audio.playLanternPoke();
 
     var milestoneQuote = null;
@@ -80,7 +82,16 @@
       if (ns.audio && typeof ns.audio.playMordeLanternClick === 'function') {
         milestoneQuote = ns.audio.playMordeLanternClick();
       }
+    } else if (isKindredGaze) {
+      this.kindredPokeCount += 1;
+      if (this.kindredPokeCount >= 6) {
+        this.kindredPokeCount = 0;
+        if (ns.audio && typeof ns.audio.playKindredGazeLantern === 'function') {
+          milestoneQuote = ns.audio.playKindredGazeLantern();
+        }
+      }
     } else {
+      this.kindredPokeCount = 0;
       this.pokeCount += 1;
       var count = this.pokeCount;
       var triggerAt = ns.LANTERN_POKE_TRIGGER || 23;

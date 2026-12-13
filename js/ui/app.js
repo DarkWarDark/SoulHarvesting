@@ -175,9 +175,12 @@
     function syncLantern() {
       var ritual = getSelectedRitual();
       var viegoActive = Boolean(eventsHud && eventsHud.isViegoModeActive());
+      var kindredGaze = Boolean(!viegoActive && eventsHud && eventsHud.isKindredGazeActive && eventsHud.isKindredGazeActive());
       var effectiveAccent = viegoActive
         ? (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#0d6b54'
-        : ritual.accent;
+        : kindredGaze
+          ? '#93c5fd'
+          : ritual.accent;
       document.documentElement.style.setProperty('--ritual-accent', effectiveAccent);
       mistCanvas.setAccent(effectiveAccent);
       lantern.update({
@@ -441,7 +444,43 @@
         .then(function (attempt) {
           eventsHud.renderHourlyQuota();
           if (!attempt.ok) {
-            if (attempt.reason === 'kalista_saved') {
+            if (attempt.reason === 'kindred_denied') {
+              if (shield.getStoreMode() !== 'remote' && activeProfile) {
+                profile.handleUnlockedAchievements(
+                  [],
+                  null,
+                  Object.assign({}, activeProfile.stats || {}, { kindredWitnessed: true })
+                );
+              } else if (attempt.stats || attempt.bonuses) {
+                profile.handleUnlockedAchievements([], attempt.bonuses, attempt.stats);
+              }
+              var interrupted = attempt.kindredInterrupted || 'normal';
+              if (interrupted === 'karthus') {
+                ns.audio.playKarthusRequiem();
+                mistCanvas.triggerBurst('karthus_requiem');
+              } else if (interrupted === 'kalista') {
+                ns.audio.playKalistaFatesCall();
+                mistCanvas.triggerBurst('kalista_save');
+              } else if (interrupted === 'viego') {
+                ns.audio.playViegoDomination();
+                mistCanvas.triggerBurst('viego_domination');
+              } else {
+                ns.audio.playRitual(ritualObj.id, state.tiltValue, {});
+                mistCanvas.triggerBurst(ritualObj.id);
+              }
+              eventsHud.syncViegoPresence();
+              mistFeed.push({ region: region, ritualId: 'kindred_respite', crime: "Denied by Kindred's Respite (+0)" });
+              reapStage.startKindredRespite({
+                interrupted: interrupted,
+                targetName: (attempt.record && attempt.record.riotId) || rawTarget.trim(),
+                offense: cleanOffense,
+                ritual: ritualObj,
+                region: region,
+                tilt: ns.getTiltMeta(state.tiltValue),
+                onKindredShot: function () { mistCanvas.triggerBurst('kindred_respite'); },
+              });
+              syncLantern();
+            } else if (attempt.reason === 'kalista_saved') {
               if (shield.getStoreMode() !== 'remote') {
                 evaluateLocalAchievements({ kalistaSaved: true });
               } else if ((Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length) || attempt.stats) {
