@@ -54,8 +54,77 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
   });
 }
 
+export function createD1Store(db, fallbackKv = null) {
+  return {
+    async get(key) {
+      const k = String(key || '');
+      if (!k) return null;
+      const now = Date.now();
+      const row = await db
+        .prepare('SELECT value, expires_at FROM kv_store WHERE key = ?')
+        .bind(k)
+        .first();
+      if (row) {
+        if (typeof row.expires_at === 'number' && row.expires_at > 0 && row.expires_at <= now) {
+          db.prepare('DELETE FROM kv_store WHERE key = ?').bind(k).run().catch(() => {});
+          return null;
+        }
+        return row.value;
+      }
+      // Seamless one-time read-through backfill from legacy SOUL_KV if still bound
+      if (fallbackKv && typeof fallbackKv.get === 'function') {
+        try {
+          const legacyVal = await fallbackKv.get(k);
+          if (legacyVal !== null && legacyVal !== undefined) {
+            await db
+              .prepare(
+                'INSERT INTO kv_store (key, value, expires_at) VALUES (?, ?, NULL) ' +
+                  'ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+              )
+              .bind(k, String(legacyVal))
+              .run();
+            return legacyVal;
+          }
+        } catch (_err) {
+          // ignore legacy KV errors
+        }
+      }
+      return null;
+    },
+
+    async put(key, value, opts = {}) {
+      const k = String(key || '');
+      if (!k) return;
+      const ttlSec =
+        opts && typeof opts.expirationTtl === 'number' && opts.expirationTtl > 0
+          ? Math.floor(opts.expirationTtl)
+          : 0;
+      const expiresAt = ttlSec > 0 ? Date.now() + ttlSec * 1000 : null;
+      await db
+        .prepare(
+          'INSERT INTO kv_store (key, value, expires_at) VALUES (?, ?, ?) ' +
+            'ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at'
+        )
+        .bind(k, String(value), expiresAt)
+        .run();
+    },
+
+    async delete(key) {
+      const k = String(key || '');
+      if (!k) return;
+      await db.prepare('DELETE FROM kv_store WHERE key = ?').bind(k).run();
+    },
+  };
+}
+
 export function getKv(env) {
-  return (env && (env.SOUL_KV || env.SOULS_KV)) || null;
+  if (!env) return null;
+  const legacyKv = env.SOUL_KV || env.SOULS_KV || null;
+  const d1 = env.SOUL_DB || null;
+  if (d1 && typeof d1.prepare === 'function') {
+    return createD1Store(d1, legacyKv);
+  }
+  return legacyKv;
 }
 
 export function kvUnavailableResponse(extra = {}) {
