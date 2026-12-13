@@ -54,16 +54,13 @@ If Riot approves a Developer Portal product later:
 
 ## Quick File Map (for Fast Navigation)
 - `index.html` — Page shell, SEO/JSON-LD, PWA manifest links, modals, and altar form.
-- `css/base.css` — Layout, top bar, volume pill, lantern, altar card, Mist Feed, and Mordekaiser aura.
-- `css/rituals.css` — Stage overlays, ritual animations, shielded modals, and rare encounter visuals.
-- `css/modals.css` — Vault, Profile, Ledger drawer, and Ko-fi Tribute modal styles.
-- `js/data.js` — Ritual definitions, shuffled copy decks, tilt tiers, regions, and event configs.
-- `js/soulStore.js` — `SOUL_KV` HTTP adapters + `localStorage` offline fallbacks (souls, daily, leaderboard, feed).
-- `js/soulShield.js` — Riot ID validation, League chat paste cleanup, rate limits, and cooldown enforcement.
-- `js/reapStage.js` — Full ritual playback, calm-down screen, shielded countdowns, and rare encounter stage.
-- `js/audio.js` — Procedural Web Audio SFX, master volume `GainNode`, and shuffled voiceline decks.
-- `js/mistCanvas.js` — Delta-time normalized background mist & burst particle engine.
-- `js/lantern.js` — Interactive SVG lantern, orbiting wisps, and 23-poke Easter egg.
-- `js/vault.js` / `js/profile.js` / `js/ledger.js` / `js/share.js` / `js/receiptCard.js` — Feature controllers & PNG export.
-- `js/app.js` — Main wiring, form events, URL params, Mist Feed, and audio controls.
-- `functions/` — Cloudflare Pages Functions (`_middleware.js`, `api/_shared.js`, `api/auth.js`, `api/souls.js`, `api/daily.js`, `api/leaderboard.js`, `api/feed.js`, `api/reaps.js`).
+- `css/tokens.css` — Design tokens, z-index layer scale, shared controls, focus, and reduced-motion rules.
+- `css/sanctum.css` — Sanctum layout, top bar, volume pill, lantern, altar card, Mist Feed, and typing FX.
+- `css/presences.css` — Ambient Mordekaiser & Viego presences, edge mist curtains, and Ruined King Mode theme.
+- `css/rituals.css` — Reap stage shell, 5 standard ritual FX, calm-down screen, self-reap popup, and shield countdown.
+- `css/encounters.css` — Rare boss encounters (Kalista, Karthus, Viego) and Ruined Echo signature seal.
+- `css/modals.css` — Ledger drawer, Sanctum Vault, Profile Account, and Ko-fi Tribute modal styles.
+- `js/core/` — `utils.js`, `data.js`, `soulStore.js`, `soulShield.js`, `share.js`.
+- `js/fx/` — `audio.js`, `mistCanvas.js`, `lantern.js`, `receiptCard.js`, `typingFx.js`.
+- `js/ui/` — `reapStage.js`, `ledger.js`, `profile.js`, `vault.js`, `mistFeed.js`, `eventsHud.js`, `devPreview.js`, `app.js`.
+- `functions/` — Cloudflare Pages Functions (`_middleware.js`, `api/_shared.js`, `api/auth.js`, `api/souls.js`, `api/souls/[key].js`, `api/daily.js`, `api/leaderboard.js`, `api/feed.js`, `api/reaps.js`).

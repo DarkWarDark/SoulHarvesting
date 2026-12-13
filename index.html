@@ -74,26 +74,34 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/base.css?v=20261213k" />
-    <link rel="stylesheet" href="./css/rituals.css?v=20261213k" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261212r" />
+    <link rel="stylesheet" href="./css/tokens.css?v=20261213v2" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261213v2" />
+    <link rel="stylesheet" href="./css/presences.css?v=20261213v2" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261213v2" />
+    <link rel="stylesheet" href="./css/encounters.css?v=20261213v2" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261213v2" />
   </head>
   <body>
+    <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
     <div class="app-shell">
-      <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
       <div class="morde-bg-glimpse" id="morde-sanctum-presence" aria-hidden="true">
         <div class="morde-presence-motion">
           <img
             id="morde-presence-img"
             class="morde-presence-img"
-            src="./img/champions/morde-cutout.png?v=20261213j"
+            data-src="./img/champions/morde-cutout.png?v=20261213v2"
             alt=""
           />
         </div>
       </div>
       <div class="viego-sanctum-presence" id="viego-sanctum-presence" aria-hidden="true">
         <div class="viego-presence-motion">
-          <img id="viego-presence-img" class="viego-presence-img" src="./img/champions/viego-cutout.png?v=20261213b" alt="" />
+          <img
+            id="viego-presence-img"
+            class="viego-presence-img"
+            data-src="./img/champions/viego-cutout.png?v=20261213v2"
+            alt=""
+          />
         </div>
         <div id="viego-presence-sigil" class="viego-presence-sigil hidden">
           <svg viewBox="0 0 260 320" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -624,6 +632,16 @@
             <stop offset="72%" stop-color="#0a4a3a" stop-opacity="0.42" />
             <stop offset="100%" stop-color="#020b0d" stop-opacity="0" />
           </radialGradient>
+          <g id="viegoBlastBoltPaths">
+            <path d="M500 500 L465 370 L520 260 L470 110 L512 20" />
+            <path d="M500 500 L615 415 L710 345 L835 235 L950 155" />
+            <path d="M500 500 L640 520 L748 485 L880 545 L985 510" />
+            <path d="M500 500 L595 625 L678 705 L770 840 L845 940" />
+            <path d="M500 500 L442 630 L488 745 L418 875 L455 980" />
+            <path d="M500 500 L372 585 L268 648 L155 760 L60 835" />
+            <path d="M500 500 L355 478 L242 522 L115 462 L18 498" />
+            <path d="M500 500 L392 385 L312 295 L205 182 L120 96" />
+          </g>
         </defs>
         <!-- Filter-free GPU-composited multi-layer jagged Ruination smoke eruption -->
         <g class="viego-blast-smoke">
@@ -644,26 +662,8 @@
           />
         </g>
         <!-- Two-pass fractured dark-emerald Ruination bolts (soft outer halo + crisp core, zero blur filter) -->
-        <g class="viego-blast-fractures viego-blast-fractures-halo">
-          <path d="M500 500 L465 370 L520 260 L470 110 L512 20" />
-          <path d="M500 500 L615 415 L710 345 L835 235 L950 155" />
-          <path d="M500 500 L640 520 L748 485 L880 545 L985 510" />
-          <path d="M500 500 L595 625 L678 705 L770 840 L845 940" />
-          <path d="M500 500 L442 630 L488 745 L418 875 L455 980" />
-          <path d="M500 500 L372 585 L268 648 L155 760 L60 835" />
-          <path d="M500 500 L355 478 L242 522 L115 462 L18 498" />
-          <path d="M500 500 L392 385 L312 295 L205 182 L120 96" />
-        </g>
-        <g class="viego-blast-fractures">
-          <path d="M500 500 L465 370 L520 260 L470 110 L512 20" />
-          <path d="M500 500 L615 415 L710 345 L835 235 L950 155" />
-          <path d="M500 500 L640 520 L748 485 L880 545 L985 510" />
-          <path d="M500 500 L595 625 L678 705 L770 840 L845 940" />
-          <path d="M500 500 L442 630 L488 745 L418 875 L455 980" />
-          <path d="M500 500 L372 585 L268 648 L155 760 L60 835" />
-          <path d="M500 500 L355 478 L242 522 L115 462 L18 498" />
-          <path d="M500 500 L392 385 L312 295 L205 182 L120 96" />
-        </g>
+        <use href="#viegoBlastBoltPaths" class="viego-blast-fractures viego-blast-fractures-halo" />
+        <use href="#viegoBlastBoltPaths" class="viego-blast-fractures" />
       </svg>
       <div id="viego-apparition" class="viego-apparition" aria-hidden="true">
         <div class="viego-apparition-art"></div>
@@ -1014,18 +1014,26 @@
       </div>
     </div>
 
-    <script defer src="./js/data.js?v=20261213f"></script>
-    <script defer src="./js/soulStore.js?v=20261213d"></script>
-    <script defer src="./js/soulShield.js?v=20261213e"></script>
-    <script defer src="./js/share.js?v=20261213d"></script>
-    <script defer src="./js/receiptCard.js?v=20261213d"></script>
-    <script defer src="./js/audio.js?v=20261213g"></script>
-    <script defer src="./js/mistCanvas.js?v=20261213g"></script>
-    <script defer src="./js/lantern.js?v=20261213d"></script>
-    <script defer src="./js/reapStage.js?v=20261213f"></script>
-    <script defer src="./js/ledger.js?v=20261213d"></script>
-    <script defer src="./js/profile.js?v=20261213d"></script>
-    <script defer src="./js/vault.js?v=20261213d"></script>
-    <script defer src="./js/app.js?v=20261213h"></script>
+    <!-- Core Data, Storage & Shield -->
+    <script defer src="./js/core/utils.js?v=20261213v2"></script>
+    <script defer src="./js/core/data.js?v=20261213v2"></script>
+    <script defer src="./js/core/soulStore.js?v=20261213v2"></script>
+    <script defer src="./js/core/soulShield.js?v=20261213v2"></script>
+    <script defer src="./js/core/share.js?v=20261213v2"></script>
+    <!-- Audio, Canvas, Lantern & Share Card FX -->
+    <script defer src="./js/fx/audio.js?v=20261213v2"></script>
+    <script defer src="./js/fx/mistCanvas.js?v=20261213v2"></script>
+    <script defer src="./js/fx/lantern.js?v=20261213v2"></script>
+    <script defer src="./js/fx/receiptCard.js?v=20261213v2"></script>
+    <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
+    <!-- UI Controllers & Bootstrap -->
+    <script defer src="./js/ui/reapStage.js?v=20261213v2"></script>
+    <script defer src="./js/ui/ledger.js?v=20261213v2"></script>
+    <script defer src="./js/ui/profile.js?v=20261213v2"></script>
+    <script defer src="./js/ui/vault.js?v=20261213v2"></script>
+    <script defer src="./js/ui/mistFeed.js?v=20261213v2"></script>
+    <script defer src="./js/ui/eventsHud.js?v=20261213v2"></script>
+    <script defer src="./js/ui/devPreview.js?v=20261213v2"></script>
+    <script defer src="./js/ui/app.js?v=20261213v2"></script>
   </body>
 </html>

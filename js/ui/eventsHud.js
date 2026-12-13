@@ -1,0 +1,202 @@
+(function (ns) {
+  'use strict';
+
+  function hydrateLazyImg(img) {
+    if (!img) return;
+    var deferred = img.getAttribute('data-src');
+    if (deferred && !img.getAttribute('src')) {
+      img.setAttribute('src', deferred);
+    }
+  }
+
+  function EventsHudController(opts) {
+    var o = opts || {};
+    this.shield = o.shield;
+    this.vault = o.vault;
+    this.getState = o.getState || function () { return {}; };
+    this.getReapStage = o.getReapStage || function () { return null; };
+    this.onSyncLantern = o.onSyncLantern || function () {};
+    this.onSyncTimedRituals = o.onSyncTimedRituals || function () {};
+
+    this.hourlyQuotaCard = document.getElementById('hourly-quota-card');
+    this.hourlyQuotaCount = document.getElementById('hourly-quota-count');
+    this.hourlyQuotaReset = document.getElementById('hourly-quota-reset');
+    this.hourlyQuotaFill = document.getElementById('hourly-quota-fill');
+    this.viegoModeBanner = document.getElementById('viego-mode-banner');
+    this.viegoModeMeta = document.getElementById('viego-mode-meta');
+    this.viegoPresenceEl = document.getElementById('viego-sanctum-presence');
+    this.viegoPresenceImg = document.getElementById('viego-presence-img');
+    this.viegoPresenceSigil = document.getElementById('viego-presence-sigil');
+    this.mordePresenceImg = document.getElementById('morde-presence-img');
+    this.blackMistSurgeBanner = document.getElementById('black-mist-surge-banner');
+
+    this.mordePreviewActive = false;
+    this.viegoIdleTimerId = null;
+    this.viegoSpeakGlowTimerId = null;
+    this.tickId = null;
+    this.lastActivityTs = 0;
+
+    var self = this;
+    if (this.viegoPresenceImg) {
+      this.viegoPresenceImg.addEventListener('load', function () {
+        if (self.viegoPresenceImg.naturalWidth > 0) {
+          self.viegoPresenceImg.classList.remove('hidden');
+          if (self.viegoPresenceSigil) self.viegoPresenceSigil.classList.add('hidden');
+        }
+      });
+      this.viegoPresenceImg.addEventListener('error', function () {
+        self.viegoPresenceImg.classList.add('hidden');
+        if (self.viegoPresenceSigil) self.viegoPresenceSigil.classList.remove('hidden');
+      });
+    }
+
+    var onActivity = function () {
+      if (!self.isViegoModeActive()) return;
+      var now = Date.now();
+      if (now - self.lastActivityTs < 1000) return;
+      self.lastActivityTs = now;
+      self.scheduleViegoIdleVoice(false);
+    };
+    ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(function (evtName) {
+      window.addEventListener(evtName, onActivity, { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        self.clearViegoIdleVoiceTimer();
+      } else {
+        self.tickAll();
+        if (self.isViegoModeActive()) self.scheduleViegoIdleVoice(false);
+      }
+    });
+  }
+
+  EventsHudController.prototype.isViegoModeActive = function () {
+    return Boolean(this.shield && typeof this.shield.getViegoState === 'function' && this.shield.getViegoState().active);
+  };
+
+  EventsHudController.prototype.setMordePreview = function (active) {
+    this.mordePreviewActive = Boolean(active);
+    this.syncMordeAura();
+    this.onSyncLantern();
+  };
+
+  EventsHudController.prototype.syncMordeAura = function () {
+    var morde = (ns.RITUALS || []).find(function (r) { return r.id === 'realm_of_death'; });
+    var mordeUnlocked = Boolean(morde && ns.getRitualWindowState && ns.getRitualWindowState(morde).unlocked);
+    var mordeActive = this.mordePreviewActive || mordeUnlocked;
+    var surgeActive = Boolean(ns.isBlackMistSurgeActive && ns.isBlackMistSurgeActive());
+
+    if (mordeActive) hydrateLazyImg(this.mordePresenceImg);
+    if (document.body) document.body.classList.toggle('morde-event-active', mordeActive);
+    if (this.blackMistSurgeBanner) {
+      this.blackMistSurgeBanner.classList.toggle('hidden', !(surgeActive || this.mordePreviewActive));
+    }
+  };
+
+  EventsHudController.prototype.clearViegoIdleVoiceTimer = function () {
+    if (this.viegoIdleTimerId) {
+      clearTimeout(this.viegoIdleTimerId);
+      this.viegoIdleTimerId = null;
+    }
+  };
+
+  EventsHudController.prototype.isSanctumIdleForViego = function () {
+    if (!this.isViegoModeActive() || !document.body) return false;
+    if (!document.body.classList.contains('viego-active') || document.body.classList.contains('viego-intervening')) return false;
+    if (document.hidden || this.getState().isReaping) return false;
+    return !document.querySelector('.reap-overlay:not(.hidden), .drawer-backdrop:not(.hidden), .modal-backdrop:not(.hidden)');
+  };
+
+  EventsHudController.prototype.scheduleViegoIdleVoice = function (isSubsequent) {
+    var self = this;
+    this.clearViegoIdleVoiceTimer();
+    if (!this.isViegoModeActive() || document.hidden) return;
+    var waitMs = Math.round((isSubsequent ? 60000 : 40000) + Math.random() * (isSubsequent ? 50000 : 30000));
+    this.viegoIdleTimerId = setTimeout(function () {
+      self.viegoIdleTimerId = null;
+      if (!self.isViegoModeActive() || document.hidden) return;
+      if (!self.isSanctumIdleForViego()) {
+        self.scheduleViegoIdleVoice(false);
+        return;
+      }
+      var spoke = Boolean(ns.audio && ns.audio.playViegoIdleVoice && ns.audio.playViegoIdleVoice());
+      if (spoke && self.viegoPresenceEl) {
+        self.viegoPresenceEl.classList.add('viego-speaking');
+        if (self.viegoSpeakGlowTimerId) clearTimeout(self.viegoSpeakGlowTimerId);
+        self.viegoSpeakGlowTimerId = setTimeout(function () {
+          self.viegoSpeakGlowTimerId = null;
+          if (self.viegoPresenceEl) self.viegoPresenceEl.classList.remove('viego-speaking');
+        }, 4200);
+      }
+      self.scheduleViegoIdleVoice(spoke);
+    }, waitMs);
+  };
+
+  EventsHudController.prototype.syncViegoPresence = function () {
+    var stage = this.getReapStage();
+    if (stage && stage.phase === 'viego_domination') return;
+
+    var vState = this.shield && this.shield.getViegoState ? this.shield.getViegoState() : { active: false };
+    var active = Boolean(vState && vState.active);
+    if (active) hydrateLazyImg(this.viegoPresenceImg);
+
+    var prevActive = Boolean(document.body && document.body.classList.contains('viego-active'));
+    if (document.body) document.body.classList.toggle('viego-active', active);
+    if (this.viegoModeBanner) this.viegoModeBanner.classList.toggle('hidden', !active);
+
+    if (active && this.viegoModeMeta) {
+      var remStr = ns.formatCountdown ? ns.formatCountdown(Math.max(0, (vState.resetAt || Date.now()) - Date.now())) : '';
+      var left = typeof vState.remainingReaps === 'number' ? vState.remainingReaps : 0;
+      this.viegoModeMeta.textContent =
+        '10% Double Souls (+2) \u00B7 ' + left + (left === 1 ? ' reap left' : ' reaps left') + (remStr ? ' \u00B7 ' + remStr : '');
+    }
+
+    if (prevActive !== active) {
+      if (active) this.scheduleViegoIdleVoice(false);
+      else {
+        this.clearViegoIdleVoiceTimer();
+        if (this.viegoPresenceEl) this.viegoPresenceEl.classList.remove('viego-speaking');
+      }
+      this.onSyncLantern();
+    } else if (active && !this.viegoIdleTimerId && !document.hidden) {
+      this.scheduleViegoIdleVoice(false);
+    }
+  };
+
+  EventsHudController.prototype.renderHourlyQuota = function () {
+    if (!this.hourlyQuotaCard || !this.shield) return;
+    var q = this.shield.getHourlyQuotaStatus();
+    var pct = Math.min(100, Math.max(0, (q.used / q.limit) * 100));
+    var resetStr = ns.formatCountdown ? ns.formatCountdown(q.retryAfterMs) : '';
+    var isFull = q.used >= q.limit;
+    var isWarn = !isFull && q.used >= Math.max(1, q.limit - 3);
+
+    if (this.hourlyQuotaCount) this.hourlyQuotaCount.textContent = q.used + '/' + q.limit;
+    if (this.hourlyQuotaReset) {
+      this.hourlyQuotaReset.textContent = isFull ? 'Limit reached \u00B7 resets in ' + resetStr : 'Resets in ' + resetStr;
+    }
+    if (this.hourlyQuotaFill) this.hourlyQuotaFill.style.width = pct.toFixed(1) + '%';
+    this.hourlyQuotaCard.classList.toggle('quota-warn', isWarn);
+    this.hourlyQuotaCard.classList.toggle('quota-full', isFull);
+    this.hourlyQuotaCard.title = q.used + ' of ' + q.limit + ' souls reaped this hour \u00B7 resets in ' + resetStr;
+  };
+
+  EventsHudController.prototype.tickAll = function () {
+    if (this.vault) this.vault.tickDaily(Date.now());
+    this.renderHourlyQuota();
+    this.syncMordeAura();
+    this.onSyncTimedRituals();
+    this.syncViegoPresence();
+  };
+
+  EventsHudController.prototype.startTicker = function () {
+    var self = this;
+    if (this.tickId) clearInterval(this.tickId);
+    this.tickId = setInterval(function () {
+      if (!document.hidden) self.tickAll();
+    }, 1000);
+  };
+
+  ns.EventsHudController = EventsHudController;
+})((window.SoulHarvester = window.SoulHarvester || {}));

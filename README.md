@@ -9,22 +9,25 @@ SoulHarvesting/
 ├── index.html                   # Main Shadow Isles Sanctum page & modals
 ├── 404.html                     # Shadow Isles 404 fallback page
 ├── css/
-│   ├── base.css                 # Layout, top bar, lantern, altar, Mist Feed & typing animation
-│   ├── rituals.css              # Ritual animations, shielded modals, Kalista & Karthus stages
-│   └── modals.css               # Vault, Account, Ledger drawer & Ko-fi Tribute modal styles
+│   ├── tokens.css               # Design tokens, layer scale, shared controls, focus & reduced motion
+│   ├── sanctum.css              # Sanctum shell, top bar, lantern, altar form, Mist Feed & typing FX
+│   ├── presences.css            # Ambient Mordekaiser & Viego presences, edge mist & Ruined King theme
+│   ├── rituals.css              # Reap stage shell, 5 standard ritual FX, calm screen, self-reap & shield
+│   ├── encounters.css           # Rare boss encounters (Kalista, Karthus, Viego) & Ruined Echo seal
+│   └── modals.css               # Ledger drawer, Sanctum Vault, Account Profile & Ko-fi Tribute modal
 ├── audio/
 │   ├── thresh/                  # Thresh voicelines, laughs & lantern poke clips
-│   ├── mordekaiser/             # Mordekaiser Realm of Death voicelines
+│   ├── mordekaiser/             # Mordekaiser Realm of Death voicelines & Nightfall Q slam SFX
 │   ├── kalista/                 # Kalista Fate's Call voicelines
 │   ├── karthus/                 # Karthus Requiem voicelines
 │   └── viego/                   # Viego Sovereign's Domination laugh & 14 voicelines
 ├── img/
-│   ├── champions/               # kalista-cutout.png, karthus-cutout.png, morde-glimpse.jpg
+│   ├── champions/               # kalista-cutout.png, karthus-cutout.png, morde-cutout.png, viego-cutout.png
 │   └── icon*.{svg,png}          # PWA & favicon assets
 ├── functions/
 │   ├── _middleware.js           # Dynamic OpenGraph / Discord embed metadata
 │   └── api/
-│       ├── _shared.js           # Shared KV, JSON, sanitization & preset sin helpers
+│       ├── _shared.js           # Shared KV, JSON, sanitization, write guards & public record helpers
 │       ├── auth.js              # Account Register/Login/Logout (PBKDF2-SHA256 + HttpOnly sessions)
 │       ├── daily.js             # Global daily harvest counter (03:00 UTC reset, KV)
 │       ├── feed.js              # Masked preset-only Whispers from the Mist ticker (KV)
@@ -32,19 +35,27 @@ SoulHarvesting/
 │       ├── reaps.js             # Session-verified My Harvests & anonymous Soul Alerts (KV)
 │       └── souls.js             # Global 1h Soul Ward, 14/hr limit, 2-stage weighted RNG & Viego state (KV)
 ├── js/
-│   ├── data.js                  # Ritual definitions, preset sins, tilt tiers, rare encounters & ranks
-│   ├── soulStore.js             # Storage/backend adapter (SOUL_KV HTTP + localStorage fallback)
-│   ├── soulShield.js            # Riot ID validation, rate limiting & 1h Soul Shield registry
-│   ├── share.js                 # OP.GG URL builder & shareable harvest receipt helpers
-│   ├── receiptCard.js           # 1200×630 PNG Receipt Card & 9:16 Story Poster exporter
-│   ├── audio.js                 # Procedural Web Audio SFX & shuffled champion voice decks
-│   ├── mistCanvas.js            # Fullscreen spectral mist & ritual burst particle canvas
-│   ├── lantern.js               # Interactive SVG Soul Lantern & orbiting wisps
-│   ├── reapStage.js             # Ritual animations, Kalista/Karthus encounters & calm-down screen
-│   ├── ledger.js                # localStorage-backed "My Souls" drawer
-│   ├── profile.js               # Sanctum Account modal: Register/Login, Soul Alerts & Riot binding
-│   ├── vault.js                 # Sanctum Vault: Daily Leaderboard & Soul Ward cooldown lookup
-│   └── app.js                   # App wiring, Mist Feed & letter-by-letter typing animation
+│   ├── core/
+│   │   ├── utils.js             # Shared escaping, storage, HTTP fetch timeout, decks, color & modal helpers
+│   │   ├── data.js              # Ritual definitions, preset sins, tilt tiers, rare encounters & ranks
+│   │   ├── soulStore.js         # Storage/backend adapter (SOUL_KV HTTP + localStorage fallback)
+│   │   ├── soulShield.js        # Riot ID validation, rate limiting & 1h Soul Shield registry
+│   │   └── share.js             # OP.GG URL builder, bounty links & shareable harvest receipts
+│   ├── fx/
+│   │   ├── audio.js             # Declarative Web Audio SFX recipes & shuffled champion voice decks
+│   │   ├── mistCanvas.js        # Fullscreen spectral mist & ritual burst particle canvas
+│   │   ├── lantern.js           # Interactive SVG Soul Lantern & orbiting wisps
+│   │   ├── receiptCard.js       # 1200×630 PNG Receipt Card & 9:16 Story Poster exporter
+│   │   └── typingFx.js          # Letter-by-letter spectral typing mirror & keystroke sparks
+│   └── ui/
+│       ├── reapStage.js         # Ritual playback, Kalista/Karthus/Viego encounters & calm-down screen
+│       ├── ledger.js            # localStorage-backed "My Souls" drawer
+│       ├── profile.js           # Sanctum Account modal: Register/Login, Soul Alerts & Riot binding
+│       ├── vault.js             # Sanctum Vault: Daily Leaderboard & Soul Ward cooldown lookup
+│       ├── mistFeed.js          # Collapsible "Whispers from the Mist" live ticker
+│       ├── eventsHud.js         # Mordekaiser timed event, Viego Ruined King HUD & 1s ticker
+│       ├── devPreview.js        # DevTools preview commands (SoulHarvester.preview*)
+│       └── app.js               # Main Sanctum wiring, form handlers, URL params & audio controls
 ├── .vs/launch.vs.json           # Visual Studio 2026 F5 browser preview launcher
 └── Open-VisualStudio.exe        # Double-click to open this folder in Visual Studio 2026
 ```
@@ -57,7 +68,7 @@ SoulHarvesting/
 - **Scalable Two-Stage Rare Encounters**: Stage 1 rolls a fixed total rare encounter chance (**2%** normally, boosted to **5%** during Mordekaiser's `00:00–03:00 UTC` *Black Mist Surge*); Stage 2 picks from a weighted champion pool (**Kalista — *Fate's Call*** 12h ward, **Karthus — *Requiem*** `+3 Souls`, **Viego — *Sovereign's Domination*** persistent Ruined King Mode with 10% `+2 Souls` Ruined Echo & Exclusive Event Lock until `14/14` or hour reset).
 - The Vault offers an exact-match Riot ID lookup showing **Warded / Exposed** cooldown status, last ritual, and realm (no public hall of shame or player crime logs).
 - After harvesting (or a Kalista intervention), the stage offers **Save Card (PNG)** (`1200×630`), **Story Poster (9:16)** (`1080×1920`), **Copy Image**, and **Copy Receipt**.
-- All reads/writes go through `SoulStoreService` in `js/soulStore.js` with Cloudflare Pages Functions (`/api/*`) + `SOUL_KV` in production and automatic `localStorage` fallback when running offline.
+- All reads/writes go through `SoulStoreService` in `js/core/soulStore.js` with Cloudflare Pages Functions (`/api/*`) + `SOUL_KV` in production and automatic `localStorage` fallback when running offline.
 
 ## Global Daily Counter, Leaderboard & Mist Feed
 

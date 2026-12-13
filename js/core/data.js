@@ -1,13 +1,18 @@
 (function (ns) {
   'use strict';
 
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var HOUR_MS = 60 * 60 * 1000;
+
+  ns.ASSET_VERSION = '20261213v2';
+  ns.LANTERN_POKE_TRIGGER = 23;
+
   ns.RITUALS = [
     {
       id: 'lantern',
       name: 'Banish to Lantern',
       shortLabel: 'Lantern',
       tagline: 'Drag their soul in chains & seal it inside the lantern.',
-      verdict: 'SEALED IN THE LANTERN',
       verdicts: [
         'SEALED IN THE LANTERN',
         'BOUND BEHIND EMERALD GLASS',
@@ -22,7 +27,6 @@
         'Sealing their bad decisions inside the lantern...',
         'Harvesting spectral essence...',
       ],
-      calmQuote: 'Their soul is locked behind emerald glass. They cannot int your next lobby.',
       calmQuotes: [
         'Their soul is locked behind emerald glass. They cannot int your next lobby.',
         'The lantern hums a little brighter tonight. Your mental is safe.',
@@ -39,7 +43,6 @@
       name: 'Soul Shatter',
       shortLabel: 'Shatter',
       tagline: 'Bisect their spectral form with a crimson scythe arc.',
-      verdict: 'SOUL SHATTERED',
       verdicts: [
         'SOUL SHATTERED',
         'CLEAVED INTO CRIMSON MIST',
@@ -54,7 +57,6 @@
         'Shattering their ego across the Shadow Isles...',
         'Harvesting spectral essence...',
       ],
-      calmQuote: 'Reduced to harmless mist. Take a breath — the grey screen is over.',
       calmQuotes: [
         'Reduced to harmless mist. Take a breath — the grey screen is over.',
         'Clean bisect. Nothing left of that game except lessons and peace.',
@@ -71,7 +73,6 @@
       name: 'Iron IV Curse',
       shortLabel: 'Iron IV',
       tagline: 'Stamp rusted demotion runes and sink their aura to the abyss.',
-      verdict: 'CURSED: ETERNAL IRON IV',
       verdicts: [
         'CURSED: ETERNAL IRON IV',
         'DEMOTED TO THE ABYSS',
@@ -86,7 +87,6 @@
         'Stamping eternal Iron IV onto their match history...',
         'Sinking their macro beneath the Black Mist...',
       ],
-      calmQuote: 'The Shadow Isles have judged their macro. Queue with peace in your heart.',
       calmQuotes: [
         'The Shadow Isles have judged their macro. Queue with peace in your heart.',
         'Stamped in rusted iron. Their MMR is now between them and the abyss.',
@@ -103,7 +103,6 @@
       name: 'Perma-Mute Seal',
       shortLabel: 'Perma-Mute',
       tagline: 'Bind their ? pings in iron shackles and void silence.',
-      verdict: 'SILENCED FOR ETERNITY',
       verdicts: [
         'SILENCED FOR ETERNITY',
         '? PINGS PERMANENTLY REVOKED',
@@ -118,7 +117,6 @@
         'Clamping spectral jaws over their keyboard...',
         'Restoring blissful Rift silence...',
       ],
-      calmQuote: 'Not a single ? ping remains. Enjoy the quiet.',
       calmQuotes: [
         'Not a single ? ping remains. Enjoy the quiet.',
         'Absolute silence. No more pings while they stare at their own grey screen.',
@@ -135,7 +133,6 @@
       name: 'Realm of Death',
       shortLabel: 'Death Realm',
       tagline: 'Drag them to Brazil inside Mordekaiser\u2019s forged iron Death Realm.',
-      verdict: 'BANISHED TO THE DEATH REALM',
       verdicts: [
         'BANISHED TO THE DEATH REALM',
         'SENT ON A ONE-WAY TRIP TO BRAZIL',
@@ -150,7 +147,6 @@
         'Nightfall slams down across the Rift...',
         'Binding their soul to the Iron Revenant...',
       ],
-      calmQuote: 'They are trapped in the Death Realm for 7 seconds of pure peace. Breathe easy.',
       calmQuotes: [
         'They are trapped in the Death Realm for 7 seconds of pure peace. Breathe easy.',
         'Welcome to Brazil. Mordekaiser will handle them from here.',
@@ -162,41 +158,23 @@
       accent: '#769487',
       durationMs: 2900,
       special: true,
-      utcWindow: {
-        startHourUtc: 0,
-        endHourUtc: 3,
-      },
+      utcWindow: { startHourUtc: 0, endHourUtc: 3 },
     },
   ];
 
-  // Non-repeating shuffled deck per ritual & message slot so every reap feels fresh
+  // Ensure default singular verdict/calmQuote aliases stay available without duplicating strings
+  for (var ri = 0; ri < ns.RITUALS.length; ri++) {
+    ns.RITUALS[ri].verdict = ns.RITUALS[ri].verdicts[0];
+    ns.RITUALS[ri].calmQuote = ns.RITUALS[ri].calmQuotes[0];
+  }
+
   var _ritualCopyDecks = {};
-  function drawFromDeck(deckKey, items, fallback) {
+  function drawRitualDeck(key, items, fallback) {
     if (!Array.isArray(items) || !items.length) return fallback || '';
-    if (items.length === 1) return items[0];
-    var state = _ritualCopyDecks[deckKey];
-    if (!state) {
-      state = { deck: [], last: null };
-      _ritualCopyDecks[deckKey] = state;
+    if (!_ritualCopyDecks[key]) {
+      _ritualCopyDecks[key] = ns.utils.createShuffledDeck(items);
     }
-    if (!state.deck.length) {
-      var copy = items.slice();
-      for (var i = copy.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
-        var tmp = copy[i];
-        copy[i] = copy[j];
-        copy[j] = tmp;
-      }
-      if (copy[copy.length - 1] === state.last) {
-        var swap = copy[0];
-        copy[0] = copy[copy.length - 1];
-        copy[copy.length - 1] = swap;
-      }
-      state.deck = copy;
-    }
-    var picked = state.deck.pop();
-    state.last = picked;
-    return picked;
+    return _ritualCopyDecks[key].next(fallback);
   }
 
   ns.pickRitualCopy = function pickRitualCopy(ritual) {
@@ -208,12 +186,13 @@
       };
     }
     return {
-      ritualNote: drawFromDeck(ritual.id + ':note', ritual.ritualNotes, 'Harvesting spectral essence...'),
-      verdict: drawFromDeck(ritual.id + ':verdict', ritual.verdicts, ritual.verdict),
-      calmQuote: drawFromDeck(ritual.id + ':calm', ritual.calmQuotes, ritual.calmQuote),
+      ritualNote: drawRitualDeck(ritual.id + ':note', ritual.ritualNotes, 'Harvesting spectral essence...'),
+      verdict: drawRitualDeck(ritual.id + ':verdict', ritual.verdicts, ritual.verdict),
+      calmQuote: drawRitualDeck(ritual.id + ':calm', ritual.calmQuotes, ritual.calmQuote),
     };
   };
 
+  /** Evaluates a UTC hour window [startHour, endHour), supporting midnight-crossing ranges. */
   ns.getRitualWindowState = function getRitualWindowState(ritual, nowMs) {
     if (!ritual || !ritual.utcWindow) {
       return { unlocked: true, remainingMs: 0, untilUnlockMs: 0 };
@@ -222,23 +201,26 @@
     var now = new Date(ts);
     var startHour = ritual.utcWindow.startHourUtc;
     var endHour = ritual.utcWindow.endHourUtc;
-    var todayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), startHour, 0, 0, 0);
-    var todayEnd = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), endHour, 0, 0, 0);
+    var dayMidnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0);
+    var startTs = dayMidnight + startHour * HOUR_MS;
+    var endTs = dayMidnight + endHour * HOUR_MS;
 
-    if (ts >= todayStart && ts < todayEnd) {
-      return {
-        unlocked: true,
-        remainingMs: Math.max(0, todayEnd - ts),
-        untilUnlockMs: 0,
-      };
+    if (startHour < endHour) {
+      if (ts >= startTs && ts < endTs) {
+        return { unlocked: true, remainingMs: Math.max(0, endTs - ts), untilUnlockMs: 0 };
+      }
+      var nextStart = ts < startTs ? startTs : startTs + DAY_MS;
+      return { unlocked: false, remainingMs: 0, untilUnlockMs: Math.max(0, nextStart - ts) };
     }
 
-    var nextStart = ts < todayStart ? todayStart : todayStart + 24 * 60 * 60 * 1000;
-    return {
-      unlocked: false,
-      remainingMs: 0,
-      untilUnlockMs: Math.max(0, nextStart - ts),
-    };
+    // Midnight-crossing window (e.g. 22:00 - 02:00 UTC)
+    if (ts >= startTs) {
+      return { unlocked: true, remainingMs: Math.max(0, endTs + DAY_MS - ts), untilUnlockMs: 0 };
+    }
+    if (ts < endTs) {
+      return { unlocked: true, remainingMs: Math.max(0, endTs - ts), untilUnlockMs: 0 };
+    }
+    return { unlocked: false, remainingMs: 0, untilUnlockMs: Math.max(0, startTs - ts) };
   };
 
   ns.OFFENSE_TAGS = [
@@ -252,15 +234,11 @@
     'AFK Under Tower',
   ];
 
-  // Returns the canonical preset sin for public feeds/leaderboards, or '' for custom free-text
   ns.getPublicSin = function getPublicSin(raw) {
     if (!raw || typeof raw !== 'string') return '';
     var needle = raw.trim().toLowerCase();
-    if (!needle) return '';
     for (var i = 0; i < ns.OFFENSE_TAGS.length; i++) {
-      if (ns.OFFENSE_TAGS[i].toLowerCase() === needle) {
-        return ns.OFFENSE_TAGS[i];
-      }
+      if (ns.OFFENSE_TAGS[i].toLowerCase() === needle) return ns.OFFENSE_TAGS[i];
     }
     return '';
   };
@@ -273,7 +251,6 @@
     'PingMissingOnly #EUNE',
   ];
 
-  // Soul Shield: fixed anti-spam cooldown for re-reaping the exact same Riot ID
   ns.SOUL_SHIELD = {
     cooldownHours: 1,
     retentionDays: 90,
@@ -281,13 +258,11 @@
     endpoint: '/api/souls',
   };
 
-  // Daily Global Harvest Counter: resets every day at 03:00 UTC for all regions
   ns.DAILY_HARVEST = {
     resetHourUtc: 3,
     endpoint: '/api/daily',
   };
 
-  // Ko-fi "Tribute to the Lantern" support config (single source of truth)
   ns.KOFI = {
     url: 'https://ko-fi.com/trefla',
     label: 'Feed the Lantern',
@@ -295,21 +270,18 @@
     calmCta: 'Toss a coin to the Reap Master',
   };
 
-  // Daily Leaderboard (Top 10 Harvesters & Top 5 Sins, resets at 03:00 UTC)
   ns.LEADERBOARD = {
     endpoint: '/api/leaderboard',
     maxWardenLen: 18,
     defaultWarden: 'Anonymous Warden',
   };
 
-  // Profile & Reap-Graph ("who reaped whom") endpoint
   ns.REAP_GRAPH = {
     endpoint: '/api/reaps',
     retentionDays: 90,
     maxLocalEvents: 500,
   };
 
-  // Reaper titles unlocked by outgoing souls harvested
   ns.REAPER_RANKS = [
     { min: 0, title: 'Wandering Wisp', tier: 'wisp' },
     { min: 1, title: 'Mist Initiate', tier: 'initiate' },
@@ -323,17 +295,13 @@
     var count = Math.max(0, Number(reapedCount) || 0);
     var rank = ns.REAPER_RANKS[0];
     for (var i = 0; i < ns.REAPER_RANKS.length; i++) {
-      if (count >= ns.REAPER_RANKS[i].min) {
-        rank = ns.REAPER_RANKS[i];
-      }
+      if (count >= ns.REAPER_RANKS[i].min) rank = ns.REAPER_RANKS[i];
     }
     return rank;
   };
 
-  // Canonical public link used in shareable receipts
   ns.SITE_URL = 'https://soulharvesting.pages.dev';
 
-  // Server shards. `opgg` is the region slug used in OP.GG summoner URLs.
   ns.REGIONS = [
     { id: 'euw', label: 'EUW', opgg: 'euw' },
     { id: 'na', label: 'NA', opgg: 'na' },
@@ -351,14 +319,12 @@
 
   ns.getRegion = function getRegion(id) {
     var key = String(id || '').toLowerCase();
-    return (
-      ns.REGIONS.find(function (r) {
-        return r.id === key;
-      }) || null
-    );
+    for (var i = 0; i < ns.REGIONS.length; i++) {
+      if (ns.REGIONS[i].id === key) return ns.REGIONS[i];
+    }
+    return null;
   };
 
-  // Shareable receipt one-liners. Tokens: {name} {crime} {ritual} {tilt} {region} {hours} {url}
   ns.RECEIPT_TEMPLATES = [
     '\u{1F56F}\uFE0F Sealed {name} ({region}) in the Soul Lantern for "{crime}". Tilt {tilt}/10 \u2192 0. Shielded {hours}h. {url}',
     '\u2620\uFE0F {name} ({region}) just got {ritual}\u2019d for "{crime}". My LP grieves, my soul is at peace. {url}',
@@ -385,9 +351,7 @@
     'Self-harvesting is forbidden in the Sanctum. Unclench your jaw and let the grey screen fade.',
   ];
 
-  // Scalable Two-Stage Rare Encounter Pool:
-  // Stage 1: fixed total rare chance (2% normally, 5% during 00:00-03:00 UTC Black Mist Surge)
-  // Stage 2: weighted champion pool (add new Shadow Isles champions without inflating Stage 1)
+  // Scalable Two-Stage Rare Encounter Pool
   ns.ENCOUNTER_POOL = {
     baseChance: 0.02,
     surgeChance: 0.05,
@@ -405,7 +369,7 @@
     var start = typeof pool.surgeStartHourUtc === 'number' ? pool.surgeStartHourUtc : 0;
     var end = typeof pool.surgeEndHourUtc === 'number' ? pool.surgeEndHourUtc : 3;
     var hour = new Date(typeof nowMs === 'number' ? nowMs : Date.now()).getUTCHours();
-    return hour >= start && hour < end;
+    return start < end ? hour >= start && hour < end : hour >= start || hour < end;
   };
 
   ns.rollTwoStageEncounter = function rollTwoStageEncounter(opts) {
@@ -413,37 +377,19 @@
     var pool = ns.ENCOUNTER_POOL || { baseChance: 0.02, surgeChance: 0.05, champions: [] };
     var nowMs = typeof cfg.nowMs === 'number' ? cfg.nowMs : Date.now();
     var surge = typeof cfg.isSurge === 'boolean' ? cfg.isSurge : ns.isBlackMistSurgeActive(nowMs);
-    var stage1Chance = surge ? (pool.surgeChance || 0.05) : (pool.baseChance || 0.02);
+    var stage1Chance = surge ? pool.surgeChance || 0.05 : pool.baseChance || 0.02;
 
-    if (!cfg.skipStage1 && Math.random() >= stage1Chance) {
-      return null;
-    }
+    if (!cfg.skipStage1 && Math.random() >= stage1Chance) return null;
 
     var allowViego = cfg.allowViego !== false;
-    var list = (pool.champions || []).filter(function (entry) {
-      if (!entry || !(entry.weight > 0)) return false;
-      if (entry.id === 'viego' && !allowViego) return false;
-      return true;
+    var eligible = (pool.champions || []).filter(function (entry) {
+      return entry && entry.weight > 0 && (allowViego || entry.id !== 'viego');
     });
-    if (!list.length) return null;
-
-    var totalWeight = 0;
-    for (var i = 0; i < list.length; i++) {
-      totalWeight += list[i].weight;
-    }
-    if (totalWeight <= 0) return null;
-
-    var roll = Math.random() * totalWeight;
-    for (var j = 0; j < list.length; j++) {
-      roll -= list[j].weight;
-      if (roll < 0) return list[j].id;
-    }
-    return list[list.length - 1].id;
+    var picked = ns.utils.pickWeighted(eligible);
+    return picked ? picked.id : null;
   };
 
-  // Rare boss intervention: Kalista's Fate's Call prevents reaping and grants 12h protection
   ns.KALISTA_EVENT = {
-    chance: 0.01,
     protectionHours: 12,
     accent: '#17c3d1',
     durationMs: 3900,
@@ -455,9 +401,7 @@
     ],
   };
 
-  // Rare boss intervention: Karthus's Requiem detonates for a Multiple Harvest (+3 Souls)
   ns.KARTHUS_EVENT = {
-    chance: 0.01,
     bonusSouls: 3,
     accent: '#16804a',
     durationMs: 5200,
@@ -475,7 +419,6 @@
     ],
   };
 
-  // Rare boss intervention: Viego's Sovereign's Domination — persistent Ruined King Mode until 14/14 or hour reset
   ns.VIEGO_EVENT = {
     doubleChance: 0.1,
     accent: '#0d6b54',
@@ -505,113 +448,99 @@
     ],
   };
 
-  ns.getTiltMeta = function getTiltMeta(level) {
-    if (level <= 2) {
-      return {
-        level,
-        label: 'Simmering',
-        hint: 'One missed cannon away from snapping.',
-        tier: 'low',
-      };
-    }
-    if (level <= 4) {
-      return {
-        level,
-        label: 'Annoyed',
-        hint: 'Support just auto-attacked the wave again.',
-        tier: 'low',
-      };
-    }
-    if (level <= 6) {
-      return {
-        level,
-        label: 'Tilted',
-        hint: 'Pinged ? twelve times while dead.',
-        tier: 'mid',
-      };
-    }
-    if (level <= 8) {
-      return {
-        level,
-        label: 'Feral',
-        hint: 'Staring at a 45-second grey screen.',
-        tier: 'high',
-      };
-    }
-    return {
-      level,
-      label: 'Chat Restricted',
-      hint: 'Maximum Shadow Isles fury. Harvest now.',
-      tier: 'max',
-    };
+  /** Unified lookup for both base rituals and rare boss encounters (single source of truth). */
+  var SPECIAL_RITUAL_META = {
+    kalista_save: {
+      id: 'kalista_save',
+      name: 'Fate\u2019s Call',
+      shortLabel: 'Kalista',
+      verdict: 'SAVED BY KALISTA',
+      accent: ns.KALISTA_EVENT.accent,
+      calmQuote: ns.KALISTA_EVENT.quips[0],
+    },
+    karthus_requiem: {
+      id: 'karthus_requiem',
+      name: 'Requiem',
+      shortLabel: 'Requiem (+3)',
+      verdict: ns.KARTHUS_EVENT.verdict,
+      accent: ns.KARTHUS_EVENT.accent,
+      calmQuote: ns.KARTHUS_EVENT.calmQuotes[0],
+    },
+    viego_domination: {
+      id: 'viego_domination',
+      name: 'Sovereign\u2019s Domination',
+      shortLabel: 'Ruined King',
+      verdict: ns.VIEGO_EVENT.verdict,
+      accent: ns.VIEGO_EVENT.accent,
+      calmQuote: ns.VIEGO_EVENT.calmQuotes[0],
+    },
+    viego_echo: {
+      id: 'viego_echo',
+      name: 'Ruined Echo',
+      shortLabel: 'Ruined Echo (+2)',
+      verdict: 'RUINED ECHO (+2 SOULS)',
+      accent: ns.VIEGO_EVENT.accent,
+      calmQuote: ns.VIEGO_EVENT.echoQuotes[0],
+    },
   };
+
+  ns.getRitualMeta = function getRitualMeta(id) {
+    if (id && SPECIAL_RITUAL_META[id]) return SPECIAL_RITUAL_META[id];
+    for (var i = 0; i < ns.RITUALS.length; i++) {
+      if (ns.RITUALS[i].id === id) return ns.RITUALS[i];
+    }
+    return ns.RITUALS[0];
+  };
+
+  var TILT_TIERS = [
+    { max: 2, label: 'Simmering', hint: 'One missed cannon away from snapping.', tier: 'low' },
+    { max: 4, label: 'Annoyed', hint: 'Support just auto-attacked the wave again.', tier: 'low' },
+    { max: 6, label: 'Tilted', hint: 'Pinged ? twelve times while dead.', tier: 'mid' },
+    { max: 8, label: 'Feral', hint: 'Staring at a 45-second grey screen.', tier: 'high' },
+    { max: Infinity, label: 'Chat Restricted', hint: 'Maximum Shadow Isles fury. Harvest now.', tier: 'max' },
+  ];
+
+  ns.getTiltMeta = function getTiltMeta(level) {
+    var lv = Number(level);
+    if (!isFinite(lv)) lv = 5;
+    for (var i = 0; i < TILT_TIERS.length; i++) {
+      if (lv <= TILT_TIERS[i].max) {
+        return { level: lv, label: TILT_TIERS[i].label, hint: TILT_TIERS[i].hint, tier: TILT_TIERS[i].tier };
+      }
+    }
+    var last = TILT_TIERS[TILT_TIERS.length - 1];
+    return { level: lv, label: last.label, hint: last.hint, tier: last.tier };
+  };
+
+  var RITUAL_ICON_PATHS = {
+    lantern:
+      '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    shatter:
+      '<path d="m12.5 17-.5-1-.5 1h1z"/><path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>',
+    iron_curse:
+      '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+    perma_mute:
+      '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
+    realm_of_death:
+      '<path d="M4 20 14 10"/><path d="m12 6 6 6"/><path d="M15 3 21 9 18 12 12 6Z"/><path d="M18 3v3"/><path d="M21 6h-3"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3" stroke-opacity="0.55"/>',
+    kalista_save:
+      '<path d="M4 20L20 4"/><path d="M14 4h6v6"/><path d="M7 13l4 4"/>',
+    karthus_requiem:
+      '<path d="M12 2v20"/><path d="M5 12h14"/><circle cx="12" cy="12" r="5"/>',
+    viego_domination:
+      '<path d="M12 3l2.2 6.8L20 6l-2.6 10.5H6.6L4 6l5.8 3.8L12 3z"/><path d="M6.5 20h11"/>',
+  };
+  RITUAL_ICON_PATHS.viego_echo = RITUAL_ICON_PATHS.viego_domination;
 
   ns.getRitualIconSvg = function getRitualIconSvg(id, size) {
-    var s = size || 18;
-    switch (id) {
-      case 'lantern':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>' +
-          '</svg>'
-        );
-      case 'shatter':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="m12.5 17-.5-1-.5 1h1z"/>' +
-          '<path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z"/>' +
-          '<circle cx="15" cy="12" r="1"/><circle cx="9" cy="12" r="1"/>' +
-          '</svg>'
-        );
-      case 'iron_curse':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>' +
-          '<path d="M12 8v4"/><path d="M12 16h.01"/>' +
-          '</svg>'
-        );
-      case 'perma_mute':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>' +
-          '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>' +
-          '</svg>'
-        );
-      case 'realm_of_death':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M4 20 14 10"/>' +
-          '<path d="m12 6 6 6"/>' +
-          '<path d="M15 3 21 9 18 12 12 6Z"/>' +
-          '<path d="M18 3v3"/><path d="M21 6h-3"/>' +
-          '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3" stroke-opacity="0.55"/>' +
-          '</svg>'
-        );
-      case 'karthus_requiem':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M12 2v20"/><path d="M5 12h14"/><circle cx="12" cy="12" r="5"/>' +
-          '</svg>'
-        );
-      case 'viego_domination':
-      case 'viego_echo':
-        return (
-          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-          '<path d="M12 3l2.2 6.8L20 6l-2.6 10.5H6.6L4 6l5.8 3.8L12 3z"/>' +
-          '<path d="M6.5 20h11"/>' +
-          '</svg>'
-        );
-      default:
-        return '';
-    }
-  };
-
-  ns.escapeHtml = function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    var inner = RITUAL_ICON_PATHS[id];
+    if (!inner) return '';
+    var s = Number(size) || 18;
+    return (
+      '<svg width="' + s + '" height="' + s +
+      '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      inner +
+      '</svg>'
+    );
   };
 })((window.SoulHarvester = window.SoulHarvester || {}));

@@ -1,0 +1,372 @@
+/* Soul Harvester — Design Tokens, Base Reset, Shared Controls & Accessibility */
+:root {
+  --bg-panel: rgba(10, 21, 26, 0.84);
+  --ritual-accent: #2de2b3;
+  --border-subtle: color-mix(in srgb, var(--ritual-accent) 18%, transparent);
+  --border-bright: color-mix(in srgb, var(--ritual-accent) 48%, transparent);
+  --text-primary: #eefaf6;
+  --text-secondary: #8ea9a4;
+  --text-muted: #5a7470;
+  --accent-teal: #2de2b3;
+  --accent-cyan: #5efce8;
+  --accent-gold: #facc15;
+  --danger-rose: #fb7185;
+  --font-display: 'Cinzel', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Layer scale */
+  --z-canvas: 0;
+  --z-vignette: 1;
+  --z-presence: 2;
+  --z-sanctum: 4;
+  --z-topbar: 5;
+  --z-fab: 20;
+  --z-stage: 40;
+  --z-stage-canvas: 44;
+  --z-modal: 50;
+  --z-spark: 9999;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: radial-gradient(
+    circle at 30% 25%,
+    color-mix(in srgb, var(--ritual-accent) 15%, #050c10) 0%,
+    #050c10 48%,
+    #020507 100%
+  );
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* Shared Buttons, Chips & Feedback */
+.btn-primary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.15s;
+}
+
+.btn-primary {
+  border: 1px solid var(--ritual-accent, var(--accent-teal));
+  background: color-mix(in srgb, var(--ritual-accent, #2de2b3) 22%, transparent);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: color-mix(in srgb, var(--ritual-accent, #2de2b3) 34%, transparent);
+}
+
+.btn-ghost {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 0.16s, border-color 0.16s;
+}
+
+.icon-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-bright);
+}
+
+.mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.16s, border-color 0.16s, background 0.16s;
+}
+
+.mini-btn:hover {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.mini-btn.accent {
+  border-color: rgba(45, 226, 179, 0.35);
+  color: var(--accent-teal);
+}
+
+.mini-btn.poster {
+  border-color: rgba(244, 114, 182, 0.36);
+  color: #fbcfe8;
+}
+
+.mini-btn.poster:hover {
+  border-color: rgba(244, 114, 182, 0.72);
+  color: #ffffff;
+}
+
+.mini-btn.copied {
+  border-color: var(--accent-teal);
+  background: rgba(45, 226, 179, 0.16);
+  color: #ffffff;
+}
+
+.opgg-btn {
+  border-color: rgba(83, 131, 232, 0.4);
+  color: #93b4ff;
+}
+
+.opgg-btn:hover {
+  color: #c7d7ff;
+  border-color: rgba(83, 131, 232, 0.75);
+}
+
+.region-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+
+.status-chip {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.status-chip.shielded {
+  background: rgba(167, 139, 250, 0.16);
+  color: #c4b5fd;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+}
+
+.status-chip.vulnerable {
+  background: rgba(45, 226, 179, 0.12);
+  color: var(--accent-teal);
+  border: 1px solid rgba(45, 226, 179, 0.35);
+}
+
+.status-chip.kalista-ward {
+  background: rgba(23, 195, 209, 0.16);
+  border: 1px solid rgba(23, 195, 209, 0.52);
+  color: #38d9e6;
+}
+
+.status-chip.soon {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #bae6fd;
+}
+
+.form-feedback,
+.registry-feedback {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+  animation: fadeUp 0.2s ease;
+}
+
+.form-feedback.error,
+.registry-feedback.error {
+  background: rgba(251, 113, 133, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  color: #fda4af;
+}
+
+.form-feedback.warn,
+.registry-feedback.warn {
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.32);
+  color: #fde68a;
+}
+
+/* Keyboard Focus Accessibility */
+.nav-pill:focus-visible,
+.volume-mute-btn:focus-visible,
+.ritual-card:focus-visible,
+.offense-pill:focus-visible,
+.sample-btn:focus-visible,
+.reap-cta-btn:focus-visible,
+.mist-feed-toggle:focus-visible,
+.tribute-fab:focus-visible,
+.icon-btn:focus-visible,
+.btn-primary:focus-visible,
+.btn-ghost:focus-visible,
+.mini-btn:focus-visible,
+.share-btn:focus-visible,
+.profile-tab:focus-visible {
+  outline: 2px solid var(--ritual-accent, #2de2b3);
+  outline-offset: 2px;
+}
+
+/* Shared UI Keyframes */
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes corePulse {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes inputShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideLeft {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .lantern-wrap,
+  .lantern-halo,
+  .lantern-core-pulse,
+  .lantern-inner-orb,
+  .trapped-wisp,
+  .mist-feed-dot,
+  .breath-ring,
+  .curse-ring,
+  .morde-bg-glimpse,
+  .morde-presence-motion,
+  .morde-realm-mist::before,
+  .morde-realm-mist::after,
+  .viego-sanctum-presence,
+  .viego-presence-motion,
+  .viego-sanctum-mist::before,
+  .viego-sanctum-mist::after,
+  .viego-lantern-crown,
+  .tribute-fab-icon,
+  .input-wrap.typing-pulse,
+  .secondary-input.typing-pulse,
+  .typed-char.char-enter,
+  .typing-spark {
+    animation: none !important;
+  }
+
+  .typing-spark {
+    display: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.12s !important;
+  }
+}

@@ -3,26 +3,8 @@
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
-  function hexToRgb(hex) {
-    var clean = String(hex || '#2de2b3').replace('#', '');
-    if (clean.length === 3) {
-      clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
-    }
-    var n = parseInt(clean, 16);
-    if (isNaN(n)) return { r: 45, g: 226, b: 179 };
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-  }
-
-  function mixWithWhite(hex, ratio) {
-    var c = hexToRgb(hex);
-    var r = Math.round(c.r + (255 - c.r) * ratio);
-    var g = Math.round(c.g + (255 - c.g) * ratio);
-    var b = Math.round(c.b + (255 - c.b) * ratio);
-    return 'rgb(' + r + ', ' + g + ', ' + b + ')';
-  }
-
   function mixWithDark(hex, ratio) {
-    var c = hexToRgb(hex);
+    var c = ns.utils.hexToRgb(hex);
     var r = Math.round(c.r * (1 - ratio) + 6 * ratio);
     var g = Math.round(c.g * (1 - ratio) + 10 * ratio);
     var b = Math.round(c.b * (1 - ratio) + 14 * ratio);
@@ -52,12 +34,11 @@
     this.pokeDir = 1;
     this.pokeAnimTimerId = null;
     this.whisperTimerId = null;
+    this.renderedWispCount = 0;
 
     var self = this;
     if (this.svg) {
-      this.svg.addEventListener('click', function () {
-        self.handlePoke();
-      });
+      this.svg.addEventListener('click', function () { self.handlePoke(); });
       this.svg.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
@@ -75,9 +56,8 @@
       this.whisperTimerId = null;
     }
     this.whisperEl.textContent = '\u201C' + text + '\u201D';
-    this.whisperEl.classList.remove('hidden', 'visible');
-    void this.whisperEl.offsetWidth;
-    this.whisperEl.classList.add('visible');
+    this.whisperEl.classList.remove('hidden');
+    ns.utils.restartCssAnimation(this.whisperEl, 'visible', 0);
 
     this.whisperTimerId = setTimeout(function () {
       self.whisperEl.classList.remove('visible');
@@ -90,15 +70,8 @@
 
   LanternController.prototype.handlePoke = function () {
     var self = this;
-    var isMordeEvent = Boolean(
-      typeof document !== 'undefined' &&
-        document.body &&
-        document.body.classList.contains('morde-event-active')
-    );
-
-    if (ns.audio && typeof ns.audio.playLanternPoke === 'function') {
-      ns.audio.playLanternPoke();
-    }
+    var isMordeEvent = Boolean(document.body && document.body.classList.contains('morde-event-active'));
+    if (ns.audio && typeof ns.audio.playLanternPoke === 'function') ns.audio.playLanternPoke();
 
     var milestoneQuote = null;
     if (isMordeEvent) {
@@ -108,9 +81,7 @@
     } else {
       this.pokeCount += 1;
       var count = this.pokeCount;
-      if (this.pokeCount >= 23) {
-        this.pokeCount = 0;
-      }
+      if (this.pokeCount >= (ns.LANTERN_POKE_TRIGGER || 23)) this.pokeCount = 0;
       if (ns.audio && typeof ns.audio.playLanternMilestone === 'function') {
         milestoneQuote = ns.audio.playLanternMilestone(count);
       }
@@ -120,11 +91,10 @@
       this.pokeDir = -this.pokeDir;
       var swingClass = this.pokeDir > 0 ? 'lantern-poke-right' : 'lantern-poke-left';
       this.svg.classList.remove('lantern-poke-left', 'lantern-poke-right', 'lantern-milestone-flare');
-      void this.svg.offsetWidth;
+      // SVGElement lacks HTMLElement.offsetWidth; getBoundingClientRect() forces reflow cleanly
+      this.svg.getBoundingClientRect();
       this.svg.classList.add(swingClass);
-      if (milestoneQuote) {
-        this.svg.classList.add('lantern-milestone-flare');
-      }
+      if (milestoneQuote) this.svg.classList.add('lantern-milestone-flare');
       if (this.pokeAnimTimerId) clearTimeout(this.pokeAnimTimerId);
       this.pokeAnimTimerId = setTimeout(function () {
         self.svg.classList.remove('lantern-poke-left', 'lantern-poke-right', 'lantern-milestone-flare');
@@ -132,72 +102,66 @@
       }, 650);
     }
 
-    if (milestoneQuote) {
-      this.showWhisper(milestoneQuote);
-    }
+    if (milestoneQuote) this.showWhisper(milestoneQuote);
   };
 
   LanternController.prototype.update = function (opts) {
-    var soulCount = opts.soulCount || 0;
-    var tiltLevel = opts.tiltLevel || 5;
-    var viegoActive = Boolean(opts.viegoActive);
-    var accent = viegoActive ? ((ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#138a6b') : (opts.accent || '#2de2b3');
-    var isReaping = Boolean(opts.isReaping);
-    var brightTint = mixWithWhite(accent, viegoActive ? 0.52 : 0.72);
-    var wispTint = mixWithWhite(accent, viegoActive ? 0.34 : 0.45);
+    var o = opts || {};
+    var soulCount = Math.max(0, Number(o.soulCount) || 0);
+    var tiltLevel = typeof o.tiltLevel === 'number' && isFinite(o.tiltLevel) ? o.tiltLevel : 5;
+    var viegoActive = Boolean(o.viegoActive);
+    var accent = viegoActive
+      ? (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#0d6b54'
+      : o.accent || '#2de2b3';
+    var brightTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.52 : 0.72);
+    var wispTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.34 : 0.45);
     var darkGlass = mixWithDark(accent, viegoActive ? 0.94 : 0.88);
 
     if (this.wrap) {
-      var pulseDuration = Math.max(0.85, 3.2 - tiltLevel * 0.22).toFixed(2) + 's';
       this.wrap.style.setProperty('--lantern-accent', accent);
-      this.wrap.style.setProperty('--pulse-duration', pulseDuration);
-      this.wrap.classList.toggle('lantern-reaping', isReaping);
+      this.wrap.style.setProperty('--pulse-duration', Math.max(0.85, 3.2 - tiltLevel * 0.22).toFixed(2) + 's');
+      this.wrap.classList.toggle('lantern-reaping', Boolean(o.isReaping));
       this.wrap.classList.toggle('viego-possessed', viegoActive);
     }
 
     if (this.svg) {
-      this.svg.setAttribute(
-        'aria-label',
-        'Shadow Isles Soul Lantern holding ' + soulCount + ' harvested souls'
-      );
+      this.svg.setAttribute('aria-label', 'Shadow Isles Soul Lantern holding ' + soulCount + ' harvested souls');
     }
 
+    var stops = [this.coreStopMid, this.coreStopOuter, this.edgeStopTop, this.edgeStopBottom];
+    for (var i = 0; i < stops.length; i++) if (stops[i]) stops[i].setAttribute('stop-color', accent);
     if (this.coreStopInner) this.coreStopInner.setAttribute('stop-color', brightTint);
-    if (this.coreStopMid) this.coreStopMid.setAttribute('stop-color', accent);
-    if (this.coreStopOuter) this.coreStopOuter.setAttribute('stop-color', accent);
-    if (this.edgeStopTop) this.edgeStopTop.setAttribute('stop-color', accent);
-    if (this.edgeStopBottom) this.edgeStopBottom.setAttribute('stop-color', accent);
     if (this.innerOrb) this.innerOrb.setAttribute('fill', brightTint);
-    if (this.chainAccent) this.chainAccent.setAttribute('stroke', accent);
-    if (this.crownLine) this.crownLine.setAttribute('stroke', accent);
-    if (this.glass) {
-      this.glass.setAttribute('stroke', accent);
-      this.glass.setAttribute('fill', darkGlass);
-    }
-    if (this.ribGlow) this.ribGlow.setAttribute('stroke', accent);
-    if (this.bottomSpike) this.bottomSpike.setAttribute('stroke', accent);
+
+    var strokes = [this.chainAccent, this.crownLine, this.glass, this.ribGlow, this.bottomSpike];
+    for (var j = 0; j < strokes.length; j++) if (strokes[j]) strokes[j].setAttribute('stroke', accent);
+    if (this.glass) this.glass.setAttribute('fill', darkGlass);
     if (this.gem) this.gem.setAttribute('fill', accent);
 
     if (this.counterText) {
-      var label = soulCount === 1 ? 'Soul' : 'Souls';
-      this.counterText.innerHTML = '<strong>' + soulCount + '</strong> ' + label + ' Sealed';
+      this.counterText.innerHTML = '<strong>' + soulCount + '</strong> ' + (soulCount === 1 ? 'Soul' : 'Souls') + ' Sealed';
     }
 
+    // Update wisps in place unless wisp count changed so slider drags never jitter orbit animations
     if (this.wispsGroup) {
-      var trappedWisps = Math.min(8, Math.max(1, soulCount));
-      this.wispsGroup.innerHTML = '';
-      for (var idx = 0; idx < trappedWisps; idx++) {
-        var angle = (Math.PI * 2 * idx) / trappedWisps;
-        var cx = (110 + Math.cos(angle) * 26).toFixed(2);
-        var cy = (148 + Math.sin(angle) * 28).toFixed(2);
-        var circle = document.createElementNS(SVG_NS, 'circle');
-        circle.setAttribute('cx', cx);
-        circle.setAttribute('cy', cy);
-        circle.setAttribute('r', idx % 2 === 0 ? '3.5' : '2.6');
-        circle.setAttribute('fill', idx % 2 === 0 ? wispTint : accent);
-        circle.setAttribute('class', 'trapped-wisp');
-        circle.style.animationDelay = idx * 0.25 + 's';
-        this.wispsGroup.appendChild(circle);
+      var targetWisps = Math.min(8, Math.max(1, soulCount));
+      if (this.renderedWispCount !== targetWisps) {
+        this.wispsGroup.innerHTML = '';
+        for (var idx = 0; idx < targetWisps; idx++) {
+          var angle = (Math.PI * 2 * idx) / targetWisps;
+          var circle = document.createElementNS(SVG_NS, 'circle');
+          circle.setAttribute('cx', (110 + Math.cos(angle) * 26).toFixed(2));
+          circle.setAttribute('cy', (148 + Math.sin(angle) * 28).toFixed(2));
+          circle.setAttribute('r', idx % 2 === 0 ? '3.5' : '2.6');
+          circle.setAttribute('class', 'trapped-wisp');
+          circle.style.animationDelay = idx * 0.25 + 's';
+          this.wispsGroup.appendChild(circle);
+        }
+        this.renderedWispCount = targetWisps;
+      }
+      var children = this.wispsGroup.children;
+      for (var k = 0; k < children.length; k++) {
+        children[k].setAttribute('fill', k % 2 === 0 ? wispTint : accent);
       }
     }
   };

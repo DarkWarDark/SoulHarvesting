@@ -1,44 +1,37 @@
 /**
  * Cloudflare Pages Function: /api/feed
- * ------------------------------------
- * Live "Whispers from the Mist" recent harvests feed backed by Cloudflare KV (`SOUL_KV`).
- * Uses a single KV key `feed:recent` (JSON array capped at 15 items, 24h TTL).
+ * Live masked "Whispers from the Mist" recent harvests feed (`feed:recent`, 15-item cap, 24h TTL).
  */
 
-import { enforceWriteGuards } from './daily.js';
-import { jsonResponse, getKv, sanitizeText, resolvePublicSin } from './_shared.js';
+import {
+  ALL_FEED_RITUALS,
+  jsonResponse,
+  kvUnavailableResponse,
+  parseJsonBody,
+  getKv,
+  enforceWriteGuards,
+  sanitizeText,
+  resolvePublicSin,
+} from './_shared.js';
 
 const FEED_KEY = 'feed:recent';
 const MAX_FEED_ITEMS = 15;
-const FEED_TTL_SECONDS = 24 * 60 * 60; // 24 hours
-const VALID_RITUALS = new Set([
-  'lantern',
-  'shatter',
-  'iron_curse',
-  'perma_mute',
-  'realm_of_death',
-  'kalista_save',
-  'karthus_requiem',
-  'viego_domination',
-  'viego_echo',
-]);
+const FEED_TTL_SECONDS = 24 * 60 * 60;
 
-const KALISTA_PUBLIC_MSG = 'Saved by Kalista (12h Ward)';
-const KARTHUS_PUBLIC_MSG = 'Marked by Requiem (+3)';
-const VIEGO_PUBLIC_MSG = 'Possessed by the Ruined King';
-const VIEGO_ECHO_PUBLIC_MSG = 'Ruined Echo (+2)';
+const SPECIAL_FEED_MESSAGES = {
+  kalista_save: 'Saved by Kalista (12h Ward)',
+  karthus_requiem: 'Marked by Requiem (+3)',
+  viego_domination: 'Possessed by the Ruined King',
+  viego_echo: 'Ruined Echo (+2)',
+};
 
 function sanitizePublicSin(raw, ritualId) {
-  if (ritualId === 'kalista_save') return KALISTA_PUBLIC_MSG;
-  if (ritualId === 'karthus_requiem') return KARTHUS_PUBLIC_MSG;
-  if (ritualId === 'viego_domination') return VIEGO_PUBLIC_MSG;
-  if (ritualId === 'viego_echo') return VIEGO_ECHO_PUBLIC_MSG;
-  return resolvePublicSin(raw);
+  return SPECIAL_FEED_MESSAGES[ritualId] || resolvePublicSin(raw);
 }
 
 function maskFeedEntry(ev) {
   if (!ev || typeof ev !== 'object') return null;
-  const ritualId = VALID_RITUALS.has(ev.ritualId) ? ev.ritualId : 'lantern';
+  const ritualId = ALL_FEED_RITUALS.has(ev.ritualId) ? ev.ritualId : 'lantern';
   return {
     id: ev.id || `${ev.timestamp || Date.now()}`,
     region: sanitizeText(ev.region, 8, 'NA', true).toUpperCase(),
@@ -51,10 +44,8 @@ function maskFeedEntry(ev) {
 async function readFeed(kv) {
   try {
     const raw = await kv.get(FEED_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.slice(0, MAX_FEED_ITEMS).map(maskFeedEntry).filter(Boolean);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(0, MAX_FEED_ITEMS).map(maskFeedEntry).filter(Boolean) : [];
   } catch (_err) {
     return [];
   }
@@ -62,47 +53,35 @@ async function readFeed(kv) {
 
 export async function onRequestGet({ env }) {
   const kv = getKv(env);
-  if (!kv) {
-    return jsonResponse({ error: 'kv_not_bound', scope: 'local', items: [] }, 503);
-  }
-  const items = await readFeed(kv);
-  return jsonResponse({ items, scope: 'global' }, 200);
+  if (!kv) return kvUnavailableResponse({ scope: 'local', items: [] });
+  return jsonResponse({ items: await readFeed(kv), scope: 'global' }, 200);
 }
 
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
-  if (!kv) {
-    return jsonResponse({ error: 'kv_not_bound', scope: 'local', items: [] }, 503);
-  }
+  if (!kv) return kvUnavailableResponse({ scope: 'local', items: [] });
 
   const guardErr = await enforceWriteGuards(request, kv, 'feed', 20);
   if (guardErr) return guardErr;
 
-  let body;
-  try {
-    body = await request.json();
-  } catch (_err) {
-    return jsonResponse({ error: 'invalid_json' }, 400);
-  }
+  const parsed = await parseJsonBody(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
 
-  const region = sanitizeText(body && body.region, 8, 'NA').toUpperCase();
-  const rawRitual = sanitizeText(body && body.ritualId, 24, 'lantern').toLowerCase();
-  const ritualId = VALID_RITUALS.has(rawRitual) ? rawRitual : 'lantern';
-  const crime = sanitizePublicSin(body && body.crime, ritualId);
-
+  const region = sanitizeText(body.region, 8, 'NA', true).toUpperCase();
+  const rawRitual = sanitizeText(body.ritualId, 24, 'lantern').toLowerCase();
+  const ritualId = ALL_FEED_RITUALS.has(rawRitual) ? rawRitual : 'lantern';
   const now = Date.now();
+
   const entry = {
     id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
     region,
     ritualId,
-    crime,
+    crime: sanitizePublicSin(body.crime, ritualId),
     timestamp: now,
   };
 
-  const existing = await readFeed(kv);
-  const next = [entry, ...existing].slice(0, MAX_FEED_ITEMS);
-
+  const next = [entry, ...(await readFeed(kv))].slice(0, MAX_FEED_ITEMS);
   await kv.put(FEED_KEY, JSON.stringify(next), { expirationTtl: FEED_TTL_SECONDS });
-
   return jsonResponse({ items: next, scope: 'global' }, 200);
 }

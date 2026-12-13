@@ -5,13 +5,9 @@
   var OPGG_ICON =
     '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 
-  /**
-   * Build an OP.GG summoner profile URL.
-   *   buildOpggUrl('euw', 'Big Name#EUW') -> https://op.gg/lol/summoners/euw/Big%20Name-EUW
-   * Splits on the first '#', trims and URL-encodes game name and tag with
-   * encodeURIComponent. Returns null if the region is unknown or the Riot ID
-   * has no game name / tag (OP.GG needs both to resolve a profile).
-   */
+  // Only non-trivial aliases needed; trailing digits are stripped automatically in guessRegionFromTag
+  var REGION_TAG_ALIASES = { eun: 'eune', la1: 'lan', la2: 'las', oc1: 'oce' };
+
   function buildOpggUrl(region, riotId) {
     var regionMeta = ns.getRegion(region);
     if (!regionMeta || riotId === null || riotId === undefined) return null;
@@ -34,7 +30,6 @@
     );
   }
 
-  /** Open an OP.GG profile in a new tab without leaking window.opener / referrer. */
   function openOpgg(region, riotId) {
     var url = buildOpggUrl(region, riotId);
     if (!url) return false;
@@ -43,16 +38,12 @@
     return true;
   }
 
-  /**
-   * Markup for a "View on OP.GG" link-button. Uses a real anchor with
-   * target="_blank" rel="noopener noreferrer". Returns '' when no URL can be built.
-   */
   function opggButtonHtml(region, riotId, className) {
-    var url = buildOpggUrl(region, riotId);
-    if (!url) return '';
     var regionMeta = ns.getRegion(region);
+    var url = regionMeta ? buildOpggUrl(region, riotId) : null;
+    if (!url) return '';
     return (
-      '<a class="' + (className || 'mini-btn opgg-btn') + '" href="' + ns.escapeHtml(url) + '"' +
+      '<a class="' + ns.escapeHtml(className || 'mini-btn opgg-btn') + '" href="' + ns.escapeHtml(url) + '"' +
       ' target="_blank" rel="noopener noreferrer"' +
       ' title="Open ' + ns.escapeHtml(riotId) + ' on OP.GG (' + ns.escapeHtml(regionMeta.label) + ')">' +
       OPGG_ICON +
@@ -61,47 +52,82 @@
     );
   }
 
-  /** Funny shareable one-liner for Discord / X. */
+  function insertBeforeSiteUrl(line, suffix) {
+    var url = ns.SITE_URL;
+    if (url && line.indexOf(url) >= 0) {
+      return line.replace(url, function () {
+        return suffix.trim() + ' ' + url;
+      });
+    }
+    return line + suffix;
+  }
+
   function buildHarvestReceipt(data) {
+    var d = data || {};
     var templates = ns.RECEIPT_TEMPLATES || [];
     var tpl = templates[Math.floor(Math.random() * templates.length)] || '{name}: reaped. {url}';
-    var regionMeta = ns.getRegion(data.region);
+    var regionMeta = ns.getRegion(d.region);
     var tokens = {
-      name: data.riotId,
-      crime: data.crime || ns.RECEIPT_NO_CRIME,
-      ritual: data.ritual ? data.ritual.name : 'the Shadow Isles',
-      tilt: data.tiltLevel !== undefined ? data.tiltLevel : '?',
+      name: d.riotId || 'Unknown',
+      crime: d.crime || ns.RECEIPT_NO_CRIME,
+      ritual: d.ritual ? d.ritual.name : 'the Shadow Isles',
+      tilt: d.tiltLevel !== undefined ? d.tiltLevel : '?',
       region: regionMeta ? regionMeta.label : '??',
       hours: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 1,
       url: ns.SITE_URL,
     };
+
     var line = tpl.replace(/\{(\w+)\}/g, function (match, key) {
       return Object.prototype.hasOwnProperty.call(tokens, key) ? String(tokens[key]) : match;
     });
-    if (data.ritual && data.ritual.id === 'karthus_requiem') {
-      line = line.replace(/\b1x soul\b/i, '3x souls (+3 Karthus Requiem)');
-    } else if (data.viegoDouble) {
+
+    if (d.ritual && d.ritual.id === 'karthus_requiem') {
+      if (/\b1x soul\b/i.test(line)) {
+        line = line.replace(/\b1x soul\b/i, '3x souls (+3 Karthus Requiem)');
+      } else {
+        line = insertBeforeSiteUrl(line, ' [+3 SOULS — Karthus Requiem]');
+      }
+    } else if (d.viegoDouble) {
       line = line.replace(/\b1x soul\b/i, '2x souls');
-      var viegoSig = ' [RUINED ECHO \u00D72 \u2014 Signed by Viego, The Ruined King]';
-      if (line.indexOf(ns.SITE_URL) >= 0) {
-        line = line.replace(ns.SITE_URL, viegoSig.trim() + ' ' + ns.SITE_URL);
-      } else {
-        line += viegoSig;
-      }
+      line = insertBeforeSiteUrl(line, ' [RUINED ECHO \u00D72 \u2014 Signed by Viego, The Ruined King]');
     }
-    if (data.reaperRiotId) {
-      var prefix = data.isRevenge ? ' [BLOOD FEUD REVENGE]' : '';
-      var sig = ' — Claimed by ' + data.reaperRiotId + prefix;
-      if (line.indexOf(ns.SITE_URL) >= 0) {
-        line = line.replace(ns.SITE_URL, sig.trim() + ' ' + ns.SITE_URL);
-      } else {
-        line += sig;
-      }
+
+    if (d.reaperRiotId) {
+      line = insertBeforeSiteUrl(line, ' \u2014 Claimed by ' + d.reaperRiotId);
     }
     return line;
   }
 
-  /** Copy text using the async Clipboard API with a legacy fallback. Resolves true on success. */
+  function legacyCopy(text) {
+    var prevFocus = document.activeElement;
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:-1000px;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      ta.setSelectionRange(0, text.length);
+    } catch (_err) {
+      // ignore
+    }
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (_err) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    if (prevFocus && typeof prevFocus.focus === 'function') {
+      try {
+        prevFocus.focus();
+      } catch (_err) {
+        // ignore
+      }
+    }
+    return ok;
+  }
+
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
       return navigator.clipboard.writeText(text).then(
@@ -116,79 +142,22 @@
     return Promise.resolve(legacyCopy(text));
   }
 
-  function legacyCopy(text) {
-    var ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.top = '-1000px';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch (_err) {
-      ok = false;
-    }
-    document.body.removeChild(ta);
-    return ok;
-  }
-
-  /** Guess a region from a Riot tag like "EUW", "NA1", "KR" (used for sample names). */
-  var REGION_TAG_ALIASES = {
-    eun: 'eune',
-    eun1: 'eune',
-    eune: 'eune',
-    euw: 'euw',
-    euw1: 'euw',
-    na: 'na',
-    na1: 'na',
-    kr: 'kr',
-    kr1: 'kr',
-    br: 'br',
-    br1: 'br',
-    la1: 'lan',
-    lan: 'lan',
-    la2: 'las',
-    las: 'las',
-    oc1: 'oce',
-    oce: 'oce',
-    tr: 'tr',
-    tr1: 'tr',
-    jp: 'jp',
-    jp1: 'jp',
-    ru: 'ru',
-    ru1: 'ru',
-  };
-
   function guessRegionFromTag(tag) {
     var raw = String(tag || '').trim().toLowerCase();
     if (!raw) return null;
-    if (REGION_TAG_ALIASES[raw] && ns.getRegion(REGION_TAG_ALIASES[raw])) {
-      return REGION_TAG_ALIASES[raw];
-    }
+    if (REGION_TAG_ALIASES[raw]) return REGION_TAG_ALIASES[raw];
     var stripped = raw.replace(/\d+$/, '');
-    if (REGION_TAG_ALIASES[stripped] && ns.getRegion(REGION_TAG_ALIASES[stripped])) {
-      return REGION_TAG_ALIASES[stripped];
-    }
+    if (REGION_TAG_ALIASES[stripped]) return REGION_TAG_ALIASES[stripped];
     return ns.getRegion(stripped) ? stripped : null;
   }
 
   function getBaseShareUrl() {
-    if (
-      typeof window !== 'undefined' &&
-      window.location &&
-      (window.location.protocol === 'http:' || window.location.protocol === 'https:')
-    ) {
+    if (ns.utils && ns.utils.canUseRemoteHttp()) {
       return window.location.origin + window.location.pathname;
     }
     return String(ns.SITE_URL || 'https://soulharvesting.pages.dev').replace(/\/+$/, '') + '/';
   }
 
-  /**
-   * Build a pre-filled Reap Link (e.g. /?target=Yasuo%23EUW&region=euw&crime=...&ritual=...).
-   */
   function buildReapLink(opts) {
     var base = getBaseShareUrl();
     var params = new URLSearchParams();
@@ -200,7 +169,6 @@
     return qs ? base + '?' + qs : base;
   }
 
-  /** Build a direct Profile Check Link (/?check=profile). */
   function buildProfileCheckLink() {
     return getBaseShareUrl() + '?check=profile';
   }

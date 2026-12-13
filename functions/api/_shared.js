@@ -1,11 +1,36 @@
 /**
  * Shared Cloudflare Pages Functions utilities (`_shared.js`).
- * Note: Leading underscore prevents Cloudflare Pages from exposing this file as a public route.
+ * Leading underscore prevents Cloudflare Pages from exposing this file as a public route.
  */
 
 export const URL_PATTERN = /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i;
 export const HTML_PATTERN = /<[^>]*>/g;
 export const CONTROL_CHARS = /[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g;
+
+export const HOUR_MS = 60 * 60 * 1000;
+export const RESET_HOUR_UTC = 3;
+export const DAILY_TTL_SECONDS = 48 * 60 * 60;
+const RATE_LIMIT_TTL_SECONDS = 65 * 60;
+
+export const RITUAL_COLORS = {
+  lantern: '#2de2b3',
+  shatter: '#ef4444',
+  iron_curse: '#c86d3b',
+  perma_mute: '#38bdf8',
+  realm_of_death: '#769487',
+};
+
+export const BASE_RITUALS = new Set(Object.keys(RITUAL_COLORS));
+export const ALL_FEED_RITUALS = new Set([
+  ...BASE_RITUALS,
+  'kalista_save',
+  'karthus_requiem',
+  'viego_domination',
+  'viego_echo',
+]);
+export const VALID_REGIONS = new Set([
+  'euw', 'na', 'eune', 'kr', 'br', 'lan', 'las', 'oce', 'tr', 'jp', 'ru',
+]);
 
 export const ALLOWED_PUBLIC_SINS = new Map([
   ['0/10 powerspike', '0/10 Powerspike'],
@@ -30,14 +55,30 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
 }
 
 export function getKv(env) {
-  if (!env) return null;
-  return env.SOUL_KV || env.SOULS_KV || null;
+  return (env && (env.SOUL_KV || env.SOULS_KV)) || null;
+}
+
+export function kvUnavailableResponse(extra = {}) {
+  return jsonResponse({ error: 'kv_not_bound', scope: 'offline', ...extra }, 503);
+}
+
+export async function parseJsonBody(request) {
+  try {
+    const body = await request.json();
+    return { ok: true, body: body && typeof body === 'object' ? body : {} };
+  } catch (_err) {
+    return {
+      ok: false,
+      response: jsonResponse({ error: 'invalid_json', message: 'Invalid request payload.' }, 400),
+    };
+  }
 }
 
 export function sanitizeText(raw, maxLen, fallback = '', rejectUrls = false) {
   if (!raw || typeof raw !== 'string') return fallback;
   const cleaned = raw
     .normalize('NFKC')
+    .replace(/\s+/g, ' ')
     .replace(CONTROL_CHARS, '')
     .replace(HTML_PATTERN, '')
     .replace(/\s+/g, ' ')
@@ -46,8 +87,125 @@ export function sanitizeText(raw, maxLen, fallback = '', rejectUrls = false) {
   return cleaned.slice(0, maxLen).trim() || fallback;
 }
 
+export function parseIntClamped(raw, min, max, fallback) {
+  const n = parseInt(raw, 10);
+  return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
+}
+
 export function resolvePublicSin(raw) {
   const cleaned = sanitizeText(raw, 60, '', true).toLowerCase();
-  if (!cleaned) return '';
-  return ALLOWED_PUBLIC_SINS.get(cleaned) || '';
+  return cleaned ? ALLOWED_PUBLIC_SINS.get(cleaned) || '' : '';
+}
+
+export function normalizeSoulKey(raw) {
+  if (!raw || typeof raw !== 'string') return '';
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch (_err) {
+    // Keep raw if malformed percent-encoding
+  }
+  const clean = decoded.normalize('NFKC').replace(CONTROL_CHARS, '').trim();
+  if (!clean) return '';
+
+  const hashIdx = clean.indexOf('#');
+  const gameName = (hashIdx >= 0 ? clean.slice(0, hashIdx) : clean).replace(/\s+/g, ' ').trim();
+  const tag = hashIdx >= 0 ? clean.slice(hashIdx + 1).replace(/[\s#]+/g, '') : '';
+  if (!gameName) return '';
+
+  return (tag ? `${gameName}#${tag}` : gameName).toLowerCase().slice(0, 64);
+}
+
+export function getClientIp(request) {
+  const cfIp = request.headers.get('CF-Connecting-IP');
+  const fwd = request.headers.get('X-Forwarded-For');
+  return (cfIp || (fwd ? fwd.split(',')[0] : '') || '').trim().slice(0, 64);
+}
+
+export function enforceSameOrigin(request) {
+  const origin = request.headers.get('Origin');
+  if (!origin) return null;
+  try {
+    if (origin !== new URL(request.url).origin) {
+      return jsonResponse({ error: 'forbidden_origin' }, 403);
+    }
+  } catch (_err) {
+    // Ignore malformed URL
+  }
+  return null;
+}
+
+export async function enforceWriteGuards(request, kv, endpointName, maxPerHour = 20) {
+  const originErr = enforceSameOrigin(request);
+  if (originErr) return originErr;
+
+  const ip = getClientIp(request) || 'anon';
+  const now = Date.now();
+  const hourBucket = Math.floor(now / HOUR_MS);
+  const resetAt = (hourBucket + 1) * HOUR_MS;
+  const rlKey = `rl:${endpointName}:${hourBucket}:${ip}`;
+
+  try {
+    const raw = await kv.get(rlKey);
+    const used = Math.max(0, parseInt(raw || '0', 10) || 0);
+    if (used >= maxPerHour) {
+      return jsonResponse(
+        {
+          error: 'rate_limited',
+          limit: maxPerHour,
+          resetAt,
+          retryAfterMs: Math.max(1000, resetAt - now),
+        },
+        429
+      );
+    }
+    await kv.put(rlKey, String(used + 1), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
+  } catch (_err) {
+    // Fail open on transient KV read hiccups
+  }
+
+  return null;
+}
+
+export function getHarvestDayKey(nowMs, resetHourUtc = RESET_HOUR_UTC) {
+  const shifted = new Date(nowMs - resetHourUtc * HOUR_MS);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getNextResetAt(nowMs, resetHourUtc = RESET_HOUR_UTC) {
+  const now = new Date(nowMs);
+  const reset = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+    resetHourUtc,
+    0,
+    0,
+    0
+  );
+  return nowMs < reset ? reset : reset + 24 * HOUR_MS;
+}
+
+export function toPublicSoulRecord(record, defaultCooldownMs = HOUR_MS) {
+  if (!record) return null;
+  const shieldUntil =
+    typeof record.shieldUntil === 'number' && record.shieldUntil > 0
+      ? record.shieldUntil
+      : typeof record.reapedAt === 'number'
+        ? record.reapedAt + defaultCooldownMs
+        : 0;
+  return {
+    key: record.key,
+    riotId: record.riotId,
+    region: record.region || null,
+    reapedAt: record.reapedAt,
+    shieldUntil,
+    shieldType: record.shieldType || 'standard',
+    protectedBy: record.protectedBy || null,
+    protectedAt: typeof record.protectedAt === 'number' ? record.protectedAt : null,
+    lastRitual: record.lastRitual || 'lantern',
+  };
 }
