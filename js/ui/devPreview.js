@@ -76,6 +76,13 @@
       };
       ns.audio.playKalistaFatesCall();
       ctx.mistCanvas.triggerBurst('kalista_save');
+      if (ns.isLocalDevHost && ns.isLocalDevHost() && ctx.profile && ctx.profile.getProfile()) {
+        var kp = ctx.profile.getProfile();
+        var kStreak = ((kp.stats && kp.stats.kalistaStreak) || 0) + 1;
+        var kIds = ['oathsworn_piercer'];
+        if (kStreak >= 2) kIds.push('twice_bound');
+        ctx.profile.handleUnlockedAchievements(kIds, null, Object.assign({}, kp.stats || {}, { kalistaStreak: kStreak, karthusStreak: 0 }));
+      }
       ctx.reapStage.startKalistaSave({
         status: { id: base.id, status: 'shielded', record: mockRecord, remainingMs: mockRecord.shieldUntil - now },
         ritual: base.ritual,
@@ -90,6 +97,24 @@
       var payload = buildPreviewBase(sampleName, ns.getRitualMeta('karthus_requiem'), { bonusSouls: 3 });
       ns.audio.playKarthusRequiem();
       ctx.mistCanvas.triggerBurst('karthus_requiem');
+      if (ns.isLocalDevHost && ns.isLocalDevHost() && ctx.profile && ctx.profile.getProfile()) {
+        var cp = ctx.profile.getProfile();
+        var prevS = cp.stats || {};
+        var cStreak = (Number(prevS.karthusStreak) || 0) + 1;
+        var isSurge = Boolean(
+          (document.body && document.body.classList.contains('morde-event-active')) ||
+          (ns.isBlackMistSurgeActive && ns.isBlackMistSurgeActive())
+        );
+        var surgeCount = isSurge ? (Number(prevS.surgeKarthusCount) || 0) + 1 : Number(prevS.surgeKarthusCount) || 0;
+        var cIds = ['first_sin_sealed', 'chorus_deathsinger'];
+        if (cStreak >= 2) cIds.push('encore_deathsinger');
+        if (surgeCount >= 3) cIds.push('dark_sovereigns_chosen');
+        ctx.profile.handleUnlockedAchievements(
+          cIds,
+          null,
+          Object.assign({}, prevS, { kalistaStreak: 0, karthusStreak: cStreak, surgeKarthusCount: surgeCount })
+        );
+      }
       ctx.reapStage.startKarthusRequiem(payload);
     };
 
@@ -97,6 +122,10 @@
       var payload = buildPreviewBase(sampleName, ns.getRitualMeta('viego_domination'), { viegoTriggered: true });
       if (document.body) document.body.classList.remove('viego-active');
       activatePreviewViego(payload.targetName, 0);
+      if (ns.isLocalDevHost && ns.isLocalDevHost() && ctx.profile && ctx.profile.getProfile()) {
+        var vp = ctx.profile.getProfile();
+        ctx.profile.handleUnlockedAchievements([], null, Object.assign({}, vp.stats || {}, { viegoWitnessed: true }));
+      }
       ns.audio.playViegoDomination();
       ctx.mistCanvas.triggerBurst('viego_domination');
       ctx.reapStage.startViegoDomination(payload);
@@ -125,12 +154,83 @@
     ns.clearMorde = function () { ctx.eventsHud.setMordePreview(false); };
 
     if (ns.isLocalDevHost && ns.isLocalDevHost()) {
+      ns.devSignIn = function (username) {
+        if (!ctx.profile) return null;
+        var clean = String(username || 'LocalWarden').trim().slice(0, 18) || 'LocalWarden';
+        var existing = ctx.profile.getProfile();
+        ctx.profile.authScope = 'local';
+        ctx.profile.saveProfile({
+          username: clean,
+          usernameKey: clean.toLowerCase(),
+          discordId: '999000111222333444',
+          discordUsername: clean.toLowerCase(),
+          discordAvatar: null,
+          createdAt: (existing && existing.createdAt) || Date.now(),
+          achievements: (existing && existing.achievements) || {},
+        });
+        ctx.profile.refreshHistory();
+        if (ctx.profile.isOpen()) ctx.profile.render();
+        return ctx.profile.getProfile();
+      };
+
+      ns.previewAchievement = function (id) {
+        if (!ctx.profile) return;
+        if (!ctx.profile.getProfile()) ns.devSignIn();
+        var list =
+          id === 'all'
+            ? (ns.ACHIEVEMENTS || []).map(function (a) { return a.id; })
+            : [String(id || 'whisper_lantern').trim().toLowerCase()];
+
+        list.forEach(function (achId, idx) {
+          setTimeout(function () {
+            var p = ctx.profile.getProfile();
+            if (p && p.achievements && p.achievements[achId]) {
+              // Already unlocked — still replay toast + rarity sound for quick testing
+              ctx.profile.showAchievementToast(achId);
+            } else {
+              ctx.profile.handleUnlockedAchievements([achId]);
+            }
+          }, idx * 900);
+        });
+      };
+
+      ns.resetAchievements = function () {
+        if (!ctx.profile || !ctx.profile.getProfile()) return;
+        var p = ctx.profile.getProfile();
+        ctx.profile.saveProfile(
+          Object.assign({}, p, {
+            achievements: {},
+            stats: {},
+            bonuses: ns.computeAchievementBonuses({}, {}),
+          })
+        );
+        if (ctx.profile.isOpen()) ctx.profile.render();
+      };
+
       ns.resetLocalLimits = function () {
         ns.utils.storage.remove('soul_harvester_hourly_limit_v1');
         ns.utils.storage.remove('soul_harvester_shield_v1');
         if (ctx.shield && ctx.shield.reapLimiter) ctx.shield.reapLimiter.timestamps = [];
         ctx.eventsHud.renderHourlyQuota();
         ctx.eventsHud.syncViegoPresence();
+      };
+
+      ns.getActiveRates = function () {
+        var b = (ctx.shield && ctx.shield.bonuses) || {};
+        var isSurge =
+          (document.body && document.body.classList.contains('morde-event-active')) ||
+          (ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive() : false);
+        var base = 0.02 + (b.rareChanceBonus || 0);
+        var surge = 0.05 + (b.rareChanceBonus || 0);
+        return {
+          rareBaseChance: (base * 100).toFixed(1) + '%',
+          rareSurgeChance: (surge * 100).toFixed(1) + '%',
+          effectiveRareChance: ((isSurge ? surge : base) * 100).toFixed(1) + '%',
+          shieldMinutes: Math.round(((ctx.shield && ctx.shield.cooldownMs) || 3600000) / 60000),
+          hourlyLimit: ctx.shield ? ctx.shield.hourlyLimit : 14,
+          viegoEchoChance: Math.round((0.1 + (b.viegoEchoBonus || 0)) * 100) + '%',
+          twinHarvestChance: Math.round((b.twinHarvestChance || 0) * 100) + '%',
+        };
       };
     }
   };

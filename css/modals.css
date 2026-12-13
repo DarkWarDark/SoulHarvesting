@@ -991,8 +991,8 @@
 }
 
 .achievement-card {
-  padding: 13px 14px;
-  border-radius: 14px;
+  padding: 11px 13px;
+  border-radius: 13px;
   background: rgba(10, 21, 26, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-left: 3px solid rgba(148, 163, 184, 0.4);
@@ -1001,6 +1001,8 @@
 .achievement-card.is-locked { opacity: 0.78; }
 .achievement-card.tier-bronze.is-unlocked { border-left-color: #d97706; background: linear-gradient(90deg, rgba(217, 119, 6, 0.12), rgba(10, 21, 26, 0.9) 55%); }
 .achievement-card.tier-silver.is-unlocked { border-left-color: #cbd5e1; background: linear-gradient(90deg, rgba(203, 213, 225, 0.12), rgba(10, 21, 26, 0.9) 55%); }
+.achievement-card.tier-gold.is-unlocked { border-left-color: #facc15; background: linear-gradient(90deg, rgba(250, 204, 21, 0.14), rgba(10, 21, 26, 0.92) 55%); }
+.achievement-card.tier-mythic.is-unlocked { border-left-color: #c084fc; background: linear-gradient(90deg, rgba(192, 132, 252, 0.18), rgba(10, 21, 26, 0.94) 55%); }
 
 .achievement-card-top {
   display: flex;
@@ -1038,21 +1040,58 @@
   color: #e2e8f0;
 }
 
+.achievement-tier-badge.tier-gold {
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.56);
+  color: #fde047;
+}
+
+.achievement-tier-badge.tier-mythic {
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.65);
+  color: #e9d5ff;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.35);
+}
+
+.achievement-secret-pill {
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.achievement-progress-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
 .achievement-name {
   font-size: 0.9rem;
   color: var(--text-primary);
 }
 
 .achievement-req {
-  margin: 0 0 6px;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  margin: 0 0 4px;
+  font-size: 0.74rem;
+  line-height: 1.4;
   color: var(--text-secondary);
 }
 
 .achievement-reward {
-  font-size: 0.76rem;
-  line-height: 1.45;
+  font-size: 0.72rem;
+  line-height: 1.4;
   color: #a7f3d0;
 }
 
@@ -1141,7 +1180,7 @@
   position: fixed;
   right: 20px;
   bottom: 20px;
-  z-index: var(--z-modal);
+  z-index: var(--z-spark);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1161,6 +1200,16 @@
   gap: 4px;
   animation: fadeUp 0.28s ease;
   transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.achievement-toast.tier-gold {
+  border-color: rgba(250, 204, 21, 0.58);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 26px rgba(250, 204, 21, 0.22);
+}
+
+.achievement-toast.tier-mythic {
+  border-color: rgba(192, 132, 252, 0.68);
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.78), 0 0 30px rgba(168, 85, 247, 0.35);
 }
 
 .achievement-toast.toast-out {

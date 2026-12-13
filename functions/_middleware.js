@@ -1,9 +1,56 @@
 /**
  * Cloudflare Pages Middleware: Dynamic Discord & OpenGraph Embeds
- * Rewrites OG / Twitter meta tags on `/` when `?target=...` or `?check=profile` is present.
+ * Rewrites OG / Twitter / theme-color meta tags on `/` when `?target=...` or `?check=profile` is present.
  */
 
-import { sanitizeText, RITUAL_COLORS } from './api/_shared.js';
+import {
+  sanitizeText,
+  resolvePublicSin,
+  RITUAL_COLORS,
+  VALID_REGIONS,
+} from './api/_shared.js';
+
+const RITUAL_LABELS = {
+  lantern: 'Banish to Lantern',
+  shatter: 'Soul Shatter',
+  iron_curse: 'Iron IV Curse',
+  perma_mute: 'Perma-Mute Seal',
+  realm_of_death: 'Realm of Death',
+};
+
+export function buildEmbedMeta(url) {
+  const rawTarget = url.searchParams.get('target');
+  const rawCheck = (url.searchParams.get('check') || '').trim().toLowerCase();
+  if (!rawTarget && rawCheck !== 'profile') return null;
+
+  const target = sanitizeText(rawTarget, 36, '', true);
+  if (!target && rawCheck !== 'profile') return null;
+
+  const ritualKey = sanitizeText(url.searchParams.get('ritual'), 24, '', true).toLowerCase();
+  const ritualLabel = RITUAL_LABELS[ritualKey] || '';
+  const regionKey = sanitizeText(url.searchParams.get('region'), 10, '', true).toLowerCase();
+  const regionTag = VALID_REGIONS.has(regionKey) ? ` [${regionKey.toUpperCase()}]` : '';
+  const publicSin = resolvePublicSin(url.searchParams.get('crime'));
+
+  const isTarget = Boolean(target);
+  const title = isTarget
+    ? `Soul Bounty: ${target}${regionTag}${ritualLabel ? ` — ${ritualLabel}` : ''}`
+    : 'Sanctum Account — Soul Harvest';
+
+  const description = isTarget
+    ? (publicSin ? `Crime: ${publicSin} · ` : '') +
+      'Open the Shadow Isles lantern to seal their soul, log the verdict, and climb the Daily Leaderboard.'
+    : 'Sign in with Discord to track your harvests, unlock permanent Sanctum achievements & bonuses, and climb the Daily Leaderboard.';
+
+  return {
+    title,
+    description,
+    siteName: isTarget ? 'Soul Harvest · Shadow Isles Bounty' : 'Soul Harvest',
+    themeColor: RITUAL_COLORS[ritualKey] || '#2de2b3',
+    pageUrl: `${url.origin}${url.pathname}${url.search}`,
+    imageUrl: `${url.origin}/og-card.png`,
+  };
+}
 
 export async function onRequest({ request, next }) {
   if (request.method !== 'GET') return next();
@@ -11,9 +58,8 @@ export async function onRequest({ request, next }) {
   const url = new URL(request.url);
   if (url.pathname !== '/' && url.pathname !== '/index.html') return next();
 
-  const rawTarget = url.searchParams.get('target');
-  const rawCheck = (url.searchParams.get('check') || '').trim().toLowerCase();
-  if (!rawTarget && rawCheck !== 'profile') return next();
+  const meta = buildEmbedMeta(url);
+  if (!meta) return next();
 
   const response = await next();
   const contentType = response.headers.get('content-type') || '';
@@ -21,29 +67,15 @@ export async function onRequest({ request, next }) {
     return response;
   }
 
-  const target = sanitizeText(rawTarget, 36, '', true);
-  const ritual = sanitizeText(url.searchParams.get('ritual'), 24, '', true).toLowerCase();
-  if (!target && rawCheck !== 'profile') return response;
-
-  const isTarget = Boolean(target);
-  const title = isTarget
-    ? 'Shadow Isles Ritual Awaits — Soul Harvest'
-    : 'Sanctum Account — Soul Harvest';
-  const description = isTarget
-    ? 'Someone opened a Shadow Isles lantern ritual. Step into the Sanctum to cool off between queues.'
-    : 'Sign in to your Soul Harvest account to check your harvests, Daily Leaderboard rank, and Soul Alerts.';
-  const themeColor = RITUAL_COLORS[ritual] || '#2de2b3';
-  const pageUrl = `${url.origin}${url.pathname}${url.search}`;
-  const imageUrl = `${url.origin}/og-card.png`;
-
   const setAttr = (val) => ({ element(el) { el.setAttribute('content', val); } });
 
   return new HTMLRewriter()
-    .on('title', { element(el) { el.setInnerContent(title); } })
-    .on('meta[property="og:title"], meta[name="twitter:title"]', setAttr(title))
-    .on('meta[property="og:description"], meta[name="twitter:description"]', setAttr(description))
-    .on('meta[property="og:url"]', setAttr(pageUrl))
-    .on('meta[property="og:image"], meta[name="twitter:image"]', setAttr(imageUrl))
-    .on('meta[name="theme-color"]', setAttr(themeColor))
+    .on('title', { element(el) { el.setInnerContent(meta.title); } })
+    .on('meta[property="og:site_name"]', setAttr(meta.siteName))
+    .on('meta[property="og:title"], meta[name="twitter:title"]', setAttr(meta.title))
+    .on('meta[property="og:description"], meta[name="twitter:description"]', setAttr(meta.description))
+    .on('meta[property="og:url"]', setAttr(meta.pageUrl))
+    .on('meta[property="og:image"], meta[name="twitter:image"]', setAttr(meta.imageUrl))
+    .on('meta[name="theme-color"]', setAttr(meta.themeColor))
     .transform(response);
 }

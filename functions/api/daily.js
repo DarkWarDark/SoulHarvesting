@@ -45,7 +45,7 @@ export async function onRequestPost({ request, env }) {
   let amount = 1;
   try {
     const body = await request.json();
-    amount = parseIntClamped(body && body.amount, 1, 3, 1);
+    amount = parseIntClamped(body && body.amount, 1, 6, 1);
   } catch (_err) {
     // Empty body defaults to 1
   }

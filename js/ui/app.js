@@ -121,6 +121,7 @@
         if (activeProfile && activeProfile.region) setRegion(activeProfile.region);
         shield.setAccountBonuses(activeProfile && activeProfile.bonuses);
         if (eventsHud) {
+          eventsHud.syncMordeAura();
           eventsHud.renderHourlyQuota();
           eventsHud.syncViegoPresence();
         }
@@ -353,6 +354,70 @@
 
     /* ---- Core Reap Execution (Immediate Re-Entrancy Lock) ---- */
 
+    function evaluateLocalAchievements(opts) {
+      var activeProf = profile.getProfile();
+      if (!activeProf) return;
+      var prev = activeProf.stats || {};
+      var now = Date.now();
+      var isSurge = Boolean(
+        (document.body && document.body.classList.contains('morde-event-active')) ||
+        (ns.isBlackMistSurgeActive && ns.isBlackMistSurgeActive(now))
+      );
+      var shifted = new Date(now - 3 * 3600000);
+      var dayKey =
+        shifted.getUTCFullYear() + '-' +
+        String(shifted.getUTCMonth() + 1).padStart(2, '0') + '-' +
+        String(shifted.getUTCDate()).padStart(2, '0');
+      var utcDayKey = new Date(now).toISOString().slice(0, 10);
+
+      if (opts.kalistaSaved) {
+        var nextKalStreak = (Number(prev.kalistaStreak) || 0) + 1;
+        var kalStats = Object.assign({}, prev, { kalistaStreak: nextKalStreak, karthusStreak: 0 });
+        var kalIds = ['oathsworn_piercer'];
+        if (nextKalStreak >= 2) kalIds.push('twice_bound');
+        profile.handleUnlockedAchievements(kalIds, null, kalStats);
+        return;
+      }
+
+      var gained = Math.max(1, Number(opts.bonusSouls) || 1);
+      var nextDaily = (prev.dailyDayKey === dayKey ? Number(prev.dailySouls) || 0 : 0) + gained;
+      var nextLifetime = (Number(prev.lifetimeSouls) || 0) + gained;
+      var nextMordeWin = (Number(prev.mordeWindowSouls) || 0) + (opts.ritualId === 'realm_of_death' && isSurge ? gained : 0);
+      var nextKarStreak = opts.isKarthus ? (Number(prev.karthusStreak) || 0) + 1 : 0;
+      var nextSurgeKar =
+        opts.isKarthus && isSurge
+          ? (prev.surgeDayKey === utcDayKey ? Number(prev.surgeKarthusCount) || 0 : 0) + 1
+          : prev.surgeDayKey === utcDayKey
+            ? Number(prev.surgeKarthusCount) || 0
+            : 0;
+
+      var nextStats = {
+        lifetimeSouls: nextLifetime,
+        dailySouls: nextDaily,
+        dailyDayKey: dayKey,
+        mordeWindowSouls: nextMordeWin,
+        viegoWitnessed: Boolean(prev.viegoWitnessed || opts.isViegoTrigger),
+        kalistaStreak: 0,
+        karthusStreak: nextKarStreak,
+        surgeKarthusCount: nextSurgeKar,
+        surgeDayKey: opts.isKarthus && isSurge ? utcDayKey : prev.surgeDayKey || '',
+      };
+
+      var ids = [];
+      if (nextLifetime >= 1) ids.push('first_sin_sealed');
+      if (nextMordeWin >= 10) ids.push('iron_revenant');
+      if (opts.isKarthus) ids.push('chorus_deathsinger');
+      if (nextKarStreak >= 2) ids.push('encore_deathsinger');
+      if (nextSurgeKar >= 3) ids.push('dark_sovereigns_chosen');
+      if (opts.reapsUnderViego >= 7) ids.push('sovereigns_dominion');
+      if (nextDaily >= 100) ids.push('relentless_harvester');
+      if (nextLifetime >= 500) ids.push('twin_harvest');
+
+      profile.handleUnlockedAchievements(ids, null, nextStats);
+      eventsHud.renderHourlyQuota();
+      eventsHud.syncMordeAura();
+    }
+
     function executeReap(rawName, rawOffense, ritualObj) {
       if (state.isReaping) return;
       showReapFeedback('');
@@ -383,12 +448,11 @@
           eventsHud.renderHourlyQuota();
           if (!attempt.ok) {
             if (attempt.reason === 'kalista_saved') {
-              var kalList = Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length
-                ? attempt.newlyUnlocked
-                : shield.getStoreMode() !== 'remote'
-                  ? ['oathsworn_piercer']
-                  : [];
-              if (kalList.length) profile.handleUnlockedAchievements(kalList);
+              if (shield.getStoreMode() !== 'remote') {
+                evaluateLocalAchievements({ kalistaSaved: true });
+              } else if ((Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length) || attempt.stats) {
+                profile.handleUnlockedAchievements(attempt.newlyUnlocked, attempt.bonuses, attempt.stats);
+              }
               var kCfg = ns.KALISTA_EVENT || {};
               var kalQuip = (kCfg.quips && kCfg.quips[Math.floor(Math.random() * kCfg.quips.length)]) || shieldQuipDeck.next();
               ns.audio.playKalistaFatesCall();
@@ -431,21 +495,29 @@
 
           var displayName = attempt.record.riotId;
           var isKarthus = Boolean(attempt.karthusRequiem);
-          var unlockedAfterReap = Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length
-            ? attempt.newlyUnlocked
-            : isKarthus && shield.getStoreMode() !== 'remote'
-              ? ['chorus_deathsinger']
-              : [];
-          if (unlockedAfterReap.length) {
-            profile.handleUnlockedAchievements(unlockedAfterReap);
-            eventsHud.renderHourlyQuota();
-          }
           var isViegoTrigger = Boolean(attempt.viegoTriggered);
           var isViegoDouble = Boolean(attempt.viegoDouble);
           var isViegoEnded = Boolean(attempt.viegoEnded);
           var wasUnderViego = Boolean(!isViegoTrigger && (attempt.viegoActive || isViegoEnded || isViegoDouble));
-          var bonusSouls = isKarthus ? Number(attempt.bonusSouls) || 3 : isViegoDouble ? 2 : Number(attempt.bonusSouls) || 1;
+          var bonusSouls = Number(attempt.bonusSouls) || (isKarthus ? 3 : isViegoDouble ? 2 : 1);
           var effectiveRitualId = isKarthus ? 'karthus_requiem' : isViegoTrigger ? 'viego_domination' : ritualObj.id;
+
+          if (shield.getStoreMode() !== 'remote') {
+            var viegoCount =
+              (attempt.record && attempt.record.viego && attempt.record.viego.reapsUnderViego) ||
+              (attempt.viego && attempt.viego.reapsUnderViego) ||
+              0;
+            evaluateLocalAchievements({
+              isKarthus: isKarthus,
+              isViegoTrigger: isViegoTrigger,
+              ritualId: ritualObj.id,
+              bonusSouls: bonusSouls,
+              reapsUnderViego: viegoCount,
+            });
+          } else if ((Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length) || attempt.stats) {
+            profile.handleUnlockedAchievements(attempt.newlyUnlocked, attempt.bonuses, attempt.stats);
+            eventsHud.renderHourlyQuota();
+          }
 
           if (isKarthus) ns.audio.playKarthusRequiem();
           else if (isViegoTrigger) ns.audio.playViegoDomination();
@@ -490,6 +562,10 @@
             syncLantern();
           }
 
+          var ironCladReceipt = Boolean(
+            (attempt.bonuses && attempt.bonuses.ironCladReceipt) ||
+            (activeProfile && activeProfile.bonuses && activeProfile.bonuses.ironCladReceipt)
+          );
           var stagePayload = {
             targetName: displayName,
             offense: cleanOffense,
@@ -501,12 +577,14 @@
             viegoTriggered: isViegoTrigger,
             viegoDouble: isViegoDouble,
             viegoEnded: isViegoEnded,
+            ironCladReceipt: ironCladReceipt,
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
               crime: cleanOffense,
               ritual: isKarthus ? ns.getRitualMeta('karthus_requiem') : isViegoTrigger ? ns.getRitualMeta('viego_domination') : ritualObj,
               viegoDouble: isViegoDouble,
+              ironCladReceipt: ironCladReceipt,
               tiltLevel: state.tiltValue,
               region: region,
               reaperRiotId: activeProfile ? activeProfile.username : null,
@@ -761,6 +839,10 @@
     }
 
     // Boot sequence
+    var initialCachedProfile = profile.getProfile();
+    if (initialCachedProfile && initialCachedProfile.bonuses) {
+      shield.setAccountBonuses(initialCachedProfile.bonuses);
+    }
     syncAudioControls();
     ns.typingFx.init({ primaryInputs: [summonerInput, offenseInput] });
     ledger.syncCountBadge();

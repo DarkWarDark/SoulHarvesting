@@ -58,7 +58,7 @@
     return events.reduce(function (sum, ev) {
       if (!ev) return sum;
       var bonus = Number(ev.bonusSouls);
-      if (bonus >= 1 && bonus <= 3) return sum + Math.floor(bonus);
+      if (bonus >= 1 && bonus <= 6) return sum + Math.floor(bonus);
       return sum + (ev.ritualId === 'karthus_requiem' ? 3 : 1);
     }, 0);
   }
@@ -68,11 +68,12 @@
     var username = String(raw.username).trim();
     var usernameKey = String(raw.usernameKey || username).trim().toLowerCase();
     var achievements = raw.achievements && typeof raw.achievements === 'object' ? Object.assign({}, raw.achievements) : {};
+    var stats = raw.stats && typeof raw.stats === 'object' ? Object.assign({}, raw.stats) : {};
     var bonuses =
       raw.bonuses && typeof raw.bonuses === 'object'
         ? Object.assign({}, raw.bonuses)
         : ns.computeAchievementBonuses
-          ? ns.computeAchievementBonuses(achievements)
+          ? ns.computeAchievementBonuses(achievements, stats)
           : { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0, compendium: {} };
     return {
       username: username,
@@ -86,6 +87,7 @@
       discordUsername: raw.discordUsername || null,
       discordAvatar: raw.discordAvatar || null,
       achievements: achievements,
+      stats: raw.stats && typeof raw.stats === 'object' ? Object.assign({}, raw.stats) : {},
       bonuses: bonuses,
       key: raw.boundKey || null,
       riotId: raw.boundRiotId || null,
@@ -291,7 +293,17 @@
     if (!meta) return;
 
     var host = document.getElementById('achievement-toast-host');
-    if (!host) return;
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'achievement-toast-host';
+      host.className = 'achievement-toast-host';
+      host.setAttribute('aria-live', 'polite');
+      document.body.appendChild(host);
+    }
+
+    if (ns.audio && typeof ns.audio.playAchievementUnlock === 'function') {
+      ns.audio.playAchievementUnlock(meta.tier);
+    }
 
     var toast = document.createElement('div');
     toast.className = 'achievement-toast tier-' + meta.tier;
@@ -312,26 +324,32 @@
     }, 5200);
   };
 
-  ProfileController.prototype.handleUnlockedAchievements = function (ids, updatedBonuses) {
-    if (!this.profile || !Array.isArray(ids) || !ids.length) return;
+  ProfileController.prototype.handleUnlockedAchievements = function (ids, updatedBonuses, updatedStats) {
+    if (!this.profile) return;
+    var list = Array.isArray(ids) ? ids : [];
     var nextAchievements = Object.assign({}, this.profile.achievements || {});
     var added = [];
     var now = Date.now();
-    for (var i = 0; i < ids.length; i++) {
-      var id = ids[i];
+    for (var i = 0; i < list.length; i++) {
+      var id = list[i];
       if (!id || nextAchievements[id]) continue;
       nextAchievements[id] = now;
       added.push(id);
     }
-    if (!added.length) return;
+    if (!added.length && !updatedStats && !updatedBonuses) return;
 
+    var nextStats =
+      updatedStats && typeof updatedStats === 'object'
+        ? Object.assign({}, this.profile.stats || {}, updatedStats)
+        : this.profile.stats || {};
     var nextUser = Object.assign({}, this.profile, {
       achievements: nextAchievements,
+      stats: nextStats,
       bonuses:
         updatedBonuses && typeof updatedBonuses === 'object'
           ? updatedBonuses
           : ns.computeAchievementBonuses
-            ? ns.computeAchievementBonuses(nextAchievements)
+            ? ns.computeAchievementBonuses(nextAchievements, nextStats)
             : this.profile.bonuses,
     });
     this.saveProfile(nextUser);
@@ -501,11 +519,28 @@
     if (this.activeTab === 'achievements') {
       var list = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS : [];
       var unlockedMap = p.achievements || {};
+      var stats = p.stats || {};
       var bonuses = p.bonuses || (ns.computeAchievementBonuses ? ns.computeAchievementBonuses(unlockedMap) : {});
       var activePerks = [];
-      if (bonuses.rareChanceBonus > 0) activePerks.push('+0.1% Rare Encounter');
-      if (bonuses.shieldReductionMs > 0) activePerks.push('55m Soul Shield');
-      if (bonuses.hourlyLimitBonus > 0) activePerks.push('15/hr Reap Cap');
+      if (bonuses.rareChanceBonus > 0) {
+        activePerks.push('+' + (bonuses.rareChanceBonus * 100).toFixed(1) + '% Rare Chance');
+      }
+      if (bonuses.shieldReductionMs > 0) {
+        var shieldMins = Math.round(60 - bonuses.shieldReductionMs / 60000);
+        activePerks.push(shieldMins + 'm Soul Shield');
+      }
+      if (bonuses.hourlyLimitBonus > 0) {
+        activePerks.push((14 + bonuses.hourlyLimitBonus) + '/hr Reap Cap');
+      }
+      if (bonuses.viegoEchoBonus > 0) {
+        activePerks.push(Math.round((0.1 + bonuses.viegoEchoBonus) * 100) + '% Ruined Echo');
+      }
+      if (bonuses.twinHarvestChance > 0) {
+        activePerks.push(Math.round(bonuses.twinHarvestChance * 100) + '% Twin Harvest');
+      }
+      if (bonuses.ironCladReceipt) {
+        activePerks.push('Iron-Clad Receipt');
+      }
 
       var perksHtml = activePerks.length
         ? '<div class="active-bonuses-bar"><span class="bonuses-label">Active Bonuses</span><div class="bonuses-chips">' +
@@ -515,17 +550,31 @@
 
       var cardsHtml = list.map(function (ach) {
         var isUnlocked = Boolean(unlockedMap[ach.id]);
+        var isHiddenSecret = Boolean(ach.secret && !isUnlocked);
+        var secretTag = ach.secret ? '<span class="achievement-secret-pill">SECRET</span>' : '';
+        var displayName = isHiddenSecret ? '?????' : ach.name;
+        var displayReq = isHiddenSecret ? '?????' : ach.requirement;
+        var displayReward = isHiddenSecret ? '?????' : ach.reward;
+        var progressNote = '';
+        if (!isUnlocked && ach.id === 'iron_revenant' && typeof stats.mordeWindowSouls === 'number') {
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(10, stats.mordeWindowSouls) + '/10</span>';
+        } else if (!isUnlocked && ach.id === 'relentless_harvester' && typeof stats.dailySouls === 'number') {
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(100, stats.dailySouls) + '/100 today</span>';
+        } else if (!isUnlocked && ach.id === 'twin_harvest' && typeof stats.lifetimeSouls === 'number') {
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(500, stats.lifetimeSouls) + '/500</span>';
+        }
         return (
           '<div class="achievement-card tier-' + ns.escapeHtml(ach.tier) + (isUnlocked ? ' is-unlocked' : ' is-locked') + '">' +
           '  <div class="achievement-card-top">' +
           '    <div class="achievement-title-row">' +
           '      <span class="achievement-tier-badge tier-' + ns.escapeHtml(ach.tier) + '">' + ns.escapeHtml(ach.tierLabel) + '</span>' +
-          '      <strong class="achievement-name">' + ns.escapeHtml(ach.name) + '</strong>' +
+          secretTag +
+          '      <strong class="achievement-name">' + ns.escapeHtml(displayName) + '</strong>' +
           '    </div>' +
           '    <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Unlocked' : 'Locked') + '</span>' +
           '  </div>' +
-          '  <p class="achievement-req">' + ns.escapeHtml(ach.requirement) + '</p>' +
-          '  <div class="achievement-reward"><strong>Reward:</strong> ' + ns.escapeHtml(ach.reward) + '</div>' +
+          '  <p class="achievement-req">' + ns.escapeHtml(displayReq) + progressNote + '</p>' +
+          '  <div class="achievement-reward"><strong>Reward:</strong> ' + ns.escapeHtml(displayReward) + '</div>' +
           '</div>'
         );
       }).join('');
@@ -536,9 +585,11 @@
     if (this.activeTab === 'compendium') {
       var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
       var achMap = p.achievements || {};
+      var pStats = p.stats || {};
       var champCards = champs.map(function (ch) {
-        var isUnlocked = Boolean(achMap[ch.achievementId]);
+        var isUnlocked = Boolean(achMap[ch.achievementId] || (ch.statFlag && pStats[ch.statFlag]));
         var reqMeta = ns.getAchievementMeta ? ns.getAchievementMeta(ch.achievementId) : null;
+        var unlockText = ch.unlockHint || (reqMeta ? 'Unlock ' + reqMeta.name : 'Unlock the corresponding achievement');
         return (
           '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
           '  <div class="compendium-art-wrap" aria-hidden="true">' +
@@ -551,7 +602,7 @@
           '    </div>' +
           (isUnlocked
             ? '<p class="compendium-lore">' + ns.escapeHtml(ch.lore) + '</p><p class="compendium-mechanic"><strong>' + ns.escapeHtml(ch.encounterName) + ':</strong> ' + ns.escapeHtml(ch.mechanic) + '</p>'
-            : '<p class="compendium-lore">Unlock <strong>' + ns.escapeHtml(reqMeta ? reqMeta.name : 'the corresponding achievement') + '</strong> to reveal this champion\u2019s Sanctum dossier.</p>') +
+            : '<p class="compendium-lore"><strong>' + ns.escapeHtml(unlockText) + '</strong> to reveal this champion\u2019s Sanctum dossier.</p>') +
           '  </div>' +
           '</article>'
         );
@@ -661,7 +712,7 @@
     var totalAch = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS.length : 3;
     var totalComp = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS.length : 2;
     var unlockedComp = (ns.COMPENDIUM_CHAMPIONS || []).filter(function (c) {
-      return Boolean(p.achievements && p.achievements[c.achievementId]);
+      return Boolean((p.achievements && p.achievements[c.achievementId]) || (c.statFlag && p.stats && p.stats[c.statFlag]));
     }).length;
 
     this.body.innerHTML =

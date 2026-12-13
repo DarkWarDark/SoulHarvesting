@@ -535,35 +535,132 @@
 
   ns.ACHIEVEMENTS = [
     {
+      id: 'first_sin_sealed',
+      tier: 'bronze',
+      tierLabel: 'BRONZE',
+      name: 'First Sin Sealed',
+      requirement: 'Harvest your 1st soul in the lantern.',
+      reward: 'Thresh Compendium',
+      bonusLabel: 'Thresh Compendium',
+    },
+    {
       id: 'whisper_lantern',
       tier: 'bronze',
       tierLabel: 'BRONZE',
       name: 'Whisper in the Lantern',
-      requirement: 'Poke the SVG Soul Lantern 23 times to trigger the hidden Easter egg.',
-      reward: '+0.1% permanent Stage 1 rare encounter chance.',
+      requirement: 'Is the lantern really static?',
+      reward: '+0.1% rare encounter chance',
       bonusLabel: '+0.1% Rare Chance',
+    },
+    {
+      id: 'iron_revenant',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      name: 'Iron Revenant',
+      requirement: 'Harvest 10 souls with Realm of Death (00:00\u201303:00 UTC).',
+      reward: 'Mordekaiser Compendium \u00B7 Iron-clad receipt accent',
+      bonusLabel: 'Iron-Clad Receipt',
     },
     {
       id: 'oathsworn_piercer',
       tier: 'silver',
       tierLabel: 'SILVER',
       name: 'Oathsworn Piercer',
-      requirement: "Have Kalista (Fate's Call) block a harvest and place her 12h Oathsworn Ward.",
-      reward: 'Unlocks Kalista in the Compendium + lowers the Soul Shield you place on targets by 5 minutes (60m \u2192 55m).',
-      bonusLabel: '-5m Soul Shield (55m)',
+      requirement: 'Witness an interference for the first time.',
+      reward: 'Kalista Compendium \u00B7 -5m Soul Shield',
+      bonusLabel: '-5m Soul Shield',
     },
     {
       id: 'chorus_deathsinger',
       tier: 'silver',
       tierLabel: 'SILVER',
       name: 'Chorus of the Deathsinger',
-      requirement: 'Witness Karthus (Requiem) detonate for +3 Souls in a single harvest.',
-      reward: 'Unlocks Karthus in the Compendium + +1 permanent Hourly Reap Cap (14 \u2192 15).',
-      bonusLabel: '+1 Hourly Reap Cap (15/hr)',
+      requirement: 'Witness Karthus\u2019s Requiem for the first time.',
+      reward: 'Karthus Compendium \u00B7 +1 hourly reap cap',
+      bonusLabel: '+1 Hourly Reap Cap',
+    },
+    {
+      id: 'sovereigns_dominion',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      name: 'Sovereign\u2019s Dominion',
+      requirement: 'Complete 7 reaps in a single Ruined King Mode.',
+      reward: 'Viego Compendium \u00B7 +2% Ruined Echo chance',
+      bonusLabel: '+2% Ruined Echo',
+    },
+    {
+      id: 'relentless_harvester',
+      tier: 'gold',
+      tierLabel: 'GOLD',
+      name: 'Relentless Harvester',
+      requirement: 'Harvest 100 souls in a single day.',
+      reward: '+1 hourly reap cap',
+      bonusLabel: '+1 Hourly Reap Cap',
+    },
+    {
+      id: 'twin_harvest',
+      tier: 'gold',
+      tierLabel: 'GOLD',
+      name: 'Twin Harvest of the Mist',
+      requirement: 'Harvest 500 lifetime souls.',
+      reward: '+1% chance to 2x all souls on any reap',
+      bonusLabel: '+1% Twin Harvest (2x)',
+    },
+    {
+      id: 'twice_bound',
+      tier: 'gold',
+      tierLabel: 'GOLD',
+      secret: true,
+      name: 'Twice Bound by Vengeance',
+      requirement: 'Defy the Spear of Vengeance twice without pause.',
+      reward: '-5m Soul Shield (stacks to 50m)',
+      bonusLabel: '-5m Soul Shield',
+    },
+    {
+      id: 'encore_deathsinger',
+      tier: 'mythic',
+      tierLabel: 'MYTHIC',
+      secret: true,
+      name: 'Encore of the Deathsinger',
+      requirement: 'Hear the Deathsinger\u2019s final song twice in a single breath.',
+      reward: '+0.2% rare encounter chance',
+      bonusLabel: '+0.2% Rare Chance',
+    },
+    {
+      id: 'dark_sovereigns_chosen',
+      tier: 'mythic',
+      tierLabel: 'MYTHIC',
+      secret: true,
+      name: 'Dark Sovereign\u2019s Chosen',
+      requirement: 'Reap the Deathsinger\u2019s harvest thrice while the Iron Revenant reigns.',
+      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance',
+      bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
     },
   ];
 
   ns.COMPENDIUM_CHAMPIONS = [
+    {
+      id: 'thresh',
+      achievementId: 'first_sin_sealed',
+      name: 'Thresh',
+      title: 'The Chain Warden',
+      accent: '#2de2b3',
+      image: './img/champions/thresh-cutout.jpg?v=' + ns.ASSET_VERSION,
+      encounterName: 'Soul Lantern',
+      mechanic: 'Keeper of the Sanctum lantern — seals every harvested summoner behind emerald glass for the Soul Shield cooldown.',
+      lore: 'Sadistic and cunning, the Chain Warden delights in collecting the tilted spirits of solo queue inside his spectral lantern.',
+    },
+    {
+      id: 'mordekaiser',
+      achievementId: 'iron_revenant',
+      name: 'Mordekaiser',
+      title: 'The Iron Revenant',
+      accent: '#769487',
+      image: './img/champions/morde-cutout.png?v=' + ns.ASSET_VERSION,
+      encounterName: 'Realm of Death',
+      mechanic: 'Opens his forged-iron ritual and triggers the Black Mist Surge (2% \u2192 5% rare encounters) daily from 00:00\u201303:00 UTC.',
+      lore: 'Twice slain and thrice born, the Iron Revenant drags defiant souls into his death realm where Nightfall stands eternal.',
+    },
     {
       id: 'kalista',
       achievementId: 'oathsworn_piercer',
@@ -586,6 +683,19 @@
       mechanic: 'Channels a sky-beam across the Sanctum and detonates a single harvest into a +3 Souls triple claim.',
       lore: 'Harbinger of oblivion and devoted choir of the Shadow Isles, Karthus turns a lone summoner\u2019s tilt into a chorus felt across the entire Rift.',
     },
+    {
+      id: 'viego',
+      achievementId: 'sovereigns_dominion',
+      statFlag: 'viegoWitnessed',
+      unlockHint: 'Witness Viego\u2019s Sovereign\u2019s Domination',
+      name: 'Viego',
+      title: 'The Ruined King',
+      accent: '#0d6b54',
+      image: './img/champions/viego-cutout.png?v=' + ns.ASSET_VERSION,
+      encounterName: 'Sovereign\u2019s Domination',
+      mechanic: 'Takes over the Sanctum for the rest of the hour, empowering harvests with a Ruined Echo chance to claim +2 Souls.',
+      lore: 'Once ruler of a long-lost kingdom, Viego commands the Black Mist itself — bending every lantern and every tilted soul to his Ruination.',
+    },
   ];
 
   ns.getAchievementMeta = function getAchievementMeta(id) {
@@ -595,18 +705,44 @@
     return null;
   };
 
-  ns.computeAchievementBonuses = function computeAchievementBonuses(achievements) {
+  ns.computeAchievementBonuses = function computeAchievementBonuses(achievements, stats) {
     var map = achievements && typeof achievements === 'object' ? achievements : {};
+    var st = stats && typeof stats === 'object' ? stats : {};
+    var hasFirstSin = Boolean(map.first_sin_sealed);
     var hasWhisper = Boolean(map.whisper_lantern);
+    var hasIronRevenant = Boolean(map.iron_revenant);
     var hasOathsworn = Boolean(map.oathsworn_piercer);
     var hasChorus = Boolean(map.chorus_deathsinger);
+    var hasSovereign = Boolean(map.sovereigns_dominion);
+    var hasRelentless = Boolean(map.relentless_harvester);
+    var hasTwin = Boolean(map.twin_harvest);
+    var hasTwiceBound = Boolean(map.twice_bound);
+    var hasEncore = Boolean(map.encore_deathsinger);
+    var hasDarkSovereign = Boolean(map.dark_sovereigns_chosen);
+
+    var rareChanceBonus = Number(
+      ((hasWhisper ? 0.001 : 0) + (hasEncore ? 0.002 : 0) + (hasDarkSovereign ? 0.002 : 0)).toFixed(4)
+    );
+    var shieldReductionMs =
+      (hasOathsworn ? 5 * 60 * 1000 : 0) + (hasTwiceBound ? 5 * 60 * 1000 : 0);
+    var hourlyLimitBonus =
+      (hasChorus ? 1 : 0) + (hasRelentless ? 1 : 0) + (hasDarkSovereign ? 1 : 0);
+    var viegoEchoBonus = hasSovereign ? 0.02 : 0;
+    var twinHarvestChance = hasTwin ? 0.01 : 0;
+
     return {
-      rareChanceBonus: hasWhisper ? 0.001 : 0,
-      shieldReductionMs: hasOathsworn ? 5 * 60 * 1000 : 0,
-      hourlyLimitBonus: hasChorus ? 1 : 0,
+      rareChanceBonus: rareChanceBonus,
+      shieldReductionMs: shieldReductionMs,
+      hourlyLimitBonus: hourlyLimitBonus,
+      viegoEchoBonus: viegoEchoBonus,
+      twinHarvestChance: twinHarvestChance,
+      ironCladReceipt: hasIronRevenant,
       compendium: {
+        thresh: hasFirstSin,
+        mordekaiser: hasIronRevenant,
         kalista: hasOathsworn,
         karthus: hasChorus,
+        viego: hasSovereign || Boolean(st.viegoWitnessed),
       },
     };
   };
