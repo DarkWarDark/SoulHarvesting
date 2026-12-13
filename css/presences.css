@@ -25,7 +25,7 @@
 }
 
 /* ================================================================
- * Mordekaiser Timed Event (00:00–03:00 UTC) — Iron Revenant Presence
+ * Mordekaiser Timed Event (20:00–00:00 UTC) — Iron Revenant Presence
  * ================================================================ */
 .morde-bg-glimpse {
   --morde-h: clamp(660px, 92vh, 920px);
@@ -55,7 +55,7 @@ body.morde-event-active .morde-bg-glimpse {
 }
 
 body.morde-event-active .morde-presence-motion {
-  will-change: transform, filter;
+  will-change: transform;
   animation: mordePresenceBreathe 24s ease-in-out infinite;
 }
 
@@ -201,7 +201,7 @@ body.viego-intervening .viego-sanctum-presence {
 }
 
 body.viego-active .viego-presence-motion {
-  will-change: transform, filter;
+  will-change: transform;
   animation: viegoPresenceBreathe 7.8s ease-in-out infinite;
 }
 
@@ -387,14 +387,8 @@ body.viego-active .viego-sanctum-mist {
 }
 
 @keyframes mordePresenceBreathe {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0) scale(1, 1);
-    filter: brightness(0.95) drop-shadow(0 0 14px rgba(78, 118, 102, 0.26));
-  }
-  50% {
-    transform: translate3d(0px, -6px, 0) scale(1.014, 1.02);
-    filter: brightness(1.06) drop-shadow(0 0 28px rgba(114, 168, 144, 0.46));
-  }
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1, 1); }
+  50% { transform: translate3d(0px, -6px, 0) scale(1.014, 1.02); }
 }
 
 @keyframes viegoPresenceHover {
@@ -405,14 +399,8 @@ body.viego-active .viego-sanctum-mist {
 }
 
 @keyframes viegoPresenceBreathe {
-  0%, 100% {
-    transform: translate3d(0px, 0px, 0) scale(1, 1) skewX(0deg);
-    filter: brightness(0.96) drop-shadow(0 0 14px rgba(13, 107, 84, 0.26));
-  }
-  50% {
-    transform: translate3d(2px, -8px, 0) scale(1.018, 1.028) skewX(-0.9deg);
-    filter: brightness(1.06) drop-shadow(0 0 28px rgba(47, 168, 137, 0.48));
-  }
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1, 1) skewX(0deg); }
+  50% { transform: translate3d(2px, -8px, 0) scale(1.018, 1.028) skewX(-0.9deg); }
 }
 
 @keyframes viegoCrownHover {
