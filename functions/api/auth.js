@@ -1,24 +1,22 @@
 /**
  * Cloudflare Pages Function: /api/auth
- * ------------------------------------
- * Normal site account authentication (Register / Login / Logout / Session)
- * backed by Cloudflare KV (`SOUL_KV`) using Web Crypto PBKDF2-SHA256.
- *
- * Future Riot API integration will bind a verified Riot ID (`boundRiotId`,
- * `boundRegion`, `riotVerified: true`) to the user record.
- *
- * Routes:
- *   GET  /api/auth  -> returns { authenticated, user, scope: 'global' }
- *   POST /api/auth  -> { action: 'register' | 'login' | 'logout', ... }
+ * Site account authentication (Register / Login / Logout / Session)
+ * backed by Cloudflare KV (`SOUL_KV`) with PBKDF2-SHA256 & HttpOnly sessions.
  */
 
-import { enforceWriteGuards } from './daily.js';
-import { jsonResponse, getKv } from './_shared.js';
+import {
+  jsonResponse,
+  kvUnavailableResponse,
+  parseJsonBody,
+  getKv,
+  enforceWriteGuards,
+} from './_shared.js';
 
 const SESSION_COOKIE_NAME = 'sh_session';
-const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const PBKDF2_ITERATIONS = 100000;
 const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,18}$/;
+const TEXT_ENCODER = new TextEncoder();
 
 function toHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -36,32 +34,22 @@ function fromHex(hex) {
 }
 
 function constantTimeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
-    return false;
-  }
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
 async function hashPassword(password, saltBytes) {
-  const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
-    enc.encode(password),
+    TEXT_ENCODER.encode(password),
     { name: 'PBKDF2' },
     false,
     ['deriveBits']
   );
   const derived = await crypto.subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: saltBytes,
-      iterations: PBKDF2_ITERATIONS,
-      hash: 'SHA-256',
-    },
+    { name: 'PBKDF2', salt: saltBytes, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
     keyMaterial,
     256
   );
@@ -69,8 +57,7 @@ async function hashPassword(password, saltBytes) {
 }
 
 async function hashSessionToken(token) {
-  const enc = new TextEncoder();
-  const digest = await crypto.subtle.digest('SHA-256', enc.encode(String(token || '')));
+  const digest = await crypto.subtle.digest('SHA-256', TEXT_ENCODER.encode(String(token || '')));
   return toHex(new Uint8Array(digest));
 }
 
@@ -84,24 +71,28 @@ function parseCookies(request) {
   const header = request.headers.get('Cookie') || '';
   const map = {};
   if (!header) return map;
-  header.split(';').forEach((part) => {
+  for (const part of header.split(';')) {
     const idx = part.indexOf('=');
-    if (idx < 0) return;
+    if (idx < 0) continue;
     const key = part.slice(0, idx).trim();
-    const val = part.slice(idx + 1).trim();
-    if (key) map[key] = decodeURIComponent(val);
-  });
+    const rawVal = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      map[key] = decodeURIComponent(rawVal);
+    } catch (_err) {
+      map[key] = rawVal;
+    }
+  }
   return map;
 }
 
 function buildSessionCookie(request, token, maxAgeSeconds) {
-  const isHttps = (() => {
-    try {
-      return new URL(request.url).protocol === 'https:';
-    } catch (_err) {
-      return true;
-    }
-  })();
+  let isHttps = true;
+  try {
+    isHttps = new URL(request.url).protocol === 'https:';
+  } catch (_err) {
+    // default true
+  }
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
@@ -151,22 +142,35 @@ function validatePassword(raw) {
   return { ok: true, password: raw };
 }
 
+async function issueSessionResponse(request, kv, userRecord, status = 200, extraWrites = []) {
+  const token = generateToken(32);
+  const tokenHash = await hashSessionToken(token);
+  const sessionRecord = { usernameKey: userRecord.usernameKey, createdAt: Date.now() };
+  await Promise.all([
+    ...extraWrites,
+    kv.put(`session:${tokenHash}`, JSON.stringify(sessionRecord), {
+      expirationTtl: SESSION_TTL_SECONDS,
+    }),
+  ]);
+  return jsonResponse(
+    { ok: true, authenticated: true, user: toPublicUser(userRecord), scope: 'global' },
+    status,
+    { 'Set-Cookie': buildSessionCookie(request, token, SESSION_TTL_SECONDS) }
+  );
+}
+
 export async function getAuthenticatedUser(request, kv) {
   if (!request || !kv) return null;
-  const cookies = parseCookies(request);
-  const token = cookies[SESSION_COOKIE_NAME];
+  const token = parseCookies(request)[SESSION_COOKIE_NAME];
   if (!token) return null;
 
   try {
-    const tokenHash = await hashSessionToken(token);
-    const rawSession = await kv.get(`session:${tokenHash}`);
+    const rawSession = await kv.get(`session:${await hashSessionToken(token)}`);
     if (!rawSession) return null;
     const session = JSON.parse(rawSession);
     if (!session || !session.usernameKey) return null;
     const rawUser = await kv.get(`user:${session.usernameKey}`);
-    if (!rawUser) return null;
-    const user = JSON.parse(rawUser);
-    return toPublicUser(user);
+    return rawUser ? toPublicUser(JSON.parse(rawUser)) : null;
   } catch (_err) {
     return null;
   }
@@ -174,44 +178,31 @@ export async function getAuthenticatedUser(request, kv) {
 
 export async function onRequestGet({ request, env }) {
   const kv = getKv(env);
-  if (!kv) {
-    return jsonResponse({ error: 'kv_not_bound', authenticated: false, user: null, scope: 'offline' }, 503);
-  }
+  if (!kv) return kvUnavailableResponse({ authenticated: false, user: null });
 
   const user = await getAuthenticatedUser(request, kv);
-  if (!user) {
-    return jsonResponse({ authenticated: false, user: null, scope: 'global' }, 200);
-  }
-  return jsonResponse({ authenticated: true, user, scope: 'global' }, 200);
+  return jsonResponse({ authenticated: Boolean(user), user: user || null, scope: 'global' }, 200);
 }
 
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
-  if (!kv) {
-    return jsonResponse({ error: 'kv_not_bound', scope: 'offline' }, 503);
-  }
+  if (!kv) return kvUnavailableResponse();
 
-  let body;
-  try {
-    body = await request.json();
-  } catch (_err) {
-    return jsonResponse({ error: 'invalid_json', message: 'Invalid request payload.' }, 400);
-  }
-
-  const action = String((body && body.action) || '').trim().toLowerCase();
+  const parsed = await parseJsonBody(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
+  const action = String(body.action || '').trim().toLowerCase();
 
   if (action === 'logout') {
     const guardErr = await enforceWriteGuards(request, kv, 'auth_logout', 30);
     if (guardErr) return guardErr;
 
-    const cookies = parseCookies(request);
-    const token = cookies[SESSION_COOKIE_NAME];
+    const token = parseCookies(request)[SESSION_COOKIE_NAME];
     if (token) {
       try {
-        const tokenHash = await hashSessionToken(token);
-        await kv.delete(`session:${tokenHash}`);
+        await kv.delete(`session:${await hashSessionToken(token)}`);
       } catch (_err) {
-        // ignore
+        // Ignore deletion error
       }
     }
     return jsonResponse(
@@ -225,18 +216,13 @@ export async function onRequestPost({ request, env }) {
     const guardErr = await enforceWriteGuards(request, kv, 'auth_register', 10);
     if (guardErr) return guardErr;
 
-    const uCheck = validateUsername(body && body.username);
-    if (!uCheck.ok) {
-      return jsonResponse({ error: 'invalid_username', message: uCheck.message }, 400);
-    }
-    const pCheck = validatePassword(body && body.password);
-    if (!pCheck.ok) {
-      return jsonResponse({ error: 'invalid_password', message: pCheck.message }, 400);
-    }
+    const uCheck = validateUsername(body.username);
+    if (!uCheck.ok) return jsonResponse({ error: 'invalid_username', message: uCheck.message }, 400);
+    const pCheck = validatePassword(body.password);
+    if (!pCheck.ok) return jsonResponse({ error: 'invalid_password', message: pCheck.message }, 400);
 
     const userKvKey = `user:${uCheck.usernameKey}`;
-    const existing = await kv.get(userKvKey);
-    if (existing) {
+    if (await kv.get(userKvKey)) {
       return jsonResponse(
         { error: 'username_taken', message: 'That username is already claimed in the Sanctum.' },
         409
@@ -245,13 +231,11 @@ export async function onRequestPost({ request, env }) {
 
     const saltBytes = new Uint8Array(16);
     crypto.getRandomValues(saltBytes);
-    const passwordHash = await hashPassword(pCheck.password, saltBytes);
-
     const userRecord = {
       username: uCheck.username,
       usernameKey: uCheck.usernameKey,
       salt: toHex(saltBytes),
-      passwordHash,
+      passwordHash: await hashPassword(pCheck.password, saltBytes),
       createdAt: Date.now(),
       boundRiotId: null,
       boundKey: null,
@@ -259,78 +243,39 @@ export async function onRequestPost({ request, env }) {
       riotVerified: false,
     };
 
-    const token = generateToken(32);
-    const tokenHash = await hashSessionToken(token);
-    const sessionRecord = {
-      usernameKey: uCheck.usernameKey,
-      createdAt: Date.now(),
-    };
-
-    await Promise.all([
+    return issueSessionResponse(request, kv, userRecord, 201, [
       kv.put(userKvKey, JSON.stringify(userRecord)),
-      kv.put(`session:${tokenHash}`, JSON.stringify(sessionRecord), {
-        expirationTtl: SESSION_TTL_SECONDS,
-      }),
     ]);
-
-    return jsonResponse(
-      { ok: true, authenticated: true, user: toPublicUser(userRecord), scope: 'global' },
-      201,
-      { 'Set-Cookie': buildSessionCookie(request, token, SESSION_TTL_SECONDS) }
-    );
   }
 
   if (action === 'login') {
     const guardErr = await enforceWriteGuards(request, kv, 'auth_login', 20);
     if (guardErr) return guardErr;
 
-    const uCheck = validateUsername(body && body.username);
-    if (!uCheck.ok) {
-      return jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
-    }
-    const pCheck = validatePassword(body && body.password);
-    if (!pCheck.ok) {
-      return jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
-    }
+    const invalidCreds = () =>
+      jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
+
+    const uCheck = validateUsername(body.username);
+    const pCheck = validatePassword(body.password);
+    if (!uCheck.ok || !pCheck.ok) return invalidCreds();
 
     const rawUser = await kv.get(`user:${uCheck.usernameKey}`);
-    if (!rawUser) {
-      return jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
-    }
+    if (!rawUser) return invalidCreds();
 
     let userRecord;
     try {
       userRecord = JSON.parse(rawUser);
     } catch (_err) {
-      return jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
+      return invalidCreds();
     }
 
     const saltBytes = fromHex(userRecord.salt);
-    if (!saltBytes || !userRecord.passwordHash) {
-      return jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
-    }
+    if (!saltBytes || !userRecord.passwordHash) return invalidCreds();
 
     const computedHash = await hashPassword(pCheck.password, saltBytes);
-    if (!constantTimeEqual(computedHash, userRecord.passwordHash)) {
-      return jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
-    }
+    if (!constantTimeEqual(computedHash, userRecord.passwordHash)) return invalidCreds();
 
-    const token = generateToken(32);
-    const tokenHash = await hashSessionToken(token);
-    const sessionRecord = {
-      usernameKey: userRecord.usernameKey,
-      createdAt: Date.now(),
-    };
-
-    await kv.put(`session:${tokenHash}`, JSON.stringify(sessionRecord), {
-      expirationTtl: SESSION_TTL_SECONDS,
-    });
-
-    return jsonResponse(
-      { ok: true, authenticated: true, user: toPublicUser(userRecord), scope: 'global' },
-      200,
-      { 'Set-Cookie': buildSessionCookie(request, token, SESSION_TTL_SECONDS) }
-    );
+    return issueSessionResponse(request, kv, userRecord, 200);
   }
 
   return jsonResponse({ error: 'unknown_action', message: 'Unsupported auth action.' }, 400);

@@ -1,51 +1,25 @@
 (function (ns) {
   'use strict';
 
-  function formatTimeAgo(ts) {
-    var diffSec = Math.max(1, Math.floor((Date.now() - ts) / 1000));
-    if (diffSec < 60) return 'just now';
-    var diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return diffMin + 'm ago';
-    var diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return diffHr + 'h ago';
-    return Math.floor(diffHr / 24) + 'd ago';
-  }
-
-  function shakeElement(wrapEl, inputEl) {
-    if (wrapEl) {
-      wrapEl.classList.remove('shake');
-      void wrapEl.offsetWidth;
-      wrapEl.classList.add('shake');
-      setTimeout(function () {
-        wrapEl.classList.remove('shake');
-      }, 420);
-    }
-    if (inputEl) inputEl.focus();
-  }
-
   function VaultController(opts) {
+    var o = opts || {};
     var self = this;
-    this.store = opts.store;
-    this.shield = opts.shield;
-    this.profile = opts.profile;
-    this.getCurrentRegion = opts.getCurrentRegion || function () { return ns.DEFAULT_REGION; };
-    this.onLoadTarget = opts.onLoadTarget || function () {};
+    this.store = o.store;
+    this.shield = o.shield;
+    this.profile = o.profile;
+    this.onLoadTarget = o.onLoadTarget || function () {};
 
     this.backdrop = document.getElementById('vault-backdrop');
     this.closeBtn = document.getElementById('close-vault-btn');
-
     this.dailyCounterText = document.getElementById('daily-counter-text');
-    this.dailyScopeTag = document.getElementById('daily-scope-tag');
     this.dailyCounterPill = document.getElementById('daily-counter-pill');
     this.vaultDailyCount = document.getElementById('vault-daily-count');
-    this.vaultDailyScope = document.getElementById('vault-daily-scope');
     this.vaultDailyReset = document.getElementById('vault-daily-reset');
 
     this.tabLeaderboard = document.getElementById('vault-tab-leaderboard');
     this.tabWard = document.getElementById('vault-tab-ward');
     this.panelLeaderboard = document.getElementById('vault-panel-leaderboard');
     this.panelWard = document.getElementById('vault-panel-ward');
-    this.leaderboardModeBadge = document.getElementById('leaderboard-mode-badge');
     this.leaderboardHarvestersEl = document.getElementById('leaderboard-harvesters-list');
     this.leaderboardSinsEl = document.getElementById('leaderboard-sins-list');
 
@@ -53,12 +27,13 @@
     this.registryInput = document.getElementById('registry-search-input');
     this.registryInputWrap = document.getElementById('registry-input-wrap');
     this.registryResultEl = document.getElementById('registry-result');
-    this.registryModeBadge = document.getElementById('registry-mode-badge');
 
     this.activeTab = 'leaderboard';
     this.registryTickId = null;
     this.registryLastQuery = '';
     this.registrySearchSeq = 0;
+    this.focusTimerId = null;
+    this.dailyRefreshing = false;
 
     this.dailyState = {
       dayKey: ns.getHarvestDayKey ? ns.getHarvestDayKey() : '',
@@ -66,59 +41,43 @@
       nextResetAt: ns.getNextResetAt ? ns.getNextResetAt() : Date.now() + 3600000,
       scope: 'local',
     };
+    this.leaderboardState = { harvesters: [], sins: [], scope: 'local' };
 
-    this.leaderboardState = {
-      harvesters: [],
-      sins: [],
-      scope: 'local',
-    };
+    this.modal = ns.utils.bindModal({
+      backdrop: this.backdrop,
+      closeBtn: this.closeBtn,
+      onClose: function () {
+        self.registrySearchSeq += 1;
+        self.stopRegistryTick();
+        if (self.focusTimerId) {
+          clearTimeout(self.focusTimerId);
+          self.focusTimerId = null;
+        }
+      },
+    });
 
     if (this.dailyCounterPill) {
       this.dailyCounterPill.style.cursor = 'pointer';
-      this.dailyCounterPill.addEventListener('click', function () {
-        self.open('leaderboard');
-      });
+      this.dailyCounterPill.addEventListener('click', function () { self.open('leaderboard'); });
     }
-
     if (this.tabLeaderboard) {
-      this.tabLeaderboard.addEventListener('click', function () {
-        self.setTab('leaderboard');
-      });
+      this.tabLeaderboard.addEventListener('click', function () { self.setTab('leaderboard'); });
     }
-
     if (this.tabWard) {
-      this.tabWard.addEventListener('click', function () {
-        self.setTab('ward');
-      });
+      this.tabWard.addEventListener('click', function () { self.setTab('ward'); });
     }
-
-    if (this.closeBtn) {
-      this.closeBtn.addEventListener('click', function () {
-        self.close();
-      });
-    }
-
-    if (this.backdrop) {
-      this.backdrop.addEventListener('click', function (e) {
-        if (e.target === self.backdrop) {
-          self.close();
-        }
-      });
-    }
-
     if (this.registryInput) {
       this.registryInput.addEventListener('paste', function (e) {
         if (!ns.cleanLeagueChatPaste || !e.clipboardData) return;
-        var rawText = e.clipboardData.getData('text');
-        if (!rawText) return;
-        var cleaned = ns.cleanLeagueChatPaste(rawText);
-        if (cleaned && cleaned !== rawText.trim()) {
+        var raw = e.clipboardData.getData('text');
+        if (!raw) return;
+        var cleaned = ns.cleanLeagueChatPaste(raw);
+        if (cleaned && cleaned !== raw.trim()) {
           e.preventDefault();
           self.registryInput.value = cleaned.slice(0, 42);
         }
       });
     }
-
     if (this.registryForm) {
       this.registryForm.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -130,72 +89,37 @@
   }
 
   VaultController.prototype.isOpen = function () {
-    return Boolean(this.backdrop && !this.backdrop.classList.contains('hidden'));
+    return this.modal.isOpen();
   };
 
   VaultController.prototype.open = function (initialTab) {
-    this.lastFocusedEl = document.activeElement;
-    this.syncRegistryModeBadge();
+    var self = this;
     this.refreshDailyCount();
-    if (this.backdrop) {
-      this.backdrop.classList.remove('hidden');
-    }
+    this.modal.open(function () {
+      if (self.activeTab !== 'ward' && self.closeBtn && typeof self.closeBtn.focus === 'function') {
+        self.closeBtn.focus();
+      }
+    });
     this.setTab(initialTab || this.activeTab || 'leaderboard');
-    if (this.closeBtn && typeof this.closeBtn.focus === 'function') {
-      this.closeBtn.focus();
-    }
   };
 
   VaultController.prototype.close = function () {
-    this.stopRegistryTick();
-    if (this.backdrop) {
-      this.backdrop.classList.add('hidden');
-    }
-    if (this.lastFocusedEl && typeof this.lastFocusedEl.focus === 'function') {
-      try {
-        this.lastFocusedEl.focus();
-      } catch (_err) {
-        // ignore
-      }
-      this.lastFocusedEl = null;
-    }
-  };
-
-  VaultController.prototype.syncRegistryModeBadge = function () {
-    if (!this.registryModeBadge || !this.shield) return;
-    var isRemote = this.shield.getStoreMode() === 'remote';
-    this.registryModeBadge.textContent = this.shield.getStoreModeLabel();
-    this.registryModeBadge.classList.toggle('mode-remote', isRemote);
+    this.modal.close();
   };
 
   VaultController.prototype.renderDailyCounter = function () {
-    var countStr = this.dailyState.count.toLocaleString();
+    var countStr = (Number(this.dailyState.count) || 0).toLocaleString();
     var isGlobal = this.dailyState.scope === 'global';
     var remaining = Math.max(0, this.dailyState.nextResetAt - Date.now());
     var resetStr = ns.formatCountdown ? ns.formatCountdown(remaining) : '';
 
-    if (this.dailyCounterText) {
-      this.dailyCounterText.innerHTML = '<strong>' + countStr + '</strong> Reaped Today';
-    }
-    if (this.dailyScopeTag) {
-      this.dailyScopeTag.textContent = isGlobal ? 'Global' : 'Local';
-      this.dailyScopeTag.classList.toggle('is-global', isGlobal);
-    }
+    if (this.dailyCounterText) this.dailyCounterText.innerHTML = '<strong>' + ns.escapeHtml(countStr) + '</strong> Reaped Today';
     if (this.dailyCounterPill) {
       this.dailyCounterPill.title =
-        (isGlobal ? 'Global daily harvest' : 'Local daily harvest') +
-        ' · resets at 03:00 UTC (in ' + resetStr + ')';
+        (isGlobal ? 'Global daily harvest' : 'Local daily harvest') + ' \u00B7 resets at 03:00 UTC (in ' + resetStr + ')';
     }
-    if (this.vaultDailyCount) {
-      this.vaultDailyCount.textContent = countStr;
-    }
-    if (this.vaultDailyScope) {
-      this.vaultDailyScope.textContent = isGlobal ? 'Global · Live' : 'Local (Offline)';
-      this.vaultDailyScope.classList.toggle('mode-remote', isGlobal);
-    }
-    if (this.vaultDailyReset) {
-      this.vaultDailyReset.textContent = 'in ' + resetStr;
-    }
+    if (this.vaultDailyCount) this.vaultDailyCount.textContent = countStr;
+    if (this.vaultDailyReset) this.vaultDailyReset.textContent = 'in ' + resetStr;
   };
 
   VaultController.prototype.applyDailyPayload = function (data) {
@@ -209,9 +133,13 @@
 
   VaultController.prototype.refreshDailyCount = function () {
     var self = this;
-    return this.store.getDailyCount().then(function (data) {
-      self.applyDailyPayload(data);
-    });
+    if (!this.store || this.dailyRefreshing) return Promise.resolve();
+    this.dailyRefreshing = true;
+    return this.store
+      .getDailyCount()
+      .then(function (data) { self.applyDailyPayload(data); })
+      .catch(function () {})
+      .then(function () { self.dailyRefreshing = false; });
   };
 
   VaultController.prototype.tickDaily = function (now) {
@@ -229,12 +157,6 @@
       this.leaderboardState.scope = data.scope || 'local';
     }
 
-    var isGlobal = this.leaderboardState.scope === 'global';
-    if (this.leaderboardModeBadge) {
-      this.leaderboardModeBadge.textContent = isGlobal ? 'Global · Live' : 'Local (Offline)';
-      this.leaderboardModeBadge.classList.toggle('mode-remote', isGlobal);
-    }
-
     var activeProfile = this.profile ? this.profile.getProfile() : null;
     var myWarden = activeProfile ? String(activeProfile.username || '').slice(0, 18).toLowerCase() : '';
 
@@ -246,16 +168,13 @@
         this.leaderboardHarvestersEl.innerHTML = this.leaderboardState.harvesters
           .map(function (entry, idx) {
             var rank = idx + 1;
-            var rankClass = rank <= 3 ? ' rank-' + rank : '';
             var isSelf = myWarden && String(entry.name || '').toLowerCase() === myWarden;
+            var countNum = Math.max(0, Math.floor(Number(entry.count) || 0));
             return (
-              '<li class="leaderboard-row' +
-              rankClass +
-              (isSelf ? ' is-self' : '') +
-              '">' +
+              '<li class="leaderboard-row' + (rank <= 3 ? ' rank-' + rank : '') + (isSelf ? ' is-self' : '') + '">' +
               '  <span class="lb-rank">#' + rank + '</span>' +
               '  <span class="lb-name" title="' + ns.escapeHtml(entry.name) + '">' + ns.escapeHtml(entry.name) + '</span>' +
-              '  <span class="lb-count">' + entry.count + '</span>' +
+              '  <span class="lb-count">' + countNum + '</span>' +
               '</li>'
             );
           })
@@ -265,20 +184,19 @@
 
     if (this.leaderboardSinsEl) {
       if (!this.leaderboardState.sins.length) {
-        this.leaderboardSinsEl.innerHTML =
-          '<li class="leaderboard-empty">No crimes logged yet today.</li>';
+        this.leaderboardSinsEl.innerHTML = '<li class="leaderboard-empty">No crimes logged yet today.</li>';
       } else {
-        var maxSin = Math.max(1, this.leaderboardState.sins[0].count || 1);
+        var maxSin = Math.max(1, Number(this.leaderboardState.sins[0].count) || 1);
         this.leaderboardSinsEl.innerHTML = this.leaderboardState.sins
           .map(function (entry, idx) {
-            var rank = idx + 1;
-            var pct = Math.max(12, Math.round((entry.count / maxSin) * 100));
+            var countNum = Math.max(0, Math.floor(Number(entry.count) || 0));
+            var pct = Math.min(100, Math.max(12, Math.round((countNum / maxSin) * 100)));
             return (
               '<li class="leaderboard-row sin-row">' +
               '  <div class="sin-row-top">' +
-              '    <span class="lb-rank">#' + rank + '</span>' +
+              '    <span class="lb-rank">#' + (idx + 1) + '</span>' +
               '    <span class="lb-name" title="' + ns.escapeHtml(entry.name) + '">' + ns.escapeHtml(entry.name) + '</span>' +
-              '    <span class="lb-count">&times;' + entry.count + '</span>' +
+              '    <span class="lb-count">&times;' + countNum + '</span>' +
               '  </div>' +
               '  <div class="sin-bar" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
               '</li>'
@@ -291,10 +209,11 @@
 
   VaultController.prototype.refreshLeaderboard = function () {
     var self = this;
-    if (!this.store.getDailyLeaderboard) return Promise.resolve();
-    return this.store.getDailyLeaderboard().then(function (data) {
-      self.renderLeaderboard(data);
-    });
+    if (!this.store || !this.store.getDailyLeaderboard) return Promise.resolve();
+    return this.store
+      .getDailyLeaderboard()
+      .then(function (data) { self.renderLeaderboard(data); })
+      .catch(function () {});
   };
 
   VaultController.prototype.setTab = function (tabName) {
@@ -313,17 +232,24 @@
     if (this.panelLeaderboard) this.panelLeaderboard.classList.toggle('hidden', !isBoard);
     if (this.panelWard) this.panelWard.classList.toggle('hidden', isBoard);
 
+    if (this.focusTimerId) {
+      clearTimeout(this.focusTimerId);
+      this.focusTimerId = null;
+    }
+
     if (isBoard) {
+      this.registrySearchSeq += 1;
       this.stopRegistryTick();
       this.refreshLeaderboard();
     } else {
       if (this.registryLastQuery) {
         this.renderRegistryResult(this.registryLastQuery, { skipRateLimit: true });
-      } else {
-        this.renderRegistryIdle();
+      } else if (this.registryResultEl) {
+        this.registryResultEl.innerHTML = '';
       }
-      setTimeout(function () {
-        if (self.registryInput) self.registryInput.focus();
+      this.focusTimerId = setTimeout(function () {
+        self.focusTimerId = null;
+        if (self.isOpen() && self.activeTab === 'ward' && self.registryInput) self.registryInput.focus();
       }, 60);
     }
   };
@@ -335,15 +261,10 @@
     }
   };
 
-  VaultController.prototype.renderRegistryIdle = function () {
-    if (!this.registryResultEl) return;
-    this.registryResultEl.innerHTML = '';
-  };
-
   VaultController.prototype.renderRegistryFeedback = function (message, tone) {
     if (!this.registryResultEl) return;
     this.registryResultEl.innerHTML =
-      '<p class="registry-feedback ' + (tone || 'error') + '">' + ns.escapeHtml(message) + '</p>';
+      '<p class="registry-feedback ' + ns.escapeHtml(tone || 'error') + '">' + ns.escapeHtml(message) + '</p>';
   };
 
   VaultController.prototype.renderRegistryResult = function (query, opts) {
@@ -351,25 +272,23 @@
     this.stopRegistryTick();
     var seq = ++this.registrySearchSeq;
 
+    if (!this.shield || !this.registryResultEl) return;
+
     this.shield
       .lookup(query, opts)
       .then(function (lookupRes) {
-        if (seq !== self.registrySearchSeq) return;
-        self.syncRegistryModeBadge();
+        if (seq !== self.registrySearchSeq || !self.isOpen() || self.activeTab !== 'ward') return;
 
         if (!lookupRes.ok) {
-          self.renderRegistryFeedback(
-            lookupRes.message,
-            lookupRes.reason === 'rate_limited' ? 'warn' : 'error'
-          );
-          shakeElement(self.registryInputWrap, self.registryInput);
+          self.renderRegistryFeedback(lookupRes.message, lookupRes.reason === 'rate_limited' ? 'warn' : 'error');
+          ns.utils.shakeElement(self.registryInputWrap);
+          if (self.registryInput) self.registryInput.focus();
           return;
         }
 
         var result = lookupRes.status;
         var id = result.id;
         var rec = result.record;
-        var currentRegion = self.getCurrentRegion();
         var tagTip = id.hasTag
           ? ''
           : '<p class="registry-tip">Include the <code>#TAG</code> &mdash; the Sanctum matches exact Riot IDs only.</p>';
@@ -388,59 +307,39 @@
         }
 
         var shielded = result.status === 'shielded';
-        var isKalistaWard = Boolean(
-          shielded && (rec.shieldType === 'kalista' || rec.protectedBy === 'kalista')
-        );
-        var ritualMeta =
-          rec.lastRitual === 'karthus_requiem'
-            ? { shortLabel: 'Requiem' }
-            : rec.lastRitual === 'viego_domination'
-              ? { shortLabel: 'Ruination' }
-              : ns.RITUALS.find(function (r) {
-                  return r.id === rec.lastRitual;
-                }) || null;
-        var recRegion = ns.getRegion(rec.region);
+        var isKalistaWard = Boolean(shielded && (rec.shieldType === 'kalista' || rec.protectedBy === 'kalista'));
+        var ritualMeta = rec.lastRitual ? ns.getRitualMeta(rec.lastRitual) : null;
+        var recRegion = ns.getRegion ? ns.getRegion(rec.region) : null;
         var lastClaimedLabel =
           isKalistaWard && (!rec.reapCount || rec.reapCount === 0)
             ? 'Prevented'
-            : formatTimeAgo(rec.reapedAt);
-        var statusCardClass = isKalistaWard
-          ? 'status-shielded status-kalista'
-          : shielded
-            ? 'status-shielded'
-            : 'status-vulnerable';
+            : ns.utils.formatRelativeTime(rec.reapedAt);
+        var statusCardClass = isKalistaWard ? 'status-shielded status-kalista' : shielded ? 'status-shielded' : 'status-vulnerable';
         var statusChipHtml = isKalistaWard
-          ? '    <span class="status-chip kalista-ward">Reaping prevented by Kalista</span>'
+          ? '<span class="status-chip kalista-ward">Reaping prevented by Kalista</span>'
           : shielded
-            ? '    <span class="status-chip shielded">Warded &middot; Shield Active</span>'
-            : '    <span class="status-chip vulnerable">Exposed &middot; Vulnerable</span>';
-        var countdownPrefix = isKalistaWard
-          ? 'Kalista\u2019s 12h Fate\u2019s Call fades in '
-          : 'Ward fades in ';
+            ? '<span class="status-chip shielded">Warded &middot; Shield Active</span>'
+            : '<span class="status-chip vulnerable">Exposed &middot; Vulnerable</span>';
+        var countdownPrefix = isKalistaWard ? 'Kalista\u2019s 12h Fate\u2019s Call fades in ' : 'Ward fades in ';
 
         self.registryResultEl.innerHTML =
           '<div class="registry-card ' + statusCardClass + '">' +
           '  <div class="registry-card-top">' +
-          '    <div class="registry-name-group">' +
-          '      <span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span>' +
-          '    </div>' +
+          '    <div class="registry-name-group"><span class="registry-name">' + ns.escapeHtml(rec.riotId) + '</span></div>' +
           statusChipHtml +
           '  </div>' +
           (shielded
             ? '  <div class="registry-countdown">' + countdownPrefix + '<strong data-registry-countdown>' +
-              ns.formatCountdown(result.remainingMs) +
-              '</strong></div>'
+              (ns.formatCountdown ? ns.formatCountdown(result.remainingMs) : '') + '</strong></div>'
             : '') +
           '  <dl class="registry-stats">' +
-          '    <div><dt>Last Warded</dt><dd>' + lastClaimedLabel + '</dd></div>' +
-          '    <div><dt>Last Ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '—') + '</dd></div>' +
-          '    <div><dt>Realm</dt><dd>' + ns.escapeHtml(recRegion ? recRegion.label : '—') + '</dd></div>' +
+          '    <div><dt>Last Warded</dt><dd>' + ns.escapeHtml(lastClaimedLabel) + '</dd></div>' +
+          '    <div><dt>Last Ritual</dt><dd>' + ns.escapeHtml(ritualMeta ? ritualMeta.shortLabel : '\u2014') + '</dd></div>' +
+          '    <div><dt>Realm</dt><dd>' + ns.escapeHtml(recRegion ? recRegion.label : '\u2014') + '</dd></div>' +
           '  </dl>' +
           (shielded
             ? ''
-            : '  <div class="registry-actions">' +
-              '    <button type="button" class="mini-btn accent" data-registry-load>Bind to Altar</button>' +
-              '  </div>') +
+            : '  <div class="registry-actions"><button type="button" class="mini-btn accent" data-registry-load>Bind to Altar</button></div>') +
           tagTip +
           '</div>';
 
@@ -455,13 +354,17 @@
         if (shielded) {
           var shieldUntil = rec.shieldUntil;
           self.registryTickId = setInterval(function () {
+            if (!self.isOpen() || self.activeTab !== 'ward') {
+              self.stopRegistryTick();
+              return;
+            }
             var rem = Math.max(0, shieldUntil - Date.now());
             var el = self.registryResultEl.querySelector('[data-registry-countdown]');
             if (rem <= 0) {
               self.renderRegistryResult(query, { skipRateLimit: true });
               return;
             }
-            if (el) el.textContent = ns.formatCountdown(rem);
+            if (el && ns.formatCountdown) el.textContent = ns.formatCountdown(rem);
           }, 1000);
         }
       })

@@ -1,0 +1,767 @@
+(function (ns) {
+  'use strict';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var REGION_KEY = 'soul_harvester_region_v1';
+    var VOLUME_KEY = 'soul_harvester_volume_v1';
+    var MUTED_KEY = 'soul_harvester_muted_v1';
+
+    var savedRegion = ns.utils.storage.get(REGION_KEY, null);
+    var savedVolRaw = Number(ns.utils.storage.get(VOLUME_KEY, '85'));
+    var savedVol = isFinite(savedVolRaw) && savedVolRaw >= 0 && savedVolRaw <= 100 ? Math.round(savedVolRaw) : 85;
+    var lastNonZeroVolume = savedVol > 0 ? savedVol : 85;
+
+    var state = {
+      selectedRitualId: ns.RITUALS[0].id,
+      tiltValue: 5,
+      volume: savedVol,
+      muted: ns.utils.storage.get(MUTED_KEY, '0') === '1' || savedVol === 0,
+      isReaping: false,
+      region: ns.getRegion(savedRegion) ? savedRegion : ns.DEFAULT_REGION,
+    };
+
+    var summonerInput = document.getElementById('summoner-input');
+    var summonerInputWrap = document.getElementById('summoner-input-wrap');
+    var offenseInput = document.getElementById('offense-input');
+    var offensePillsEl = document.getElementById('offense-pills');
+    var ritualGridEl = document.getElementById('ritual-grid');
+    var reapForm = document.getElementById('reap-form');
+    var reapCtaBtn = document.getElementById('reap-submit-btn');
+    var sampleNameBtn = document.getElementById('sample-name-btn');
+    var copyBountyLinkBtn = document.getElementById('copy-bounty-link-btn');
+    var copyBountyLinkLabel = document.getElementById('copy-bounty-link-label');
+    var regionSelect = document.getElementById('region-select');
+    var reapFeedbackEl = document.getElementById('reap-feedback');
+    var tiltSlider = document.getElementById('tilt-slider');
+    var tiltReadout = document.getElementById('tilt-readout');
+    var tiltBadge = document.getElementById('tilt-badge');
+    var tiltHint = document.getElementById('tilt-hint');
+    var muteBtn = document.getElementById('mute-btn');
+    var muteIconOn = document.getElementById('mute-icon-on');
+    var muteIconOff = document.getElementById('mute-icon-off');
+    var volumeSlider = document.getElementById('volume-slider');
+    var openLedgerBtn = document.getElementById('open-ledger-btn');
+    var openVaultBtn = document.getElementById('open-vault-btn');
+    var openTributeBtn = document.getElementById('open-tribute-btn');
+    var tributeFabLabel = document.getElementById('tribute-fab-label');
+    var tributeBackdrop = document.getElementById('tribute-backdrop');
+    var closeTributeBtn = document.getElementById('close-tribute-btn');
+    var tributeKofiLink = document.getElementById('tribute-kofi-link');
+
+    var reapFeedbackTimerId = null;
+    var timedRitualLockCache = {};
+    var selfReapDeck = ns.utils.createShuffledDeck(ns.SELF_REAP_QUIPS || []);
+    var shieldQuipDeck = ns.utils.createShuffledDeck(ns.SHIELD_QUIPS || []);
+
+    var soulStore = new ns.SoulStoreService();
+    var shield = new ns.SoulShieldRegistry(ns.SOUL_SHIELD, soulStore);
+    var mistCanvas = new ns.MistCanvasController(document.getElementById('mist-canvas'));
+    var lantern = new ns.LanternController();
+    var mistFeed = new ns.MistFeedController(soulStore);
+
+    var tributeModal = ns.utils.bindModal({
+      backdrop: tributeBackdrop,
+      closeBtn: closeTributeBtn,
+      initialFocus: function () { if (closeTributeBtn) closeTributeBtn.focus(); },
+    });
+
+    function setRegion(regionId) {
+      var meta = ns.getRegion(regionId);
+      if (!meta) return;
+      state.region = meta.id;
+      if (regionSelect) regionSelect.value = meta.id;
+      ns.utils.storage.set(REGION_KEY, meta.id);
+    }
+
+    function isRitualUnlocked(ritual) {
+      return !ritual || !ritual.utcWindow || !ns.getRitualWindowState || ns.getRitualWindowState(ritual).unlocked;
+    }
+
+    function getSelectedRitual() {
+      var found = ns.RITUALS.find(function (r) { return r.id === state.selectedRitualId; }) || ns.RITUALS[0];
+      if (!isRitualUnlocked(found)) {
+        state.selectedRitualId = ns.RITUALS[0].id;
+        return ns.RITUALS[0];
+      }
+      return found;
+    }
+
+    function showReapFeedback(message, tone) {
+      if (!reapFeedbackEl) return;
+      if (reapFeedbackTimerId) { clearTimeout(reapFeedbackTimerId); reapFeedbackTimerId = null; }
+      if (!message) {
+        reapFeedbackEl.textContent = '';
+        reapFeedbackEl.className = 'form-feedback hidden';
+        return;
+      }
+      reapFeedbackEl.textContent = message;
+      reapFeedbackEl.className = 'form-feedback ' + (tone || 'error');
+      reapFeedbackTimerId = setTimeout(function () { reapFeedbackEl.classList.add('hidden'); }, 4500);
+    }
+
+    function syncOffensePillSelection() {
+      if (!offensePillsEl || !offenseInput) return;
+      var current = offenseInput.value;
+      var pills = offensePillsEl.querySelectorAll('.offense-pill');
+      for (var i = 0; i < pills.length; i++) {
+        pills[i].classList.toggle('selected', pills[i].getAttribute('data-tag') === current);
+      }
+    }
+
+    var profile = new ns.ProfileController({
+      store: soulStore,
+      onProfileChange: function (activeProfile) {
+        if (activeProfile && activeProfile.region) setRegion(activeProfile.region);
+      },
+      onReapTarget: function (target) {
+        if (!target || !target.riotId || !summonerInput) return;
+        summonerInput.value = target.riotId;
+        ns.typingFx.syncMirror(summonerInput);
+        if (target.region) setRegion(target.region);
+        if (target.offense && offenseInput) {
+          offenseInput.value = target.offense;
+          ns.typingFx.syncMirror(offenseInput);
+          syncOffensePillSelection();
+        }
+        showReapFeedback('');
+        summonerInput.focus();
+      },
+    });
+
+    var vault = new ns.VaultController({
+      store: soulStore,
+      shield: shield,
+      profile: profile,
+      onLoadTarget: function (riotId, regionId) {
+        if (!summonerInput) return;
+        summonerInput.value = riotId;
+        ns.typingFx.syncMirror(summonerInput);
+        if (regionId) setRegion(regionId);
+        summonerInput.focus();
+      },
+    });
+
+    var eventsHud;
+    var ledger;
+    var reapStage;
+
+    function syncLantern() {
+      var ritual = getSelectedRitual();
+      var viegoActive = Boolean(eventsHud && eventsHud.isViegoModeActive());
+      var effectiveAccent = viegoActive
+        ? (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#0d6b54'
+        : ritual.accent;
+      document.documentElement.style.setProperty('--ritual-accent', effectiveAccent);
+      mistCanvas.setAccent(effectiveAccent);
+      lantern.update({
+        soulCount: ledger ? ledger.getTotalReaps() : 0,
+        tiltLevel: state.tiltValue,
+        accent: effectiveAccent,
+        viegoActive: viegoActive,
+        isReaping: state.isReaping,
+      });
+    }
+
+    reapStage = new ns.ReapStageController({
+      onClose: function () {
+        state.isReaping = false;
+        eventsHud.syncViegoPresence();
+        syncLantern();
+      },
+      onReapAnother: function () {
+        state.isReaping = false;
+        if (summonerInput) { summonerInput.value = ''; ns.typingFx.syncMirror(summonerInput); }
+        if (offenseInput) { offenseInput.value = ''; ns.typingFx.syncMirror(offenseInput); }
+        syncOffensePillSelection();
+        syncLantern();
+        setTimeout(function () { if (summonerInput) summonerInput.focus(); }, 60);
+      },
+      onShieldExpired: function (shieldData) {
+        if (!shieldData || !shieldData.status || !shieldData.status.record) return;
+        var rec = shieldData.status.record;
+        if (rec.region) setRegion(rec.region);
+        executeReap(rec.riotId, offenseInput ? offenseInput.value : '', shieldData.ritual);
+      },
+      onViegoExplosion: function () {
+        mistCanvas.triggerBurst('viego_explosion');
+        eventsHud.syncViegoPresence();
+        syncLantern();
+      },
+    });
+
+    ledger = new ns.LedgerController({
+      onChange: syncLantern,
+      getReaperRiotId: function () {
+        var p = profile.getProfile();
+        return p ? p.username : null;
+      },
+      onReReap: function (entry) {
+        var ritualObj = ns.RITUALS.find(function (r) { return r.id === entry.ritualId; }) || getSelectedRitual();
+        if (!isRitualUnlocked(ritualObj)) ritualObj = getSelectedRitual();
+        ledger.close();
+        if (summonerInput) { summonerInput.value = entry.name; ns.typingFx.syncMirror(summonerInput); }
+        if (offenseInput) { offenseInput.value = entry.offense || ''; ns.typingFx.syncMirror(offenseInput); }
+        state.selectedRitualId = ritualObj.id;
+        if (entry.region) setRegion(entry.region);
+        syncOffensePillSelection();
+        syncActiveRitualCard();
+        executeReap(entry.name, entry.offense || '', ritualObj);
+      },
+    });
+
+    /* ---- Offense Pills & Ritual Grid (Event Delegation — zero per-keystroke DOM rebuilds) ---- */
+
+    function initOffensePills() {
+      if (!offensePillsEl) return;
+      offensePillsEl.innerHTML = ns.OFFENSE_TAGS.map(function (tag) {
+        var safe = ns.escapeHtml(tag);
+        return '<button type="button" class="offense-pill" data-tag="' + safe + '">' + safe + '</button>';
+      }).join('');
+      offensePillsEl.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('.offense-pill') : null;
+        if (!btn || !offenseInput) return;
+        var tag = btn.getAttribute('data-tag');
+        if (offenseInput.value === tag) {
+          ns.typingFx.cancelTypewriter(offenseInput);
+          offenseInput.value = '';
+          ns.typingFx.syncMirror(offenseInput);
+          syncOffensePillSelection();
+        } else {
+          ns.typingFx.typewriterFill(offenseInput, tag, 18, syncOffensePillSelection);
+        }
+      });
+      syncOffensePillSelection();
+    }
+
+    function buildTimedRitualText(winState) {
+      var fmt = ns.formatCountdown || function (ms) { return Math.ceil(ms / 1000) + 's'; };
+      return winState.unlocked
+        ? 'Active until 03:00 UTC \u00B7 ' + fmt(winState.remainingMs) + ' left'
+        : 'Mordekaiser is coming in ' + fmt(winState.untilUnlockMs);
+    }
+
+    function syncActiveRitualCard() {
+      var selected = getSelectedRitual();
+      if (reapCtaBtn) reapCtaBtn.style.setProperty('--cta-accent', selected.accent);
+      if (!ritualGridEl) return;
+      var cards = ritualGridEl.querySelectorAll('.ritual-card');
+      for (var i = 0; i < cards.length; i++) {
+        var isLocked = cards[i].classList.contains('ritual-locked');
+        cards[i].classList.toggle('active', !isLocked && cards[i].getAttribute('data-ritual') === state.selectedRitualId);
+      }
+    }
+
+    function renderRitualCards() {
+      if (!ritualGridEl) return;
+      var selected = getSelectedRitual();
+      if (reapCtaBtn) reapCtaBtn.style.setProperty('--cta-accent', selected.accent);
+
+      ritualGridEl.innerHTML = ns.RITUALS.map(function (ritual) {
+        var winState = ns.getRitualWindowState ? ns.getRitualWindowState(ritual) : { unlocked: true, remainingMs: 0, untilUnlockMs: 0 };
+        var locked = Boolean(ritual.utcWindow && !winState.unlocked);
+        if (ritual.utcWindow) timedRitualLockCache[ritual.id] = locked;
+        var text = ritual.utcWindow ? buildTimedRitualText(winState) : '';
+
+        var specialBadge = !ritual.utcWindow
+          ? ''
+          : locked
+            ? '<span class="ritual-window-pill locked-pill">00:00\u201303:00 UTC</span>'
+            : '<span class="ritual-window-pill live-pill" data-ritual-countdown="' + ritual.id + '">' + ns.escapeHtml(text) + '</span>';
+
+        var chainsOverlay = locked
+          ? '<div class="ritual-chains-overlay" aria-hidden="true">' +
+            '  <svg class="ritual-chains-svg" viewBox="0 0 400 120" preserveAspectRatio="none">' +
+            '    <line x1="-10" y1="14" x2="410" y2="106" class="ritual-chain-core"/><line x1="-10" y1="14" x2="410" y2="106" class="ritual-chain-links"/>' +
+            '    <line x1="410" y1="14" x2="-10" y2="106" class="ritual-chain-core"/><line x1="410" y1="14" x2="-10" y2="106" class="ritual-chain-links"/>' +
+            '  </svg>' +
+            '  <div class="ritual-lock-banner"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span data-ritual-countdown="' + ritual.id + '">' + ns.escapeHtml(text) + '</span></div>' +
+            '</div>'
+          : '';
+
+        return (
+          '<button type="button" class="ritual-card' +
+          (!locked && ritual.id === state.selectedRitualId ? ' active' : '') +
+          (ritual.special ? ' ritual-card-special' : '') +
+          (locked ? ' ritual-locked' : ritual.utcWindow ? ' ritual-unlocked' : '') +
+          '" data-ritual="' + ritual.id + '" style="--card-accent:' + ritual.accent + '"' +
+          (locked ? ' aria-disabled="true" title="' + ns.escapeHtml(text) + '"' : '') + '>' +
+          '  <div class="ritual-card-head"><span class="ritual-icon">' + ns.getRitualIconSvg(ritual.id, 18) + '</span><span class="ritual-name">' + ns.escapeHtml(ritual.name) + '</span>' + specialBadge + '</div>' +
+          '  <p class="ritual-desc">' + ns.escapeHtml(ritual.tagline) + '</p>' +
+          chainsOverlay +
+          '</button>'
+        );
+      }).join('');
+    }
+
+    if (ritualGridEl) {
+      ritualGridEl.addEventListener('click', function (e) {
+        var card = e.target.closest ? e.target.closest('.ritual-card') : null;
+        if (!card) return;
+        var id = card.getAttribute('data-ritual');
+        var ritual = ns.RITUALS.find(function (r) { return r.id === id; });
+        if (!ritual) return;
+        if (!isRitualUnlocked(ritual)) {
+          showReapFeedback(buildTimedRitualText(ns.getRitualWindowState(ritual)) + ' (00:00\u201303:00 UTC).', 'warn');
+          return;
+        }
+        state.selectedRitualId = id;
+        syncActiveRitualCard();
+        syncLantern();
+      });
+    }
+
+    function syncTimedRituals() {
+      if (!ns.getRitualWindowState || !ritualGridEl) return;
+      var needsFullRender = false;
+      for (var i = 0; i < ns.RITUALS.length; i++) {
+        var ritual = ns.RITUALS[i];
+        if (!ritual.utcWindow) continue;
+        var winState = ns.getRitualWindowState(ritual);
+        if (timedRitualLockCache[ritual.id] !== !winState.unlocked) {
+          needsFullRender = true;
+          break;
+        }
+        var el = ritualGridEl.querySelector('[data-ritual-countdown="' + ritual.id + '"]');
+        if (el) el.textContent = buildTimedRitualText(winState);
+      }
+      if (needsFullRender) {
+        renderRitualCards();
+        syncLantern();
+      }
+    }
+
+    eventsHud = new ns.EventsHudController({
+      shield: shield,
+      vault: vault,
+      getState: function () { return state; },
+      getReapStage: function () { return reapStage; },
+      onSyncLantern: syncLantern,
+      onSyncTimedRituals: syncTimedRituals,
+    });
+
+    /* ---- Core Reap Execution (Immediate Re-Entrancy Lock) ---- */
+
+    function executeReap(rawName, rawOffense, ritualObj) {
+      if (state.isReaping) return;
+      showReapFeedback('');
+
+      var cleanName = String(rawName || '').trim();
+      var cleanOffense = ns.sanitizeCrime ? ns.sanitizeCrime(rawOffense) : String(rawOffense || '').trim();
+      var region = state.region;
+      var activeProfile = profile.getProfile();
+
+      if (activeProfile && activeProfile.key && cleanName) {
+        var parsedTarget = ns.normalizeRiotId ? ns.normalizeRiotId(cleanName) : null;
+        if (parsedTarget && parsedTarget.key && parsedTarget.key === activeProfile.key) {
+          ns.audio.playSelfReapBlock();
+          reapStage.showSelfReap({
+            riotId: activeProfile.riotId || parsedTarget.display || cleanName,
+            quip: selfReapDeck.next('The Black Mist stares back. You cannot seal your own soul.'),
+          });
+          return;
+        }
+      }
+
+      // Lock immediately BEFORE async network call to prevent double-submit race conditions
+      state.isReaping = true;
+
+      shield
+        .tryReap(cleanName, ritualObj.id, cleanOffense, region, activeProfile)
+        .then(function (attempt) {
+          eventsHud.renderHourlyQuota();
+          if (!attempt.ok) {
+            if (attempt.reason === 'kalista_saved') {
+              var kCfg = ns.KALISTA_EVENT || {};
+              var kalQuip = (kCfg.quips && kCfg.quips[Math.floor(Math.random() * kCfg.quips.length)]) || shieldQuipDeck.next();
+              ns.audio.playKalistaFatesCall();
+              mistCanvas.triggerBurst('kalista_save');
+              ledger.record(attempt.record.riotId, 'kalista_save', cleanOffense, region, state.tiltValue, 0);
+              mistFeed.push({ region: region, ritualId: 'kalista_save', crime: 'Saved by Kalista (12h Ward)' });
+              reapStage.startKalistaSave({
+                status: attempt.status,
+                ritual: ritualObj,
+                offense: cleanOffense,
+                tilt: ns.getTiltMeta(state.tiltValue),
+                quip: kalQuip,
+                viewerKey: activeProfile ? activeProfile.key : null,
+              });
+              syncLantern();
+            } else if (attempt.reason === 'shielded') {
+              var isKalistaShield = Boolean(attempt.status && attempt.status.record && (attempt.status.record.shieldType === 'kalista' || attempt.status.record.protectedBy === 'kalista'));
+              var kQuips = ns.KALISTA_EVENT && ns.KALISTA_EVENT.quips;
+              var quip = isKalistaShield && kQuips && kQuips.length ? kQuips[Math.floor(Math.random() * kQuips.length)] : shieldQuipDeck.next('Soul Shielded.');
+              state.isReaping = false;
+              if (isKalistaShield) ns.audio.playKalistaBlock();
+              else ns.audio.playShieldBlock();
+              reapStage.showShielded({
+                status: attempt.status,
+                ritual: ritualObj,
+                tilt: ns.getTiltMeta(state.tiltValue),
+                quip: quip,
+                viewerKey: activeProfile ? activeProfile.key : null,
+              });
+              syncLantern();
+            } else {
+              state.isReaping = false;
+              var tone = attempt.reason === 'rate_limited' || attempt.reason === 'hourly_limit' ? 'warn' : 'error';
+              showReapFeedback(attempt.message || 'Speak a valid Riot ID for the lantern.', tone);
+              ns.utils.shakeElement(summonerInputWrap);
+              if (summonerInput) summonerInput.focus();
+            }
+            return;
+          }
+
+          var displayName = attempt.record.riotId;
+          var isKarthus = Boolean(attempt.karthusRequiem);
+          var isViegoTrigger = Boolean(attempt.viegoTriggered);
+          var isViegoDouble = Boolean(attempt.viegoDouble);
+          var isViegoEnded = Boolean(attempt.viegoEnded);
+          var wasUnderViego = Boolean(!isViegoTrigger && (attempt.viegoActive || isViegoEnded || isViegoDouble));
+          var bonusSouls = isKarthus ? Number(attempt.bonusSouls) || 3 : isViegoDouble ? 2 : Number(attempt.bonusSouls) || 1;
+          var effectiveRitualId = isKarthus ? 'karthus_requiem' : isViegoTrigger ? 'viego_domination' : ritualObj.id;
+
+          if (isKarthus) ns.audio.playKarthusRequiem();
+          else if (isViegoTrigger) ns.audio.playViegoDomination();
+          else ns.audio.playRitual(ritualObj.id, state.tiltValue, { viegoActive: wasUnderViego, viegoDouble: isViegoDouble });
+
+          mistCanvas.triggerBurst(effectiveRitualId);
+          if (isViegoDouble) setTimeout(function () { mistCanvas.triggerBurst('viego_echo'); }, 680);
+
+          ledger.record(displayName, effectiveRitualId, cleanOffense, region, state.tiltValue, bonusSouls);
+          soulStore.incrementDailyCount(bonusSouls).then(function (d) { vault.applyDailyPayload(d); }).catch(function () {});
+
+          var publicSin = ns.getPublicSin ? ns.getPublicSin(cleanOffense) : '';
+          soulStore
+            .recordLeaderboardHarvest({ wardenName: activeProfile ? activeProfile.username : '', crime: publicSin, amount: bonusSouls })
+            .then(function (d) { vault.renderLeaderboard(d); })
+            .catch(function () {});
+
+          profile
+            .recordHarvest({
+              targetKey: attempt.record.key,
+              targetRiotId: displayName,
+              targetRegion: region,
+              ritualId: effectiveRitualId,
+              crime: cleanOffense,
+              bonusSouls: bonusSouls,
+              timestamp: attempt.record.reapedAt,
+            })
+            .catch(function () {});
+
+          var feedRitualId = isViegoDouble ? 'viego_echo' : effectiveRitualId;
+          var feedCrime = isKarthus
+            ? 'Marked by Requiem (+3)'
+            : isViegoTrigger
+              ? 'Possessed by the Ruined King'
+              : isViegoDouble
+                ? 'Ruined Echo (+2)'
+                : publicSin;
+          mistFeed.push({ region: region, ritualId: feedRitualId, crime: feedCrime });
+
+          if (!isViegoTrigger) {
+            eventsHud.syncViegoPresence();
+            syncLantern();
+          }
+
+          var stagePayload = {
+            targetName: displayName,
+            offense: cleanOffense,
+            ritual: ritualObj,
+            tilt: ns.getTiltMeta(state.tiltValue),
+            region: region,
+            reaperRiotId: activeProfile ? activeProfile.username : null,
+            bonusSouls: bonusSouls,
+            viegoTriggered: isViegoTrigger,
+            viegoDouble: isViegoDouble,
+            viegoEnded: isViegoEnded,
+            timestamp: attempt.record.reapedAt,
+            receiptText: ns.buildHarvestReceipt({
+              riotId: displayName,
+              crime: cleanOffense,
+              ritual: isKarthus ? ns.getRitualMeta('karthus_requiem') : isViegoTrigger ? ns.getRitualMeta('viego_domination') : ritualObj,
+              viegoDouble: isViegoDouble,
+              tiltLevel: state.tiltValue,
+              region: region,
+              reaperRiotId: activeProfile ? activeProfile.username : null,
+            }),
+          };
+
+          if (isKarthus) reapStage.startKarthusRequiem(stagePayload);
+          else if (isViegoTrigger) reapStage.startViegoDomination(stagePayload);
+          else reapStage.start(stagePayload);
+        })
+        .catch(function () {
+          state.isReaping = false;
+          showReapFeedback('The Black Mist flickered \u2014 try claiming that soul again.', 'error');
+        });
+    }
+
+    /* ---- Controls, Audio, Paste, Bounty Link, Escape & URL Params ---- */
+
+    function syncTiltUI() {
+      var meta = ns.getTiltMeta(state.tiltValue);
+      var pct = ((state.tiltValue - 1) / 9) * 100;
+      if (tiltSlider) {
+        tiltSlider.value = String(state.tiltValue);
+        tiltSlider.style.setProperty('--tilt-pct', pct.toFixed(2) + '%');
+        tiltSlider.className = 'tilt-slider tier-' + meta.tier;
+      }
+      if (tiltReadout) tiltReadout.textContent = state.tiltValue + '/10';
+      if (tiltBadge) { tiltBadge.textContent = meta.label; tiltBadge.className = 'tilt-badge tier-' + meta.tier; }
+      if (tiltHint) tiltHint.textContent = meta.hint;
+      mistCanvas.setTiltLevel(state.tiltValue);
+      syncLantern();
+    }
+
+    function syncAudioControls() {
+      var eff = state.muted ? 0 : state.volume;
+      ns.audio.setVolume(state.volume / 100);
+      ns.audio.setMuted(state.muted);
+      if (muteBtn) {
+        muteBtn.classList.toggle('muted', state.muted);
+        muteBtn.setAttribute('aria-label', state.muted ? 'Unmute sound effects' : 'Mute sound effects');
+        muteBtn.title = state.muted ? 'Unmute SFX' : 'Mute SFX';
+      }
+      if (muteIconOn) muteIconOn.classList.toggle('hidden', state.muted);
+      if (muteIconOff) muteIconOff.classList.toggle('hidden', !state.muted);
+      if (volumeSlider) {
+        volumeSlider.value = String(eff);
+        volumeSlider.style.setProperty('--vol-pct', eff + '%');
+        volumeSlider.title = state.muted ? 'Muted (0%)' : 'Volume: ' + eff + '%';
+      }
+      ns.utils.storage.set(VOLUME_KEY, state.volume);
+      ns.utils.storage.set(MUTED_KEY, state.muted ? '1' : '0');
+    }
+
+    function autoDetectRegion(rawVal) {
+      if (!rawVal || !ns.normalizeRiotId || !ns.guessRegionFromTag) return;
+      var parsed = ns.normalizeRiotId(rawVal);
+      if (!parsed || !parsed.hasTag) return;
+      var guessed = ns.guessRegionFromTag(parsed.tag);
+      if (guessed && guessed !== state.region) {
+        setRegion(guessed);
+        ns.utils.restartCssAnimation(regionSelect, 'region-auto-flash', 900);
+      }
+    }
+
+    if (regionSelect) {
+      regionSelect.innerHTML = ns.REGIONS.map(function (r) {
+        return '<option value="' + r.id + '"' + (r.id === state.region ? ' selected' : '') + '>' + ns.escapeHtml(r.label) + '</option>';
+      }).join('');
+      regionSelect.addEventListener('change', function () { setRegion(regionSelect.value); });
+    }
+    if (tiltSlider) {
+      tiltSlider.addEventListener('input', function (e) {
+        state.tiltValue = Number(e.target.value);
+        syncTiltUI();
+      });
+    }
+    if (offenseInput) offenseInput.addEventListener('input', syncOffensePillSelection);
+    if (sampleNameBtn && summonerInput) {
+      sampleNameBtn.addEventListener('click', function () {
+        var cur = summonerInput.value;
+        var candidates = ns.SAMPLE_TARGETS.filter(function (s) { return s !== cur; });
+        var pick = candidates[Math.floor(Math.random() * candidates.length)] || ns.SAMPLE_TARGETS[0];
+        var sampleId = ns.normalizeRiotId ? ns.normalizeRiotId(pick) : null;
+        var guessed = sampleId && ns.guessRegionFromTag ? ns.guessRegionFromTag(sampleId.tag) : null;
+        if (guessed) setRegion(guessed);
+        ns.typingFx.typewriterFill(summonerInput, pick, 22);
+        if (offenseInput && !offenseInput.value) {
+          var sampleSin = ns.OFFENSE_TAGS[Math.floor(Math.random() * ns.OFFENSE_TAGS.length)];
+          ns.typingFx.typewriterFill(offenseInput, sampleSin, 18, syncOffensePillSelection);
+        }
+        summonerInput.focus();
+      });
+    }
+    if (reapForm) {
+      reapForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        executeReap(summonerInput ? summonerInput.value : '', offenseInput ? offenseInput.value : '', getSelectedRitual());
+      });
+    }
+    if (muteBtn) {
+      muteBtn.addEventListener('click', function () {
+        if (state.muted) {
+          state.muted = false;
+          if (state.volume === 0) state.volume = lastNonZeroVolume || 85;
+        } else {
+          state.muted = true;
+        }
+        syncAudioControls();
+      });
+    }
+    if (volumeSlider) {
+      volumeSlider.addEventListener('input', function (e) {
+        var nextVol = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0)));
+        state.volume = nextVol;
+        if (nextVol > 0) { lastNonZeroVolume = nextVol; state.muted = false; }
+        else { state.muted = true; }
+        syncAudioControls();
+      });
+    }
+    if (openLedgerBtn) openLedgerBtn.addEventListener('click', function () { ledger.open(); });
+    if (openVaultBtn) openVaultBtn.addEventListener('click', function () { vault.open('leaderboard'); });
+    if (ns.KOFI) {
+      if (tributeFabLabel && ns.KOFI.label) tributeFabLabel.textContent = ns.KOFI.label;
+      if (tributeKofiLink && ns.KOFI.url) tributeKofiLink.href = ns.KOFI.url;
+    }
+    if (openTributeBtn) openTributeBtn.addEventListener('click', function () { tributeModal.open(); });
+
+    if (summonerInput) {
+      summonerInput.addEventListener('input', function () {
+        showReapFeedback('');
+        autoDetectRegion(summonerInput.value);
+      });
+      summonerInput.addEventListener('paste', function (e) {
+        if (!ns.cleanLeagueChatPaste || !e.clipboardData) return;
+        var raw = e.clipboardData.getData('text');
+        if (!raw) return;
+        var cleaned = ns.cleanLeagueChatPaste(raw);
+        if (!cleaned) return;
+        if (cleaned !== raw.trim()) {
+          e.preventDefault();
+          summonerInput.value = cleaned.slice(0, 42);
+          ns.typingFx.syncMirror(summonerInput);
+          showReapFeedback('');
+          autoDetectRegion(summonerInput.value);
+        } else {
+          setTimeout(function () { autoDetectRegion(summonerInput.value); }, 0);
+        }
+      });
+    }
+
+    if (copyBountyLinkBtn) {
+      var bountyResetId = null;
+      copyBountyLinkBtn.addEventListener('click', function () {
+        var rawVal = summonerInput ? summonerInput.value : '';
+        var validation = ns.validateRiotId ? ns.validateRiotId(rawVal) : { ok: Boolean(rawVal.trim()), id: { display: rawVal.trim() } };
+        if (!validation.ok || !validation.id) {
+          showReapFeedback(validation.message || 'Enter a Riot ID first to copy a bounty link.', 'error');
+          ns.utils.shakeElement(summonerInputWrap);
+          if (summonerInput) summonerInput.focus();
+          return;
+        }
+        var link = ns.buildReapLink({
+          target: validation.id.display,
+          region: state.region,
+          crime: ns.sanitizeCrime ? ns.sanitizeCrime(offenseInput ? offenseInput.value : '') : '',
+          ritual: getSelectedRitual().id,
+        });
+        ns.copyText(link).then(function (ok) {
+          copyBountyLinkBtn.classList.toggle('copied', ok);
+          if (copyBountyLinkLabel) copyBountyLinkLabel.textContent = ok ? 'Bounty Copied!' : 'Copy Failed';
+          if (bountyResetId) clearTimeout(bountyResetId);
+          bountyResetId = setTimeout(function () {
+            copyBountyLinkBtn.classList.remove('copied');
+            if (copyBountyLinkLabel) copyBountyLinkLabel.textContent = 'Copy Bounty Link';
+          }, 2200);
+        });
+      });
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (tributeModal.isOpen()) tributeModal.close();
+      else if (profile.isOpen()) profile.close();
+      else if (vault.isOpen()) vault.close();
+      else if (ledger.isOpen()) ledger.close();
+      else if (reapStage.isOpen() && reapStage.isDismissable()) reapStage.close();
+    });
+
+    function applyUrlParams() {
+      if (typeof URLSearchParams === 'undefined' || !window.location || !window.location.search) return;
+      var params = new URLSearchParams(window.location.search);
+      var checkParam = String(params.get('check') || '').trim().toLowerCase();
+      var rawTarget = params.get('target');
+      var rawRegion = params.get('region');
+      var rawCrime = params.get('crime');
+      var rawRitual = params.get('ritual');
+      var didPrefill = false;
+
+      if (rawRegion && ns.getRegion(rawRegion)) setRegion(rawRegion);
+      if (rawTarget && summonerInput && ns.validateRiotId) {
+        var v = ns.validateRiotId(rawTarget);
+        if (v.ok && v.id) {
+          summonerInput.value = v.id.display;
+          ns.typingFx.syncMirror(summonerInput);
+          didPrefill = true;
+          if (!rawRegion && v.id.tag && ns.guessRegionFromTag) {
+            var guessed = ns.guessRegionFromTag(v.id.tag);
+            if (guessed) setRegion(guessed);
+          }
+        }
+      }
+      if (rawCrime !== null && offenseInput) {
+        var safeCrime = ns.sanitizeCrime ? ns.sanitizeCrime(rawCrime) : String(rawCrime).trim().slice(0, 60);
+        if (safeCrime) {
+          offenseInput.value = safeCrime;
+          ns.typingFx.syncMirror(offenseInput);
+          syncOffensePillSelection();
+        }
+      }
+      if (rawRitual) {
+        var matched = ns.RITUALS.find(function (r) { return r.id === String(rawRitual).trim().toLowerCase(); });
+        if (matched && isRitualUnlocked(matched)) {
+          state.selectedRitualId = matched.id;
+          syncActiveRitualCard();
+          syncLantern();
+        }
+      }
+      if (didPrefill) ns.utils.restartCssAnimation(summonerInputWrap, 'prefill-highlight', 2800);
+
+      if (checkParam === 'profile') profile.open();
+      else if (didPrefill && summonerInput) {
+        setTimeout(function () {
+          summonerInput.focus();
+          if (typeof summonerInput.select === 'function') summonerInput.select();
+        }, 80);
+      }
+    }
+
+    if (typeof ns.registerDevPreviews === 'function') {
+      ns.registerDevPreviews({
+        state: state,
+        shield: shield,
+        profile: profile,
+        mistCanvas: mistCanvas,
+        reapStage: reapStage,
+        eventsHud: eventsHud,
+        summonerInput: summonerInput,
+        offenseInput: offenseInput,
+        getSelectedRitual: getSelectedRitual,
+        syncLantern: syncLantern,
+      });
+    }
+
+    // Boot sequence
+    syncAudioControls();
+    ns.typingFx.init({ primaryInputs: [summonerInput, offenseInput] });
+    ledger.syncCountBadge();
+    initOffensePills();
+    renderRitualCards();
+    eventsHud.syncMordeAura();
+    eventsHud.syncViegoPresence();
+    eventsHud.renderHourlyQuota();
+    vault.renderDailyCounter();
+    vault.refreshDailyCount();
+    mistFeed.refresh();
+    mistFeed.startPolling();
+    eventsHud.startTicker();
+    syncTiltUI();
+    applyUrlParams();
+
+    if (soulStore.getActorStatus) {
+      var initProfile = profile.getProfile();
+      soulStore
+        .getActorStatus(initProfile ? initProfile.key : null)
+        .then(function (statusData) {
+          if (!statusData) return;
+          shield.syncActorStatusFromServer(statusData);
+          eventsHud.renderHourlyQuota();
+          eventsHud.syncViegoPresence();
+          syncLantern();
+        })
+        .catch(function () {});
+    }
+  });
+})((window.SoulHarvester = window.SoulHarvester || {}));

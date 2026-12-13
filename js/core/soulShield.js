@@ -1,0 +1,640 @@
+(function (ns) {
+  'use strict';
+
+  var LEGACY_COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
+  var HOURLY_QUOTA_KEY = 'soul_harvester_hourly_limit_v1';
+  var VIEGO_STATE_KEY = 'soul_harvester_viego_v1';
+  var HOUR_MS = 60 * 60 * 1000;
+
+  var LIMITS = {
+    minGameNameLen: 2,
+    maxGameNameLen: 32,
+    maxTagLen: 10,
+    maxCrimeLen: 60,
+    reapMinGapMs: 2500,
+    reapWindowMs: 60 * 1000,
+    reapMaxPerWindow: 6,
+    searchMinGapMs: 500,
+    searchWindowMs: 60 * 1000,
+    searchMaxPerWindow: 20,
+  };
+
+  function cleanUnicode(raw) {
+    var str = String(raw);
+    if (typeof str.normalize === 'function') str = str.normalize('NFKC');
+    return str.replace(ns.utils.CONTROL_CHARS, '').trim();
+  }
+
+  function normalizeRiotId(raw) {
+    if (raw === null || raw === undefined) return null;
+    var str = cleanUnicode(raw);
+    if (!str) return null;
+
+    var hashIdx = str.indexOf('#');
+    var gameName = (hashIdx >= 0 ? str.slice(0, hashIdx) : str).replace(/\s+/g, ' ').trim();
+    var tag = hashIdx >= 0 ? str.slice(hashIdx + 1).replace(/[\s#]+/g, '') : '';
+    if (!gameName) return null;
+
+    var display = tag ? gameName + '#' + tag : gameName;
+    return { key: display.toLowerCase(), display: display, gameName: gameName, tag: tag, hasTag: Boolean(tag) };
+  }
+
+  function validateRiotId(raw) {
+    if (raw === null || raw === undefined) {
+      return { ok: false, message: 'Speak a Riot ID for the lantern to claim.' };
+    }
+    var str = cleanUnicode(raw);
+    if (!str) return { ok: false, message: 'Speak a Riot ID for the lantern to claim.' };
+    if (ns.utils.URL_PATTERN.test(str) || ns.utils.HTML_PATTERN.test(str)) {
+      return { ok: false, message: 'The mist rejects links and stray runes. Enter a Riot ID only.' };
+    }
+
+    var hashCount = (str.match(/#/g) || []).length;
+    if (hashCount > 1) {
+      return { ok: false, message: 'Use a single # between GameName and TAG (e.g. Yasuo#EUW).' };
+    }
+    if (hashCount === 1) {
+      var afterHash = str.slice(str.indexOf('#') + 1).replace(/\s+/g, '');
+      if (!afterHash) return { ok: false, message: 'Finish the #TAG after the hash (e.g. Name#NA1).' };
+      if (afterHash.length > LIMITS.maxTagLen || !/^[a-zA-Z0-9]+$/.test(afterHash)) {
+        return { ok: false, message: 'Tags must be 1\u201310 letters or numbers (e.g. #EUW, #NA1).' };
+      }
+    }
+
+    var id = normalizeRiotId(str);
+    if (!id || id.gameName.length < LIMITS.minGameNameLen) {
+      return { ok: false, message: 'That name is too faint for the lantern (at least 2 characters).' };
+    }
+    if (id.gameName.length > LIMITS.maxGameNameLen) {
+      return { ok: false, message: 'Name is too long for the iron seal (max 32 characters).' };
+    }
+    return { ok: true, id: id };
+  }
+
+  function sanitizeCrime(rawCrime) {
+    return ns.utils.sanitizeText(rawCrime, LIMITS.maxCrimeLen, '', true);
+  }
+
+  function formatCountdown(ms) {
+    var total = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
+    var s = total % 60;
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    if (h > 0) return h + 'h ' + pad(m) + 'm ' + pad(s) + 's';
+    if (m > 0) return pad(m) + 'm ' + pad(s) + 's';
+    return s + 's';
+  }
+
+  function cleanLeagueChatPaste(raw) {
+    if (raw === null || raw === undefined) return '';
+    var lines = String(raw).split(/\r?\n/);
+    var line = '';
+    for (var i = 0; i < lines.length; i++) {
+      var trimmed = cleanUnicode(lines[i]);
+      if (trimmed) {
+        line = trimmed;
+        break;
+      }
+    }
+    if (!line) return '';
+
+    line = line.replace(/^\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*/, '');
+    line = line.replace(/\s+(joined|left)\s+the\s+(lobby|room|chat).*$/i, '');
+    line = line.replace(/\s*\([^)]*\)\s*:.*$/, '');
+    line = line.replace(/\s*:.*$/, '');
+    line = line.replace(/\s*#\s*([a-zA-Z0-9]{1,10})\b.*$/, '#$1');
+    return line.replace(/\s+/g, ' ').trim();
+  }
+
+  function formatHourlyLimitMessage(limit, retryAfterMs) {
+    return (
+      'Hourly harvest limit reached (' + limit + '/' + limit + '). The lantern resets in ' +
+      formatCountdown(retryAfterMs) + '.'
+    );
+  }
+
+  /* ---- Sliding-Window Rate Limiter ---- */
+
+  function RateLimiter(minGapMs, windowMs, maxPerWindow) {
+    this.minGapMs = minGapMs;
+    this.windowMs = windowMs;
+    this.maxPerWindow = maxPerWindow;
+    this.timestamps = [];
+  }
+
+  RateLimiter.prototype.check = function (now) {
+    var ts = now || Date.now();
+    var cutoff = ts - this.windowMs;
+    this.timestamps = this.timestamps.filter(function (t) { return t > cutoff; });
+
+    if (this.timestamps.length > 0) {
+      var gap = this.minGapMs - (ts - this.timestamps[this.timestamps.length - 1]);
+      if (gap > 0) return { ok: false, retryAfterMs: gap };
+    }
+    if (this.timestamps.length >= this.maxPerWindow) {
+      return { ok: false, retryAfterMs: Math.max(1000, this.windowMs - (ts - this.timestamps[0])) };
+    }
+    return { ok: true, retryAfterMs: 0, ts: ts };
+  };
+
+  RateLimiter.prototype.consume = function (now) {
+    var res = this.check(now);
+    if (res.ok) this.timestamps.push(res.ts);
+    return res;
+  };
+
+  function isLocalDevHost() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    var proto = window.location.protocol;
+    var host = String(window.location.hostname || '').toLowerCase();
+    return proto === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  }
+
+  /* ---- Soul Shield Registry ---- */
+
+  function SoulShieldRegistry(config, store) {
+    this.config = config || ns.SOUL_SHIELD || {};
+    this.cooldownMs = (this.config.cooldownHours || 1) * HOUR_MS;
+    this.isLocalDev = isLocalDevHost();
+    this.hourlyLimit = this.isLocalDev ? 1000 : Math.max(1, Number(this.config.hourlyReapLimit) || 14);
+    this.store = store || new ns.SoulStoreService();
+    this.reapLimiter = this.isLocalDev
+      ? new RateLimiter(400, LIMITS.reapWindowMs, 1000)
+      : new RateLimiter(LIMITS.reapMinGapMs, LIMITS.reapWindowMs, LIMITS.reapMaxPerWindow);
+    this.searchLimiter = new RateLimiter(LIMITS.searchMinGapMs, LIMITS.searchWindowMs, LIMITS.searchMaxPerWindow);
+    this.inFlight = {};
+    this._previewViegoOverride = null;
+    ns.utils.storage.remove(LEGACY_COOLDOWN_KEY);
+  }
+
+  SoulShieldRegistry.prototype.getHourlyQuotaStatus = function (nowMs) {
+    var ts = nowMs || Date.now();
+    var hourBucket = Math.floor(ts / HOUR_MS);
+    var resetAt = (hourBucket + 1) * HOUR_MS;
+    var parsed = ns.utils.storage.getJson(HOURLY_QUOTA_KEY, null);
+    var used = 0;
+
+    if (parsed && typeof parsed.count === 'number') {
+      // Support server resetAt directly so small client/server clock skew never resets display to 0
+      var matchesServerWindow = typeof parsed.resetAt === 'number' && parsed.resetAt > ts;
+      if (matchesServerWindow || parsed.hourBucket === hourBucket) {
+        used = Math.max(0, Math.floor(parsed.count));
+        if (matchesServerWindow) resetAt = parsed.resetAt;
+      }
+    }
+
+    return {
+      hourBucket: hourBucket,
+      used: used,
+      limit: this.hourlyLimit,
+      remaining: Math.max(0, this.hourlyLimit - used),
+      resetAt: resetAt,
+      retryAfterMs: Math.max(1000, resetAt - ts),
+    };
+  };
+
+  SoulShieldRegistry.prototype.recordHourlyReap = function (nowMs) {
+    var status = this.getHourlyQuotaStatus(nowMs);
+    var nextUsed = status.used + 1;
+    ns.utils.storage.setJson(HOURLY_QUOTA_KEY, {
+      hourBucket: status.hourBucket,
+      resetAt: status.resetAt,
+      count: nextUsed,
+    });
+    return Object.assign({}, status, {
+      used: nextUsed,
+      remaining: Math.max(0, status.limit - nextUsed),
+    });
+  };
+
+  SoulShieldRegistry.prototype.syncHourlyQuotaFromServer = function (used, resetAt) {
+    if (typeof used !== 'number') return;
+    var ts = Date.now();
+    var hourBucket = Math.floor(ts / HOUR_MS);
+    ns.utils.storage.setJson(HOURLY_QUOTA_KEY, {
+      hourBucket: hourBucket,
+      resetAt: typeof resetAt === 'number' && resetAt > ts ? resetAt : (hourBucket + 1) * HOUR_MS,
+      count: Math.max(0, Math.floor(used)),
+    });
+  };
+
+  SoulShieldRegistry.prototype.getViegoState = function (nowMs) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var hourly = this.getHourlyQuotaStatus(ts);
+    var inactive = {
+      active: false,
+      hourBucket: hourly.hourBucket,
+      resetAt: hourly.resetAt,
+      triggeredAt: null,
+      triggeredTarget: null,
+      doubleProcs: 0,
+      reapsUnderViego: 0,
+      remainingReaps: hourly.remaining,
+    };
+
+    if (this._previewViegoOverride && this._previewViegoOverride.active) {
+      return Object.assign({}, inactive, this._previewViegoOverride, { remainingReaps: Math.max(1, hourly.remaining) });
+    }
+    if (hourly.used >= hourly.limit) return inactive;
+
+    var parsed = ns.utils.storage.getJson(VIEGO_STATE_KEY, null);
+    var matchesWindow =
+      parsed &&
+      parsed.active &&
+      ((typeof parsed.resetAt === 'number' && parsed.resetAt > ts) || parsed.hourBucket === hourly.hourBucket);
+    if (!matchesWindow) return inactive;
+
+    return {
+      active: true,
+      hourBucket: hourly.hourBucket,
+      resetAt: typeof parsed.resetAt === 'number' && parsed.resetAt > ts ? parsed.resetAt : hourly.resetAt,
+      triggeredAt: typeof parsed.triggeredAt === 'number' ? parsed.triggeredAt : ts,
+      triggeredTarget: parsed.triggeredTarget || null,
+      doubleProcs: Math.max(0, Number(parsed.doubleProcs) || 0),
+      reapsUnderViego: Math.max(0, Number(parsed.reapsUnderViego) || 0),
+      remainingReaps: hourly.remaining,
+    };
+  };
+
+  SoulShieldRegistry.prototype.saveViegoState = function (viegoState) {
+    this._previewViegoOverride = null;
+    if (!viegoState || !viegoState.active) {
+      ns.utils.storage.remove(VIEGO_STATE_KEY);
+      return;
+    }
+    ns.utils.storage.setJson(VIEGO_STATE_KEY, viegoState);
+  };
+
+  SoulShieldRegistry.prototype.setPreviewViegoState = function (viegoState) {
+    this._previewViegoOverride = viegoState && viegoState.active ? Object.assign({}, viegoState) : null;
+  };
+
+  SoulShieldRegistry.prototype.clearViegoState = function () {
+    this.saveViegoState(null);
+  };
+
+  SoulShieldRegistry.prototype.syncActorStatusFromServer = function (statusData) {
+    if (!statusData || typeof statusData !== 'object') return this.getViegoState();
+    if (statusData.hourly && typeof statusData.hourly.used === 'number') {
+      this.syncHourlyQuotaFromServer(statusData.hourly.used, statusData.hourly.resetAt);
+    }
+    if (statusData.viego && typeof statusData.viego === 'object') {
+      this.saveViegoState(statusData.viego.active ? statusData.viego : null);
+    }
+    return this.getViegoState();
+  };
+
+  SoulShieldRegistry.prototype.getCooldownHours = function () {
+    return this.cooldownMs / HOUR_MS;
+  };
+
+  SoulShieldRegistry.prototype.getStoreMode = function () {
+    return this.store.getMode();
+  };
+
+  SoulShieldRegistry.prototype.getStoreModeLabel = function () {
+    return this.store.getModeLabel();
+  };
+
+  SoulShieldRegistry.prototype.getShieldUntil = function (rec) {
+    if (!rec) return 0;
+    if (typeof rec.shieldUntil === 'number' && rec.shieldUntil > 0) return rec.shieldUntil;
+    return typeof rec.reapedAt === 'number' ? rec.reapedAt + this.cooldownMs : 0;
+  };
+
+  SoulShieldRegistry.prototype.buildStatus = function (id, rec) {
+    if (!rec) return { id: id, status: 'unknown', record: null, remainingMs: 0 };
+    var shieldUntil = this.getShieldUntil(rec);
+    var copy = Object.assign({}, rec, { shieldUntil: shieldUntil });
+    var remainingMs = Math.max(0, shieldUntil - Date.now());
+    return {
+      id: id,
+      status: remainingMs > 0 ? 'shielded' : 'vulnerable',
+      record: copy,
+      remainingMs: remainingMs,
+    };
+  };
+
+  SoulShieldRegistry.prototype.lookup = function (rawRiotId, opts) {
+    var validation = validateRiotId(rawRiotId);
+    if (!validation.ok) return Promise.resolve({ ok: false, reason: 'invalid', message: validation.message });
+
+    if (!(opts && opts.skipRateLimit)) {
+      var rate = this.searchLimiter.consume();
+      if (!rate.ok) {
+        var secs = Math.max(1, Math.ceil(rate.retryAfterMs / 1000));
+        return Promise.resolve({
+          ok: false,
+          reason: 'rate_limited',
+          retryAfterMs: rate.retryAfterMs,
+          message: 'The mist is swirling too fast. Peer again in ' + secs + 's.',
+        });
+      }
+    }
+
+    var self = this;
+    var id = validation.id;
+    return this.store.searchSoulRecords(id.display).then(function (matches) {
+      var rec = null;
+      if (Array.isArray(matches)) {
+        for (var i = 0; i < matches.length; i++) {
+          if (matches[i] && matches[i].key === id.key) {
+            rec = matches[i];
+            break;
+          }
+        }
+      }
+      return { ok: true, status: self.buildStatus(id, rec) };
+    });
+  };
+
+  SoulShieldRegistry.prototype.rollOfflineEncounter = function (now, hourly, id) {
+    var forceKalista = Boolean(ns._forceNextKalista);
+    var forceKarthus = Boolean(ns._forceNextKarthus);
+    var forceViego = Boolean(ns._forceNextViego);
+    var forceViegoDouble = Boolean(ns._forceNextViegoDouble);
+    ns._forceNextKalista = false;
+    ns._forceNextKarthus = false;
+    ns._forceNextViego = false;
+    ns._forceNextViegoDouble = false;
+
+    var activeViego = this.getViegoState(now);
+    var remainingAfterReap = Math.max(0, hourly.limit - (hourly.used + 1));
+    var viegoCfg = ns.VIEGO_EVENT || { doubleChance: 0.1 };
+    var res = {
+      kalista: false,
+      karthus: false,
+      viegoTriggered: false,
+      viegoDouble: false,
+      viegoEnded: false,
+      nextViego: null,
+    };
+
+    if (activeViego.active && !forceKalista && !forceKarthus) {
+      res.viegoDouble = forceViegoDouble || Math.random() < (viegoCfg.doubleChance || 0.1);
+      var stillActive = remainingAfterReap > 0;
+      res.viegoEnded = !stillActive;
+      res.nextViego = {
+        active: stillActive,
+        hourBucket: hourly.hourBucket,
+        resetAt: hourly.resetAt,
+        triggeredAt: activeViego.triggeredAt,
+        triggeredTarget: activeViego.triggeredTarget,
+        doubleProcs: activeViego.doubleProcs + (res.viegoDouble ? 1 : 0),
+        reapsUnderViego: activeViego.reapsUnderViego + 1,
+        remainingReaps: remainingAfterReap,
+      };
+      return res;
+    }
+
+    var encounter = forceKalista
+      ? 'kalista'
+      : forceKarthus
+        ? 'karthus'
+        : forceViego
+          ? 'viego'
+          : typeof ns.rollTwoStageEncounter === 'function'
+            ? ns.rollTwoStageEncounter({ nowMs: now, allowViego: remainingAfterReap > 0 })
+            : null;
+
+    if (encounter === 'kalista') {
+      res.kalista = true;
+    } else if (encounter === 'karthus') {
+      res.karthus = true;
+    } else if (encounter === 'viego') {
+      res.viegoTriggered = true;
+      var canPersist = remainingAfterReap > 0;
+      res.viegoEnded = !canPersist;
+      res.nextViego = {
+        active: canPersist,
+        hourBucket: hourly.hourBucket,
+        resetAt: hourly.resetAt,
+        triggeredAt: now,
+        triggeredTarget: id.display,
+        doubleProcs: 0,
+        reapsUnderViego: 0,
+        remainingReaps: remainingAfterReap,
+      };
+    }
+    return res;
+  };
+
+  SoulShieldRegistry.prototype.buildReapPayload = function (opts) {
+    var now = opts.now;
+    var existing = opts.existing;
+    var id = opts.id;
+    var roll = opts.roll;
+    var kalistaCfg = ns.KALISTA_EVENT || { protectionHours: 12 };
+    var karthusCfg = ns.KARTHUS_EVENT || { bonusSouls: 3 };
+
+    if (roll && roll.kalista) {
+      return {
+        key: id.key,
+        riotId: id.display,
+        region: opts.safeRegion || (existing && existing.region) || null,
+        reapedAt: existing && typeof existing.reapedAt === 'number' ? existing.reapedAt : now,
+        shieldUntil: now + (kalistaCfg.protectionHours || 12) * HOUR_MS,
+        shieldType: 'kalista',
+        protectedBy: 'kalista',
+        protectedAt: now,
+        kalistaSaved: true,
+        reapCount: existing && typeof existing.reapCount === 'number' ? existing.reapCount : 0,
+        lastCrime: (existing && existing.lastCrime) || opts.safeCrime,
+        lastRitual: (existing && existing.lastRitual) || opts.safeRitualId,
+        lastReaperKey: (existing && existing.lastReaperKey) || null,
+        lastReaperRiotId: (existing && existing.lastReaperRiotId) || null,
+        lastReaperRegion: (existing && existing.lastReaperRegion) || null,
+      };
+    }
+
+    var bonusSouls = roll && roll.karthus ? karthusCfg.bonusSouls || 3 : roll && roll.viegoDouble ? 2 : 1;
+    var resolvedRitual =
+      roll && roll.karthus
+        ? 'karthus_requiem'
+        : roll && roll.viegoTriggered
+          ? 'viego_domination'
+          : opts.safeRitualId;
+
+    return {
+      key: id.key,
+      riotId: id.display,
+      region: opts.safeRegion || (existing && existing.region) || null,
+      reapedAt: now,
+      shieldUntil: now + this.cooldownMs,
+      shieldType: 'standard',
+      protectedBy: null,
+      protectedAt: null,
+      karthusRequiem: Boolean(roll && roll.karthus),
+      viegoTriggered: Boolean(roll && roll.viegoTriggered),
+      viegoActive: Boolean(roll && roll.nextViego && roll.nextViego.active),
+      viegoDouble: Boolean(roll && roll.viegoDouble),
+      viegoEnded: Boolean(roll && roll.viegoEnded),
+      viego: (roll && roll.nextViego) || null,
+      bonusSouls: bonusSouls,
+      reapCount: (existing ? existing.reapCount || 0 : 0) + bonusSouls,
+      lastCrime: opts.safeCrime || (existing ? existing.lastCrime || '' : ''),
+      lastRitual: resolvedRitual,
+      lastReaperKey: opts.safeReaperKey,
+      lastReaperRiotId: opts.safeReaperRiotId,
+      lastReaperRegion: opts.safeReaperRegion,
+    };
+  };
+
+  SoulShieldRegistry.prototype.tryReap = function (rawRiotId, ritualId, crime, region, reaper) {
+    var validation = validateRiotId(rawRiotId);
+    if (!validation.ok) return Promise.resolve({ ok: false, reason: 'invalid', message: validation.message });
+
+    var id = validation.id;
+    if (this.inFlight[id.key]) {
+      return Promise.resolve({
+        ok: false,
+        reason: 'rate_limited',
+        retryAfterMs: 1000,
+        message: 'A ritual for this soul is already underway.',
+      });
+    }
+
+    var initialHourly = this.getHourlyQuotaStatus();
+    if (initialHourly.used >= initialHourly.limit) {
+      return Promise.resolve({
+        ok: false,
+        reason: 'hourly_limit',
+        retryAfterMs: initialHourly.retryAfterMs,
+        hourly: initialHourly,
+        message: formatHourlyLimitMessage(initialHourly.limit, initialHourly.retryAfterMs),
+      });
+    }
+
+    // Check rate limiter without consuming yet so shielded souls don't burn a slot
+    var rateCheck = this.reapLimiter.check();
+    if (!rateCheck.ok) {
+      var secs = Math.max(1, Math.ceil(rateCheck.retryAfterMs / 1000));
+      return Promise.resolve({
+        ok: false,
+        reason: 'rate_limited',
+        retryAfterMs: rateCheck.retryAfterMs,
+        message: 'Steady your scythe, reaper \u2014 wait ' + secs + 's before the next harvest.',
+      });
+    }
+
+    var baseRituals = Array.isArray(ns.RITUALS) ? ns.RITUALS : [];
+    var safeRitualId = baseRituals.some(function (r) { return r.id === ritualId; })
+      ? ritualId
+      : (baseRituals[0] && baseRituals[0].id) || 'lantern';
+    var regionMeta = ns.getRegion ? ns.getRegion(region) : null;
+    var reaperRegionMeta = reaper && reaper.region && ns.getRegion ? ns.getRegion(reaper.region) : null;
+    var safeOpts = {
+      id: id,
+      safeRitualId: safeRitualId,
+      safeRegion: regionMeta ? regionMeta.id : null,
+      safeCrime: sanitizeCrime(crime),
+      safeReaperKey: reaper && reaper.key ? String(reaper.key) : null,
+      safeReaperRiotId: reaper && reaper.riotId ? String(reaper.riotId) : null,
+      safeReaperRegion: reaperRegionMeta ? reaperRegionMeta.id : null,
+    };
+
+    var self = this;
+    this.inFlight[id.key] = true;
+
+    return this.store
+      .getSoulRecord(id.key)
+      .then(function (existing) {
+        var currentStatus = self.buildStatus(id, existing);
+        if (currentStatus.status === 'shielded') {
+          return { ok: false, reason: 'shielded', status: currentStatus };
+        }
+
+        var now = Date.now();
+        var freshHourly = self.getHourlyQuotaStatus(now);
+        var isOfflineMode = self.getStoreMode() !== 'remote';
+        var roll = isOfflineMode ? self.rollOfflineEncounter(now, freshHourly, id) : null;
+        var payload = self.buildReapPayload(Object.assign({ now: now, existing: existing, roll: roll }, safeOpts));
+
+        return self.store.upsertSoulRecord(id.key, payload).then(
+          function (saved) {
+            if (saved && saved.kalistaSaved) {
+              return {
+                ok: false,
+                prevented: true,
+                reason: 'kalista_saved',
+                record: saved,
+                status: self.buildStatus(id, saved),
+                hourly: freshHourly,
+              };
+            }
+            self.reapLimiter.consume(now);
+
+            var nextHourly;
+            if (saved && saved.hourly && typeof saved.hourly.used === 'number') {
+              self.syncHourlyQuotaFromServer(saved.hourly.used, saved.hourly.resetAt);
+              nextHourly = self.getHourlyQuotaStatus(now);
+            } else {
+              nextHourly = self.recordHourlyReap(now);
+            }
+            if (saved && saved.viego && typeof saved.viego === 'object') {
+              self.saveViegoState(saved.viego.active ? saved.viego : null);
+            }
+
+            var isKarthus = Boolean(saved && saved.karthusRequiem);
+            var isViegoDouble = Boolean(saved && saved.viegoDouble);
+            var currentViego = self.getViegoState(now);
+            var finalBonus = isKarthus
+              ? Number(saved.bonusSouls) || 3
+              : isViegoDouble
+                ? 2
+                : Number(saved && saved.bonusSouls) || 1;
+
+            return {
+              ok: true,
+              karthusRequiem: isKarthus,
+              viegoTriggered: Boolean(saved && saved.viegoTriggered),
+              viegoActive: currentViego.active,
+              viegoDouble: isViegoDouble,
+              viegoEnded: Boolean(saved && saved.viegoEnded),
+              viego: currentViego,
+              bonusSouls: finalBonus,
+              record: saved,
+              status: self.buildStatus(id, saved),
+              hourly: nextHourly,
+            };
+          },
+          function (err) {
+            if (err && err.isDomainError && err.code === 'shielded' && err.record) {
+              return { ok: false, reason: 'shielded', status: self.buildStatus(id, err.record) };
+            }
+            if (err && err.isDomainError && err.code === 'hourly_limit') {
+              var retryMs = Math.max(1000, Number(err.retryAfterMs) || freshHourly.retryAfterMs);
+              var lim = Number(err.limit) || self.hourlyLimit;
+              self.syncHourlyQuotaFromServer(Number(err.used) || lim, err.resetAt);
+              return {
+                ok: false,
+                reason: 'hourly_limit',
+                retryAfterMs: retryMs,
+                message: formatHourlyLimitMessage(lim, retryMs),
+              };
+            }
+            throw err;
+          }
+        );
+      })
+      .then(
+        function (result) {
+          delete self.inFlight[id.key];
+          return result;
+        },
+        function (err) {
+          delete self.inFlight[id.key];
+          throw err;
+        }
+      );
+  };
+
+  ns.isLocalDevHost = isLocalDevHost;
+  ns.cleanLeagueChatPaste = cleanLeagueChatPaste;
+  ns.normalizeRiotId = normalizeRiotId;
+  ns.validateRiotId = validateRiotId;
+  ns.sanitizeCrime = sanitizeCrime;
+  ns.formatCountdown = formatCountdown;
+  ns.SoulShieldRegistry = SoulShieldRegistry;
+})((window.SoulHarvester = window.SoulHarvester || {}));
