@@ -17,9 +17,11 @@ import {
   enforceSameOrigin,
   sanitizeText,
   normalizeSoulKey,
+  getHarvestDayKey,
   toPublicSoulRecord,
+  normalizeAchievements,
+  normalizeUserStats,
   computeAchievementBonuses,
-  grantUserAchievement,
 } from './_shared.js';
 import { getAuthenticatedUserRecord } from './auth.js';
 
@@ -137,7 +139,7 @@ export async function handleSoulGet(request, env, keyParam) {
     const hourBucket = Math.floor(now / HOUR_MS);
     const resetAt = (hourBucket + 1) * HOUR_MS;
     const activeUser = await getAuthenticatedUserRecord(request, kv);
-    const bonuses = computeAchievementBonuses(activeUser && activeUser.achievements);
+    const bonuses = computeAchievementBonuses(activeUser && activeUser.achievements, activeUser && activeUser.stats);
     const hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
     const actorKey = getActorKey(
       request,
@@ -218,7 +220,7 @@ export async function handleSoulPut(request, env, keyParam) {
 
   // 2. Load authenticated user bonuses, enforce hourly limit & load persistent Viego state
   const activeUser = await getAuthenticatedUserRecord(request, kv);
-  let bonuses = computeAchievementBonuses(activeUser && activeUser.achievements);
+  let bonuses = computeAchievementBonuses(activeUser && activeUser.achievements, activeUser && activeUser.stats);
   let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
   const effectiveCooldownMs = Math.max(5 * 60 * 1000, COOLDOWN_MS - bonuses.shieldReductionMs);
 
@@ -255,12 +257,29 @@ export async function handleSoulPut(request, env, keyParam) {
   let isViegoTriggered = false;
   let isViegoDouble = false;
   let isViegoEnded = false;
+  let isTwinHarvest = false;
   let nextViegoState = null;
   let bonusSouls = 1;
   const newlyUnlocked = [];
+  let updatedUserRecord = activeUser ? { ...activeUser } : null;
+
+  function applyAchievementUnlocks(userRec, candidateIds, ts) {
+    if (!userRec || !candidateIds.length) return userRec;
+    const achMap = normalizeAchievements(userRec.achievements);
+    let changed = false;
+    for (const id of candidateIds) {
+      if (id && !achMap[id]) {
+        achMap[id] = ts;
+        newlyUnlocked.push(id);
+        changed = true;
+      }
+    }
+    return changed ? { ...userRec, achievements: achMap } : userRec;
+  }
 
   if (activeViego) {
-    isViegoDouble = Math.random() < VIEGO_DOUBLE_CHANCE;
+    const echoChance = Math.min(0.5, VIEGO_DOUBLE_CHANCE + (bonuses.viegoEchoBonus || 0));
+    isViegoDouble = Math.random() < echoChance;
     bonusSouls = isViegoDouble ? 2 : 1;
     const stillActive = remainingAfterReap > 0;
     isViegoEnded = !stillActive;
@@ -297,21 +316,33 @@ export async function handleSoulPut(request, env, keyParam) {
         lastReaperRiotId: existing ? existing.lastReaperRiotId || null : null,
         lastReaperRegion: existing ? existing.lastReaperRegion || null : null,
       };
-      await kv.put(`soul:${key}`, JSON.stringify(kalistaRecord), { expirationTtl: SOUL_TTL_SECONDS });
 
-      if (activeUser) {
-        const grant = await grantUserAchievement(kv, activeUser, ACHIEVEMENT_IDS.OATHSWORN_PIERCER, now);
-        if (grant.granted) {
-          newlyUnlocked.push(ACHIEVEMENT_IDS.OATHSWORN_PIERCER);
-          bonuses = computeAchievementBonuses(grant.user.achievements);
-        }
+      const kalWrites = [kv.put(`soul:${key}`, JSON.stringify(kalistaRecord), { expirationTtl: SOUL_TTL_SECONDS })];
+      let nextStats = null;
+
+      if (updatedUserRecord) {
+        const prevStats = normalizeUserStats(updatedUserRecord.stats);
+        nextStats = {
+          ...prevStats,
+          kalistaStreak: prevStats.kalistaStreak + 1,
+          karthusStreak: 0,
+        };
+        updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+        const kalCandidates = [ACHIEVEMENT_IDS.OATHSWORN_PIERCER];
+        if (nextStats.kalistaStreak >= 2) kalCandidates.push(ACHIEVEMENT_IDS.TWICE_BOUND);
+        updatedUserRecord = applyAchievementUnlocks(updatedUserRecord, kalCandidates, now);
+        bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats);
+        kalWrites.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
       }
+
+      await Promise.all(kalWrites);
 
       return jsonResponse({
         ok: true,
         kalistaSaved: true,
         newlyUnlocked,
         bonuses,
+        stats: nextStats,
         record: toPublicSoulRecord(kalistaRecord, COOLDOWN_MS),
         hourly: { used: usedThisHour, limit: hourlyLimit, resetAt },
         viego: inactiveViegoState(hourBucket, resetAt, Math.max(0, hourlyLimit - usedThisHour)),
@@ -322,15 +353,6 @@ export async function handleSoulPut(request, env, keyParam) {
     if (encounter === 'karthus') {
       isKarthusRequiem = true;
       bonusSouls = KARTHUS_BONUS_SOULS;
-      if (activeUser) {
-        const grant = await grantUserAchievement(kv, activeUser, ACHIEVEMENT_IDS.CHORUS_DEATHSINGER, now);
-        if (grant.granted) {
-          newlyUnlocked.push(ACHIEVEMENT_IDS.CHORUS_DEATHSINGER);
-          bonuses = computeAchievementBonuses(grant.user.achievements);
-          hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
-          remainingAfterReap = Math.max(0, hourlyLimit - nextUsed);
-        }
-      }
     } else if (encounter === 'viego') {
       isViegoTriggered = true;
       nextViegoState = {
@@ -343,6 +365,68 @@ export async function handleSoulPut(request, env, keyParam) {
         reapsUnderViego: 0,
         remainingReaps: remainingAfterReap,
       };
+      isViegoEnded = !nextViegoState.active;
+    }
+  }
+
+  // Twin Harvest of the Mist passive: +1% chance on every successful reap to double all souls gained
+  if (bonuses.twinHarvestChance > 0 && Math.random() < bonuses.twinHarvestChance) {
+    isTwinHarvest = true;
+    bonusSouls *= 2;
+  }
+
+  // Update server-authoritative user stats & evaluate all harvest achievements
+  let nextStats = null;
+  if (updatedUserRecord) {
+    const prevStats = normalizeUserStats(updatedUserRecord.stats);
+    const dayKey = getHarvestDayKey(now);
+    const utcDayKey = new Date(now).toISOString().slice(0, 10);
+    const isSurge = isBlackMistSurgeActive(now);
+
+    const nextDailySouls = (prevStats.dailyDayKey === dayKey ? prevStats.dailySouls : 0) + bonusSouls;
+    const nextLifetimeSouls = prevStats.lifetimeSouls + bonusSouls;
+    const nextMordeWindowSouls =
+      prevStats.mordeWindowSouls + (lastRitual === 'realm_of_death' && isSurge ? bonusSouls : 0);
+    const nextKarthusStreak = isKarthusRequiem ? prevStats.karthusStreak + 1 : 0;
+    const nextSurgeKarthus =
+      isKarthusRequiem && isSurge
+        ? (prevStats.surgeDayKey === utcDayKey ? prevStats.surgeKarthusCount : 0) + 1
+        : prevStats.surgeDayKey === utcDayKey
+          ? prevStats.surgeKarthusCount
+          : 0;
+
+    nextStats = {
+      lifetimeSouls: nextLifetimeSouls,
+      dailySouls: nextDailySouls,
+      dailyDayKey: dayKey,
+      mordeWindowSouls: nextMordeWindowSouls,
+      viegoWitnessed: Boolean(prevStats.viegoWitnessed || isViegoTriggered),
+      kalistaStreak: 0,
+      karthusStreak: nextKarthusStreak,
+      surgeKarthusCount: nextSurgeKarthus,
+      surgeDayKey: isKarthusRequiem && isSurge ? utcDayKey : prevStats.surgeDayKey,
+    };
+
+    updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+    const candidates = [];
+    if (nextLifetimeSouls >= 1) candidates.push(ACHIEVEMENT_IDS.FIRST_SIN_SEALED);
+    if (nextMordeWindowSouls >= 10) candidates.push(ACHIEVEMENT_IDS.IRON_REVENANT);
+    if (isKarthusRequiem) candidates.push(ACHIEVEMENT_IDS.CHORUS_DEATHSINGER);
+    if (nextKarthusStreak >= 2) candidates.push(ACHIEVEMENT_IDS.ENCORE_DEATHSINGER);
+    if (nextSurgeKarthus >= 3) candidates.push(ACHIEVEMENT_IDS.DARK_SOVEREIGNS_CHOSEN);
+    if (nextViegoState && nextViegoState.reapsUnderViego >= 7) {
+      candidates.push(ACHIEVEMENT_IDS.SOVEREIGNS_DOMINION);
+    }
+    if (nextDailySouls >= 100) candidates.push(ACHIEVEMENT_IDS.RELENTLESS_HARVESTER);
+    if (nextLifetimeSouls >= 500) candidates.push(ACHIEVEMENT_IDS.TWIN_HARVEST);
+
+    updatedUserRecord = applyAchievementUnlocks(updatedUserRecord, candidates, now);
+    bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats);
+    hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+    remainingAfterReap = Math.max(0, hourlyLimit - nextUsed);
+    if (nextViegoState) {
+      nextViegoState.remainingReaps = remainingAfterReap;
+      nextViegoState.active = remainingAfterReap > 0;
       isViegoEnded = !nextViegoState.active;
     }
   }
@@ -375,6 +459,10 @@ export async function handleSoulPut(request, env, keyParam) {
     kv.put(rateKey, String(nextUsed), { expirationTtl: RATE_TTL_SECONDS }),
   ];
 
+  if (updatedUserRecord) {
+    writes.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
+  }
+
   if (nextViegoState) {
     writes.push(
       nextViegoState.active || typeof kv.delete !== 'function'
@@ -392,10 +480,12 @@ export async function handleSoulPut(request, env, keyParam) {
     viegoActive: Boolean(nextViegoState && nextViegoState.active),
     viegoDouble: isViegoDouble,
     viegoEnded: isViegoEnded,
+    twinHarvest: isTwinHarvest,
     viego: nextViegoState || inactiveViegoState(hourBucket, resetAt, remainingAfterReap),
     bonusSouls,
     newlyUnlocked,
     bonuses,
+    stats: nextStats,
     record: toPublicSoulRecord(record, effectiveCooldownMs),
     hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
     scope: 'global',

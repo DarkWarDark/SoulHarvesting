@@ -95,7 +95,7 @@ export async function onRequestPost({ request, env }) {
   const targetRegion = sanitizeText(body.targetRegion, 12) || null;
   const ritualId = sanitizeText(body.ritualId, 24) || 'lantern';
   const crime = sanitizeText(body.crime, 160);
-  const bonusSouls = parseIntClamped(body.bonusSouls, 1, 3, ritualId === 'karthus_requiem' ? 3 : 1);
+  const bonusSouls = parseIntClamped(body.bonusSouls, 1, 6, ritualId === 'karthus_requiem' ? 3 : 1);
 
   const incomingEvent = { id, targetKey, targetRegion, ritualId, crime, bonusSouls, timestamp: ts };
   const outgoingEvent = { ...incomingEvent, targetRiotId };

@@ -109,7 +109,7 @@ export async function onRequestPost({ request, env }) {
     ? sanitizeText(authUser.username, MAX_WARDEN_LEN, DEFAULT_WARDEN, true)
     : DEFAULT_WARDEN;
   const crime = resolvePublicSin(body.crime);
-  const amount = parseIntClamped(body.amount, 1, 3, 1);
+  const amount = parseIntClamped(body.amount, 1, 6, 1);
 
   const board = await readBoard(kv, dayKey);
   board.harvesters[wardenName] = (Number(board.harvesters[wardenName]) || 0) + amount;

@@ -45,6 +45,7 @@
       target.bonusSouls = Number(src.bonusSouls) || 2;
     }
     if (src.viegoEnded) target.viegoEnded = true;
+    if (src.twinHarvest) target.twinHarvest = true;
     if (src.viego && typeof src.viego === 'object') target.viego = Object.assign({}, src.viego);
     if (src.hourly && typeof src.hourly === 'object') target.hourly = Object.assign({}, src.hourly);
     if (Array.isArray(src.newlyUnlocked) && src.newlyUnlocked.length) {
@@ -53,7 +54,10 @@
     if (src.bonuses && typeof src.bonuses === 'object') {
       target.bonuses = Object.assign({}, src.bonuses);
     }
-    if (typeof src.bonusSouls === 'number' && !target.bonusSouls) target.bonusSouls = src.bonusSouls;
+    if (src.stats && typeof src.stats === 'object') {
+      target.stats = Object.assign({}, src.stats);
+    }
+    if (typeof src.bonusSouls === 'number' && src.bonusSouls > 0) target.bonusSouls = src.bonusSouls;
     return target;
   }
 

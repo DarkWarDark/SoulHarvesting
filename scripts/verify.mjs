@@ -436,6 +436,7 @@ function extractCookie(res) {
 }
 
 const sharedApi = await importFn('functions/api/_shared.js');
+const middlewareApi = await importFn('functions/_middleware.js');
 const authApi = await importFn('functions/api/auth.js');
 const discordAuthApi = await importFn('functions/api/auth/discord.js');
 const discordCallbackApi = await importFn('functions/api/auth/discord/callback.js');
@@ -833,6 +834,160 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
     assert.equal(statusData.bonuses.hourlyLimitBonus, 1);
   } finally {
     Math.random = origRandom;
+  }
+});
+
+await test('_middleware.js: dynamic Discord Bounty Link embeds sanitize input & filter custom sins', () => {
+  const meta = middlewareApi.buildEmbedMeta(
+    new URL('https://soulharvesting.pages.dev/?target=Yasuo%23EUW&region=euw&ritual=iron_curse&crime=0%2F10+Powerspike')
+  );
+  assert.equal(meta.title, 'Soul Bounty: Yasuo#EUW [EUW] — Iron IV Curse');
+  assert.ok(meta.description.startsWith('Crime: 0/10 Powerspike · '));
+  assert.equal(meta.themeColor, '#c86d3b');
+  assert.equal(meta.siteName, 'Soul Harvest · Shadow Isles Bounty');
+
+  // Non-preset custom crime text is omitted from public Discord embeds
+  const customCrimeMeta = middlewareApi.buildEmbedMeta(
+    new URL('https://soulharvesting.pages.dev/?target=Teemo%23NA1&region=na&crime=Custom+spam+text')
+  );
+  assert.equal(customCrimeMeta.title, 'Soul Bounty: Teemo#NA1 [NA]');
+  assert.equal(customCrimeMeta.description.includes('Custom'), false);
+  assert.equal(customCrimeMeta.themeColor, '#2de2b3');
+});
+
+await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m), Encore, Dark Sovereign, Relentless & Twin Harvest (2x)', async () => {
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+  const { cookie } = await signInWithDiscord(env, { id: '445566778899001122', username: 'MythicWarden', avatar: null });
+
+  const origRandom = Math.random;
+  const origNow = Date.now;
+  // Pin timestamp inside 00:00–03:00 UTC Black Mist Surge (01:30 UTC)
+  const surgeNow = Date.UTC(2026, 11, 13, 1, 30, 0);
+  Date.now = () => surgeNow;
+
+  let seq = [];
+  Math.random = () => (seq.length ? seq.shift() : 0.99);
+
+  try {
+    // 1. Two consecutive Kalista blocks -> oathsworn_piercer + twice_bound (50m shield)
+    seq = [0.001, 0.05];
+    await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/k1%23euw', { method: 'PUT', cookie, body: { riotId: 'K1#EUW', region: 'euw', lastRitual: 'lantern' } }),
+      env,
+      params: { key: 'k1%23euw' },
+    });
+    seq = [0.001, 0.05];
+    const kal2 = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/k2%23euw', { method: 'PUT', cookie, body: { riotId: 'K2#EUW', region: 'euw', lastRitual: 'lantern' } }),
+      env,
+      params: { key: 'k2%23euw' },
+    })).json();
+    assert.ok(kal2.newlyUnlocked.includes('twice_bound'), 'Expected twice_bound on 2nd consecutive Kalista');
+    assert.equal(kal2.bonuses.shieldReductionMs, 10 * 60 * 1000);
+
+    // 2. Three Karthus Requiems during Surge -> chorus_deathsinger, encore_deathsinger, dark_sovereigns_chosen
+    seq = [0.001, 0.5];
+    await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kar1%23euw', { method: 'PUT', cookie, body: { riotId: 'Kar1#EUW', region: 'euw', lastRitual: 'shatter' } }),
+      env,
+      params: { key: 'kar1%23euw' },
+    });
+    seq = [0.001, 0.5];
+    const kar2 = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kar2%23euw', { method: 'PUT', cookie, body: { riotId: 'Kar2#EUW', region: 'euw', lastRitual: 'shatter' } }),
+      env,
+      params: { key: 'kar2%23euw' },
+    })).json();
+    assert.ok(kar2.newlyUnlocked.includes('encore_deathsinger'), 'Expected encore_deathsinger on 2nd consecutive Karthus');
+
+    seq = [0.001, 0.5];
+    const kar3 = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kar3%23euw', { method: 'PUT', cookie, body: { riotId: 'Kar3#EUW', region: 'euw', lastRitual: 'shatter' } }),
+      env,
+      params: { key: 'kar3%23euw' },
+    })).json();
+    assert.ok(kar3.newlyUnlocked.includes('dark_sovereigns_chosen'), 'Expected dark_sovereigns_chosen on 3rd Surge Karthus');
+    assert.equal(kar3.record.shieldUntil - kar3.record.reapedAt, 50 * 60 * 1000, 'Expected stacked 50m Soul Shield');
+    assert.equal(kar3.bonuses.rareChanceBonus, 0.004);
+    assert.equal(kar3.hourly.limit, 16);
+
+    // 3. Trigger Viego (stage2 > 200/300 -> 0.9) and complete 7 reaps under Viego -> sovereigns_dominion (+2% Ruined Echo)
+    seq = [0.001, 0.9];
+    const viegoTrig = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/vt%23euw', { method: 'PUT', cookie, body: { riotId: 'VT#EUW', region: 'euw', lastRitual: 'lantern' } }),
+      env,
+      params: { key: 'vt%23euw' },
+    })).json();
+    assert.equal(viegoTrig.viegoTriggered, true);
+
+    let seventhRes = null;
+    for (let i = 1; i <= 7; i++) {
+      seq = [0.99];
+      seventhRes = await (await soulsKeyApi.onRequestPut({
+        request: makeReq(`/api/souls/vr${i}%23euw`, { method: 'PUT', cookie, body: { riotId: `VR${i}#EUW`, region: 'euw', lastRitual: 'lantern' } }),
+        env,
+        params: { key: `vr${i}%23euw` },
+      })).json();
+    }
+    assert.ok(seventhRes.newlyUnlocked.includes('sovereigns_dominion'), 'Expected sovereigns_dominion after 7 reaps under Viego');
+    assert.equal(seventhRes.bonuses.viegoEchoBonus, 0.02);
+    assert.equal(seventhRes.bonuses.compendium.viego, true);
+
+    // 4. Seed user stats near 100 daily & 500 lifetime, then verify relentless_harvester + twin_harvest + 2x Karthus (3 -> 6)
+    const userRec = JSON.parse(await kv.get('user:mythicwarden'));
+    userRec.stats.dailySouls = 99;
+    userRec.stats.lifetimeSouls = 499;
+    await kv.put('user:mythicwarden', JSON.stringify(userRec));
+
+    seq = [0.99];
+    const grindRes = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/grind%23euw', { method: 'PUT', cookie, body: { riotId: 'Grind#EUW', region: 'euw', lastRitual: 'lantern' } }),
+      env,
+      params: { key: 'grind%23euw' },
+    })).json();
+    assert.ok(grindRes.newlyUnlocked.includes('relentless_harvester'), 'Expected relentless_harvester at 100 daily souls');
+    assert.ok(grindRes.newlyUnlocked.includes('twin_harvest'), 'Expected twin_harvest at 500 lifetime souls');
+    assert.equal(grindRes.bonuses.twinHarvestChance, 0.01);
+    assert.equal(grindRes.hourly.limit, 17, 'Expected 14 + 3 = 17/hr cap with Chorus + Dark Sovereign + Relentless');
+
+    // Clear Viego so we can test Twin Harvest doubling a Karthus Requiem (3 -> 6 souls)
+    const hourBucket = Math.floor(surgeNow / (60 * 60 * 1000));
+    await kv.delete(`viego:hour:${hourBucket}:ip:203.0.113.10`);
+
+    // Roll: stage1 < 0.05 (0.001), stage2 Karthus (0.5), twinHarvest < 0.01 (0.001)
+    seq = [0.001, 0.5, 0.001];
+    const twinKar = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/twinkar%23euw', { method: 'PUT', cookie, body: { riotId: 'TwinKar#EUW', region: 'euw', lastRitual: 'shatter' } }),
+      env,
+      params: { key: 'twinkar%23euw' },
+    })).json();
+    assert.equal(twinKar.karthusRequiem, true);
+    assert.equal(twinKar.twinHarvest, true);
+    assert.equal(twinKar.bonusSouls, 6, 'Expected Twin Harvest to double Karthus Requiem from 3 to 6 souls');
+    assert.equal(twinKar.bonuses.compendium.thresh, true, 'Expected first_sin_sealed -> Thresh Compendium unlocked');
+
+    // 5. Seed mordeWindowSouls to 9 and harvest with realm_of_death during 00:00-03:00 UTC -> iron_revenant
+    const u2 = JSON.parse(await kv.get('user:mythicwarden'));
+    u2.stats.mordeWindowSouls = 9;
+    await kv.put('user:mythicwarden', JSON.stringify(u2));
+
+    seq = [0.99, 0.99];
+    const mordeRes = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/mordetarget%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'MordeTarget#EUW', region: 'euw', lastRitual: 'realm_of_death' },
+      }),
+      env,
+      params: { key: 'mordetarget%23euw' },
+    })).json();
+    assert.ok(mordeRes.newlyUnlocked.includes('iron_revenant'), 'Expected iron_revenant at 10 Realm of Death window souls');
+    assert.equal(mordeRes.bonuses.ironCladReceipt, true);
+    assert.equal(mordeRes.bonuses.compendium.mordekaiser, true);
+  } finally {
+    Math.random = origRandom;
+    Date.now = origNow;
   }
 });
 

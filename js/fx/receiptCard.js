@@ -139,6 +139,7 @@
       isKalista: ritual.id === 'kalista_save',
       isSpecialChamp: Boolean(SPECIAL_CHAMPION_BG[ritual.id]),
       viegoDouble: Boolean(d.viegoDouble),
+      ironCladReceipt: Boolean(d.ironCladReceipt),
       verdictText: String(d.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase(),
       calmQuote: d.calmQuote || ritual.calmQuote || '',
       timestamp: d.timestamp,
@@ -608,6 +609,24 @@
     if (m.viegoDouble) {
       drawViegoCrownCrest(ctx, CARD_W / 2, 46, 0.92);
       drawViegoEchoStamp(ctx, 965, 186, 1);
+    } else if (m.ironCladReceipt) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(163, 188, 177, 0.42)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(24, 24, CARD_W - 48, CARD_H - 48);
+      ctx.translate(970, 186);
+      ctx.rotate(-0.11);
+      ctx.fillStyle = 'rgba(18, 25, 22, 0.92)';
+      ctx.strokeStyle = '#9fb8ad';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-108, -24, 216, 48);
+      ctx.strokeRect(-108, -24, 216, 48);
+      ctx.fillStyle = '#e2efe9';
+      ctx.font = '800 16px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('IRON REVENANT', 0, 1);
+      ctx.restore();
     }
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
@@ -690,6 +709,24 @@
     if (m.viegoDouble) {
       drawViegoCrownCrest(ctx, cx, 78, 1.15);
       drawViegoEchoStamp(ctx, 765, 470, 1.08);
+    } else if (m.ironCladReceipt) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(163, 188, 177, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(30, 30, POSTER_W - 60, POSTER_H - 60);
+      ctx.translate(765, 470);
+      ctx.rotate(-0.1);
+      ctx.fillStyle = 'rgba(18, 25, 22, 0.92)';
+      ctx.strokeStyle = '#9fb8ad';
+      ctx.lineWidth = 3;
+      ctx.fillRect(-124, -28, 248, 56);
+      ctx.strokeRect(-124, -28, 248, 56);
+      ctx.fillStyle = '#e2efe9';
+      ctx.font = '800 18px "Cinzel", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('IRON REVENANT', 0, 1);
+      ctx.restore();
     }
 
     ctx.font = '700 20px "JetBrains Mono", monospace';

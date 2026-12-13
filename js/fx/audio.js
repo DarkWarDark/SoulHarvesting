@@ -104,6 +104,30 @@
       { kind: 'tone', type: 'sine', f0: 1760, f1: 1318.5, dur: 0.38, gain: 0.07, at: 0.03 },
       { kind: 'tone', type: 'sine', f0: 293.66, f1: 220, dur: 0.55, gain: 0.09, at: 0.05 },
     ],
+    achievementBronze: [
+      { kind: 'tone', type: 'triangle', f0: 329.63, f1: 329.63, dur: 0.48, gain: 0.09, at: 0 },
+      { kind: 'tone', type: 'sine', f0: 659.25, f1: 659.25, dur: 0.42, gain: 0.11, at: 0.02 },
+      { kind: 'tone', type: 'sine', f0: 987.77, f1: 987.77, dur: 0.65, gain: 0.12, at: 0.14 },
+      { kind: 'tone', type: 'triangle', f0: 1318.51, f1: 1312, dur: 0.52, gain: 0.055, at: 0.18 },
+    ],
+    achievementSilver: [
+      { kind: 'tone', type: 'sine', f0: 146.83, f1: 220, dur: 0.95, gain: 0.1, at: 0 },
+      { kind: 'chord', freqs: [587.33, 739.99, 880, 1174.66], types: ['triangle', 'sine'], bend: 1.0, dur: 0.95, gains: [0.09, 0.095, 0.105, 0.11], at: 0.02, step: 0.085 },
+      { kind: 'tone', type: 'sine', f0: 1760, f1: 1752, dur: 0.85, gain: 0.055, at: 0.32 },
+    ],
+    achievementGold: [
+      { kind: 'tone', type: 'sine', f0: 130.81, f1: 65.41, dur: 1.25, gain: 0.16, at: 0 },
+      { kind: 'noise', at: 0.04, dur: 0.5, f0: 1400, f1: 4200, q: 3.5, gain: 0.06 },
+      { kind: 'chord', freqs: [523.25, 659.25, 783.99, 987.77, 1046.5], types: ['triangle', 'sine'], bend: 1.0, dur: 1.35, gains: [0.09, 0.095, 0.1, 0.105, 0.12], at: 0.05, step: 0.075 },
+      { kind: 'tone', type: 'sine', f0: 2093, f1: 2085, dur: 1.1, gain: 0.065, at: 0.38 },
+    ],
+    achievementMythic: [
+      { kind: 'tone', type: 'sine', f0: 98, f1: 49, dur: 1.65, gain: 0.2, at: 0 },
+      { kind: 'noise', at: 0.02, dur: 0.72, f0: 900, f1: 5200, q: 3.2, gain: 0.08 },
+      { kind: 'tone', type: 'triangle', f0: 196, f1: 392, dur: 0.85, gain: 0.09, at: 0.04 },
+      { kind: 'chord', freqs: [392, 493.88, 587.33, 783.99, 987.77, 1174.66], types: ['triangle', 'sine'], bend: 1.0, dur: 1.65, gains: [0.085, 0.09, 0.095, 0.105, 0.115, 0.125], at: 0.08, step: 0.068 },
+      { kind: 'tone', type: 'sine', f0: 2349.32, f1: 2340, dur: 1.35, gain: 0.07, at: 0.48 },
+    ],
     lanternCapture: [
       { kind: 'rattle', at: 0, count: 5 },
       { kind: 'noise', at: 0.42, dur: 0.85, f0: 1800, f1: 240, q: 4.5, gain: 0.2 },
@@ -760,6 +784,19 @@
       return;
     }
     this.triggerTiltVoice(tiltLevel, ritualId);
+  };
+
+  var ACHIEVEMENT_TIER_TO_RECIPE = {
+    bronze: 'achievementBronze',
+    silver: 'achievementSilver',
+    gold: 'achievementGold',
+    mythic: 'achievementMythic',
+  };
+
+  SoulAudioEngine.prototype.playAchievementUnlock = function (tier) {
+    if (this.muted || this.volume <= 0) return;
+    var key = ACHIEVEMENT_TIER_TO_RECIPE[String(tier || 'bronze').toLowerCase()] || 'achievementBronze';
+    this.playRecipe(key);
   };
 
   ns.audio = new SoulAudioEngine();

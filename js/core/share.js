@@ -90,6 +90,8 @@
     } else if (d.viegoDouble) {
       line = line.replace(/\b1x soul\b/i, '2x souls');
       line = insertBeforeSiteUrl(line, ' [RUINED ECHO \u00D72 \u2014 Signed by Viego, The Ruined King]');
+    } else if (d.ironCladReceipt && d.ritual && d.ritual.id === 'realm_of_death') {
+      line = insertBeforeSiteUrl(line, ' [IRON STANDS ETERNAL]');
     }
 
     if (d.reaperRiotId) {

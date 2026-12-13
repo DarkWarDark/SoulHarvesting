@@ -29,6 +29,8 @@
     this.viegoPresenceSigil = document.getElementById('viego-presence-sigil');
     this.mordePresenceImg = document.getElementById('morde-presence-img');
     this.blackMistSurgeBanner = document.getElementById('black-mist-surge-banner');
+    this.blackMistSurgeDetail = document.getElementById('black-mist-surge-detail');
+    this.vaultShieldBadge = document.getElementById('vault-shield-duration');
 
     this.mordePreviewActive = false;
     this.viegoIdleTimerId = null;
@@ -81,6 +83,11 @@
     this.onSyncLantern();
   };
 
+  function formatPercent(decimal) {
+    var pct = Math.round(decimal * 10000) / 100;
+    return (Number.isInteger(pct) ? String(pct) : pct.toFixed(1)) + '%';
+  }
+
   EventsHudController.prototype.syncMordeAura = function () {
     var morde = (ns.RITUALS || []).find(function (r) { return r.id === 'realm_of_death'; });
     var mordeUnlocked = Boolean(morde && ns.getRitualWindowState && ns.getRitualWindowState(morde).unlocked);
@@ -90,7 +97,17 @@
     if (mordeActive) hydrateLazyImg(this.mordePresenceImg);
     if (document.body) document.body.classList.toggle('morde-event-active', mordeActive);
     if (this.blackMistSurgeBanner) {
-      this.blackMistSurgeBanner.classList.toggle('hidden', !(surgeActive || this.mordePreviewActive));
+      this.blackMistSurgeBanner.classList.toggle('hidden', !(surgeActive || mordeActive));
+    }
+    if (this.blackMistSurgeDetail) {
+      var bonus = (this.shield && this.shield.bonuses && Number(this.shield.bonuses.rareChanceBonus)) || 0;
+      var basePct = formatPercent(0.02 + bonus);
+      var surgePct = formatPercent(0.05 + bonus);
+      this.blackMistSurgeDetail.textContent = 'Rare Encounters Boosted (' + basePct + ' \u2192 ' + surgePct + ')';
+    }
+    if (this.vaultShieldBadge && this.shield) {
+      var mins = Math.round((this.shield.cooldownMs || 3600000) / 60000);
+      this.vaultShieldBadge.textContent = mins === 60 ? '1h Shield' : mins + 'm Shield';
     }
   };
 
@@ -148,8 +165,9 @@
     if (active && this.viegoModeMeta) {
       var remStr = ns.formatCountdown ? ns.formatCountdown(Math.max(0, (vState.resetAt || Date.now()) - Date.now())) : '';
       var left = typeof vState.remainingReaps === 'number' ? vState.remainingReaps : 0;
+      var echoPct = Math.round((0.1 + ((this.shield && this.shield.bonuses && this.shield.bonuses.viegoEchoBonus) || 0)) * 100);
       this.viegoModeMeta.textContent =
-        '10% Double Souls (+2) \u00B7 ' + left + (left === 1 ? ' reap left' : ' reaps left') + (remStr ? ' \u00B7 ' + remStr : '');
+        echoPct + '% Double Souls (+2) \u00B7 ' + left + (left === 1 ? ' reap left' : ' reaps left') + (remStr ? ' \u00B7 ' + remStr : '');
     }
 
     if (prevActive !== active) {

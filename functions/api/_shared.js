@@ -194,9 +194,17 @@ export function getNextResetAt(nowMs, resetHourUtc = RESET_HOUR_UTC) {
 }
 
 export const ACHIEVEMENT_IDS = Object.freeze({
+  FIRST_SIN_SEALED: 'first_sin_sealed',
   WHISPER_LANTERN: 'whisper_lantern',
+  IRON_REVENANT: 'iron_revenant',
   OATHSWORN_PIERCER: 'oathsworn_piercer',
   CHORUS_DEATHSINGER: 'chorus_deathsinger',
+  SOVEREIGNS_DOMINION: 'sovereigns_dominion',
+  RELENTLESS_HARVESTER: 'relentless_harvester',
+  TWIN_HARVEST: 'twin_harvest',
+  TWICE_BOUND: 'twice_bound',
+  ENCORE_DEATHSINGER: 'encore_deathsinger',
+  DARK_SOVEREIGNS_CHOSEN: 'dark_sovereigns_chosen',
 });
 
 export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
@@ -215,18 +223,59 @@ export function normalizeAchievements(raw) {
   return out;
 }
 
-export function computeAchievementBonuses(achievements) {
+export function normalizeUserStats(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return {
+    lifetimeSouls: Math.max(0, Math.floor(Number(s.lifetimeSouls) || 0)),
+    dailySouls: Math.max(0, Math.floor(Number(s.dailySouls) || 0)),
+    dailyDayKey: typeof s.dailyDayKey === 'string' ? s.dailyDayKey.slice(0, 16) : '',
+    mordeWindowSouls: Math.max(0, Math.floor(Number(s.mordeWindowSouls) || 0)),
+    viegoWitnessed: Boolean(s.viegoWitnessed),
+    kalistaStreak: Math.max(0, Math.floor(Number(s.kalistaStreak) || 0)),
+    karthusStreak: Math.max(0, Math.floor(Number(s.karthusStreak) || 0)),
+    surgeKarthusCount: Math.max(0, Math.floor(Number(s.surgeKarthusCount) || 0)),
+    surgeDayKey: typeof s.surgeDayKey === 'string' ? s.surgeDayKey.slice(0, 16) : '',
+  };
+}
+
+export function computeAchievementBonuses(achievements, stats) {
   const map = normalizeAchievements(achievements);
+  const st = normalizeUserStats(stats);
+  const hasFirstSin = Boolean(map[ACHIEVEMENT_IDS.FIRST_SIN_SEALED]);
   const hasWhisper = Boolean(map[ACHIEVEMENT_IDS.WHISPER_LANTERN]);
+  const hasIronRevenant = Boolean(map[ACHIEVEMENT_IDS.IRON_REVENANT]);
   const hasOathsworn = Boolean(map[ACHIEVEMENT_IDS.OATHSWORN_PIERCER]);
   const hasChorus = Boolean(map[ACHIEVEMENT_IDS.CHORUS_DEATHSINGER]);
+  const hasSovereign = Boolean(map[ACHIEVEMENT_IDS.SOVEREIGNS_DOMINION]);
+  const hasRelentless = Boolean(map[ACHIEVEMENT_IDS.RELENTLESS_HARVESTER]);
+  const hasTwin = Boolean(map[ACHIEVEMENT_IDS.TWIN_HARVEST]);
+  const hasTwiceBound = Boolean(map[ACHIEVEMENT_IDS.TWICE_BOUND]);
+  const hasEncore = Boolean(map[ACHIEVEMENT_IDS.ENCORE_DEATHSINGER]);
+  const hasDarkSovereign = Boolean(map[ACHIEVEMENT_IDS.DARK_SOVEREIGNS_CHOSEN]);
+
+  const rareChanceBonus = Number(
+    ((hasWhisper ? 0.001 : 0) + (hasEncore ? 0.002 : 0) + (hasDarkSovereign ? 0.002 : 0)).toFixed(4)
+  );
+  const shieldReductionMs =
+    (hasOathsworn ? 5 * 60 * 1000 : 0) + (hasTwiceBound ? 5 * 60 * 1000 : 0);
+  const hourlyLimitBonus =
+    (hasChorus ? 1 : 0) + (hasRelentless ? 1 : 0) + (hasDarkSovereign ? 1 : 0);
+  const viegoEchoBonus = hasSovereign ? 0.02 : 0;
+  const twinHarvestChance = hasTwin ? 0.01 : 0;
+
   return {
-    rareChanceBonus: hasWhisper ? 0.001 : 0,
-    shieldReductionMs: hasOathsworn ? 5 * 60 * 1000 : 0,
-    hourlyLimitBonus: hasChorus ? 1 : 0,
+    rareChanceBonus,
+    shieldReductionMs,
+    hourlyLimitBonus,
+    viegoEchoBonus,
+    twinHarvestChance,
+    ironCladReceipt: hasIronRevenant,
     compendium: {
+      thresh: hasFirstSin,
+      mordekaiser: hasIronRevenant,
       kalista: hasOathsworn,
       karthus: hasChorus,
+      viego: hasSovereign || st.viegoWitnessed,
     },
   };
 }

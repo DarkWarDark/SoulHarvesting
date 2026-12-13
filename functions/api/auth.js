@@ -11,6 +11,7 @@ import {
   getKv,
   enforceWriteGuards,
   normalizeAchievements,
+  normalizeUserStats,
   computeAchievementBonuses,
 } from './_shared.js';
 
@@ -90,6 +91,7 @@ export function isDiscordOAuthConfigured(env) {
 export function toPublicUser(user) {
   if (!user || !user.discordId) return null;
   const achievements = normalizeAchievements(user.achievements);
+  const stats = normalizeUserStats(user.stats);
   return {
     username: user.username,
     usernameKey: user.usernameKey,
@@ -102,7 +104,8 @@ export function toPublicUser(user) {
     discordUsername: user.discordUsername || null,
     discordAvatar: user.discordAvatar || null,
     achievements,
-    bonuses: computeAchievementBonuses(achievements),
+    stats,
+    bonuses: computeAchievementBonuses(achievements, stats),
   };
 }
 

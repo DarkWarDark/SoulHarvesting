@@ -160,7 +160,7 @@
     this.isLocalDev = isLocalDevHost();
     this.baseHourlyLimit = this.isLocalDev ? 1000 : Math.max(1, Number(this.config.hourlyReapLimit) || 14);
     this.hourlyLimit = this.baseHourlyLimit;
-    this.bonuses = { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0 };
+    this.bonuses = { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0, viegoEchoBonus: 0, twinHarvestChance: 0 };
     this.store = store || new ns.SoulStoreService();
     this.reapLimiter = this.isLocalDev
       ? new RateLimiter(400, LIMITS.reapWindowMs, 1000)
@@ -217,9 +217,11 @@
       rareChanceBonus: Number(b.rareChanceBonus) || 0,
       shieldReductionMs: Number(b.shieldReductionMs) || 0,
       hourlyLimitBonus: Math.max(0, Math.floor(Number(b.hourlyLimitBonus) || 0)),
+      viegoEchoBonus: Number(b.viegoEchoBonus) || 0,
+      twinHarvestChance: Number(b.twinHarvestChance) || 0,
     };
     this.cooldownMs = Math.max(5 * 60 * 1000, this.baseCooldownMs - this.bonuses.shieldReductionMs);
-    this.hourlyLimit = this.isLocalDev ? 1000 : this.baseHourlyLimit + this.bonuses.hourlyLimitBonus;
+    this.hourlyLimit = this.baseHourlyLimit + this.bonuses.hourlyLimitBonus;
   };
 
   SoulShieldRegistry.prototype.syncHourlyQuotaFromServer = function (used, resetAt, serverLimit) {
@@ -392,7 +394,8 @@
     };
 
     if (activeViego.active && !forceKalista && !forceKarthus) {
-      res.viegoDouble = forceViegoDouble || Math.random() < (viegoCfg.doubleChance || 0.1);
+      var echoChance = (viegoCfg.doubleChance || 0.1) + ((this.bonuses && this.bonuses.viegoEchoBonus) || 0);
+      res.viegoDouble = forceViegoDouble || Math.random() < echoChance;
       var stillActive = remainingAfterReap > 0;
       res.viegoEnded = !stillActive;
       res.nextViego = {
@@ -417,6 +420,9 @@
           : typeof ns.rollTwoStageEncounter === 'function'
             ? ns.rollTwoStageEncounter({
                 nowMs: now,
+                isSurge:
+                  (typeof document !== 'undefined' && document.body && document.body.classList.contains('morde-event-active')) ||
+                  (ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive(now) : false),
                 allowViego: remainingAfterReap > 0,
                 rareChanceBonus: (this.bonuses && this.bonuses.rareChanceBonus) || 0,
               })
@@ -473,6 +479,8 @@
     }
 
     var bonusSouls = roll && roll.karthus ? karthusCfg.bonusSouls || 3 : roll && roll.viegoDouble ? 2 : 1;
+    var twinHarvest = Boolean(this.bonuses && this.bonuses.twinHarvestChance > 0 && Math.random() < this.bonuses.twinHarvestChance);
+    if (twinHarvest) bonusSouls *= 2;
     var resolvedRitual =
       roll && roll.karthus
         ? 'karthus_requiem'
@@ -494,6 +502,7 @@
       viegoActive: Boolean(roll && roll.nextViego && roll.nextViego.active),
       viegoDouble: Boolean(roll && roll.viegoDouble),
       viegoEnded: Boolean(roll && roll.viegoEnded),
+      twinHarvest: twinHarvest,
       viego: (roll && roll.nextViego) || null,
       bonusSouls: bonusSouls,
       reapCount: (existing ? existing.reapCount || 0 : 0) + bonusSouls,
@@ -589,6 +598,8 @@
                 status: self.buildStatus(id, saved),
                 hourly: freshHourly,
                 newlyUnlocked: Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
+                bonuses: saved.bonuses || null,
+                stats: saved.stats || null,
               };
             }
             self.reapLimiter.consume(now);
@@ -609,12 +620,16 @@
 
             var isKarthus = Boolean(saved && saved.karthusRequiem);
             var isViegoDouble = Boolean(saved && saved.viegoDouble);
+            var isTwinHarvest = Boolean(saved && saved.twinHarvest);
             var currentViego = self.getViegoState(now);
-            var finalBonus = isKarthus
-              ? Number(saved.bonusSouls) || 3
-              : isViegoDouble
-                ? 2
-                : Number(saved && saved.bonusSouls) || 1;
+            var finalBonus =
+              saved && typeof saved.bonusSouls === 'number' && saved.bonusSouls > 0
+                ? saved.bonusSouls
+                : isKarthus
+                  ? 3
+                  : isViegoDouble
+                    ? 2
+                    : 1;
 
             return {
               ok: true,
@@ -623,9 +638,12 @@
               viegoActive: currentViego.active,
               viegoDouble: isViegoDouble,
               viegoEnded: Boolean(saved && saved.viegoEnded),
+              twinHarvest: isTwinHarvest,
               viego: currentViego,
               bonusSouls: finalBonus,
               newlyUnlocked: saved && Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
+              bonuses: (saved && saved.bonuses) || null,
+              stats: (saved && saved.stats) || null,
               record: saved,
               status: self.buildStatus(id, saved),
               hourly: nextHourly,
