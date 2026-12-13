@@ -1318,5 +1318,68 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
 });
 
 // Summary
+await test('D1 adapter (SOUL_DB): zero KV writes, TTL expiry & seamless legacy SOUL_KV read-through backfill', async () => {
+  const rows = new Map();
+  const mockD1 = {
+    prepare(sql) {
+      return {
+        bind(...params) {
+          return {
+            async first() {
+              if (sql.startsWith('SELECT')) {
+                return rows.get(params[0]) || null;
+              }
+              return null;
+            },
+            async run() {
+              if (sql.startsWith('INSERT')) {
+                const [k, v, exp] = params;
+                rows.set(k, { key: k, value: v, expires_at: exp !== undefined ? exp : null });
+              } else if (sql.startsWith('DELETE')) {
+                rows.delete(params[0]);
+              }
+              return { success: true };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  let legacyKvWrites = 0;
+  const legacyKv = new MockKV();
+  const origPut = legacyKv.put.bind(legacyKv);
+  legacyKv.put = async (...args) => {
+    legacyKvWrites++;
+    return origPut(...args);
+  };
+  await origPut('user:oldwarden', JSON.stringify({ username: 'OldWarden', discordId: '123' }));
+
+  const env = { SOUL_DB: mockD1, SOUL_KV: legacyKv };
+  const store = sharedApi.getKv(env);
+
+  // Backfills legacy SOUL_KV record into D1 on first read with zero KV writes
+  const backfilled = await store.get('user:oldwarden');
+  assert.ok(backfilled && backfilled.includes('OldWarden'), 'Expected legacy SOUL_KV record to backfill into D1');
+  assert.ok(rows.has('user:oldwarden'), 'Expected backfilled record to be stored in D1');
+  assert.equal(legacyKvWrites, 0, 'Expected zero writes to legacy SOUL_KV');
+
+  // Direct D1 put/get/delete + TTL expiration
+  await store.put('temp:key', 'hello', { expirationTtl: 60 });
+  assert.equal(await store.get('temp:key'), 'hello');
+  rows.get('temp:key').expires_at = Date.now() - 1000;
+  assert.equal(await store.get('temp:key'), null, 'Expected expired D1 row to return null');
+
+  // End-to-end /api/daily POST writes to D1 only (zero KV writes)
+  const dailyRes = await dailyApi.onRequestPost({
+    request: makeReq('/api/daily', { method: 'POST', body: { amount: 2 } }),
+    env,
+  });
+  assert.equal(dailyRes.status, 200);
+  const dailyData = await dailyRes.json();
+  assert.equal(dailyData.count, 2);
+  assert.equal(legacyKvWrites, 0, 'Expected /api/daily to write only to D1, zero SOUL_KV writes');
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);
