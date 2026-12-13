@@ -144,6 +144,7 @@
       isSpecialChamp: Boolean(SPECIAL_CHAMPION_BG[ritual.id]),
       viegoDouble: Boolean(d.viegoDouble),
       ironCladReceipt: Boolean(d.ironCladReceipt),
+      fiddleTerrified: Boolean(d.fiddleTerrified || (ns.isFiddleTerrifiedSession && ns.isFiddleTerrifiedSession())),
       verdictText: String(d.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase(),
       calmQuote: d.calmQuote || ritual.calmQuote || '',
       timestamp: d.timestamp,
@@ -647,6 +648,22 @@
       ctx.fillText('IRON REVENANT', 0, 1);
       ctx.restore();
     }
+    if (m.fiddleTerrified) {
+      ctx.save();
+      ctx.translate(968, m.viegoDouble || m.ironCladReceipt ? 250 : 186);
+      ctx.rotate(0.08);
+      ctx.fillStyle = 'rgba(28, 6, 8, 0.92)';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-114, -22, 228, 44);
+      ctx.strokeRect(-114, -22, 228, 44);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '800 15px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('03:33 TERRIFIED', 0, 1);
+      ctx.restore();
+    }
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
     ctx.fillRect(64, 524, CARD_W - 128, 1);
@@ -746,6 +763,22 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('IRON REVENANT', 0, 1);
+      ctx.restore();
+    }
+    if (m.fiddleTerrified) {
+      ctx.save();
+      ctx.translate(765, m.viegoDouble || m.ironCladReceipt ? 548 : 470);
+      ctx.rotate(0.08);
+      ctx.fillStyle = 'rgba(28, 6, 8, 0.92)';
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3;
+      ctx.fillRect(-130, -26, 260, 52);
+      ctx.strokeRect(-130, -26, 260, 52);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '800 17px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('03:33 TERRIFIED', 0, 1);
       ctx.restore();
     }
 

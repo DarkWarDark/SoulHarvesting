@@ -116,7 +116,7 @@
     if (this.dailyCounterText) this.dailyCounterText.innerHTML = '<strong>' + ns.escapeHtml(countStr) + '</strong> Reaped Today';
     if (this.dailyCounterPill) {
       this.dailyCounterPill.title =
-        (isGlobal ? 'Global daily harvest' : 'Local daily harvest') + ' \u00B7 resets at 03:00 UTC (in ' + resetStr + ')';
+        (isGlobal ? 'Global daily harvest' : 'Local daily harvest') + ' \u00B7 resets at 00:00 UTC (in ' + resetStr + ')';
     }
     if (this.vaultDailyCount) this.vaultDailyCount.textContent = countStr;
     if (this.vaultDailyReset) this.vaultDailyReset.textContent = 'in ' + resetStr;

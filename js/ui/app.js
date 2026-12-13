@@ -62,6 +62,11 @@
           profile.unlockAchievement('whisper_lantern');
         }
       },
+      onFiddlePoke: function () {
+        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+          fiddlesticks.triggerRetaliationAttack();
+        }
+      },
     });
     var mistFeed = new ns.MistFeedController(soulStore);
 
@@ -155,6 +160,7 @@
 
     var eventsHud;
     var reapStage;
+    var fiddlesticks;
 
     var LOCAL_SOULS_KEY = 'soul_harvester_local_souls_v1';
     var localSoulCount = (function () {
@@ -174,13 +180,16 @@
 
     function syncLantern() {
       var ritual = getSelectedRitual();
+      var fiddleActive = Boolean(fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive());
       var viegoActive = Boolean(eventsHud && eventsHud.isViegoModeActive());
-      var kindredGaze = Boolean(!viegoActive && eventsHud && eventsHud.isKindredGazeActive && eventsHud.isKindredGazeActive());
-      var effectiveAccent = viegoActive
-        ? (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#0d6b54'
-        : kindredGaze
-          ? '#93c5fd'
-          : ritual.accent;
+      var kindredGaze = Boolean(!fiddleActive && !viegoActive && eventsHud && eventsHud.isKindredGazeActive && eventsHud.isKindredGazeActive());
+      var effectiveAccent = fiddleActive
+        ? (ns.FIDDLESTICKS_EVENT && ns.FIDDLESTICKS_EVENT.accent) || '#dc2626'
+        : viegoActive
+          ? (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#0d6b54'
+          : kindredGaze
+            ? '#93c5fd'
+            : ritual.accent;
       document.documentElement.style.setProperty('--ritual-accent', effectiveAccent);
       mistCanvas.setAccent(effectiveAccent);
       lantern.update({
@@ -246,7 +255,7 @@
     function buildTimedRitualText(winState) {
       var fmt = ns.formatCountdown || function (ms) { return Math.ceil(ms / 1000) + 's'; };
       return winState.unlocked
-        ? 'Active until 03:00 UTC \u00B7 ' + fmt(winState.remainingMs) + ' left'
+        ? 'Active until 00:00 UTC \u00B7 ' + fmt(winState.remainingMs) + ' left'
         : 'Mordekaiser is coming in ' + fmt(winState.untilUnlockMs);
     }
 
@@ -275,7 +284,7 @@
         var specialBadge = !ritual.utcWindow
           ? ''
           : locked
-            ? '<span class="ritual-window-pill locked-pill">00:00\u201303:00 UTC</span>'
+            ? '<span class="ritual-window-pill locked-pill">20:00\u201300:00 UTC</span>'
             : '<span class="ritual-window-pill live-pill" data-ritual-countdown="' + ritual.id + '">' + ns.escapeHtml(text) + '</span>';
 
         var chainsOverlay = locked
@@ -307,11 +316,16 @@
       ritualGridEl.addEventListener('click', function (e) {
         var card = e.target.closest ? e.target.closest('.ritual-card') : null;
         if (!card) return;
+        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+          fiddlesticks.triggerRetaliationAttack();
+          showReapFeedback('03:33 \u2014 Fiddlesticks strikes the altar! Click him 3 times to banish.', 'error');
+          return;
+        }
         var id = card.getAttribute('data-ritual');
         var ritual = ns.RITUALS.find(function (r) { return r.id === id; });
         if (!ritual) return;
         if (!isRitualUnlocked(ritual)) {
-          showReapFeedback(buildTimedRitualText(ns.getRitualWindowState(ritual)) + ' (00:00\u201303:00 UTC).', 'warn');
+          showReapFeedback(buildTimedRitualText(ns.getRitualWindowState(ritual)) + ' (20:00\u201300:00 UTC).', 'warn');
           return;
         }
         state.selectedRitualId = id;
@@ -345,8 +359,30 @@
       vault: vault,
       getState: function () { return state; },
       getReapStage: function () { return reapStage; },
+      getFiddlesticks: function () { return fiddlesticks; },
       onSyncLantern: syncLantern,
       onSyncTimedRituals: syncTimedRituals,
+    });
+
+    fiddlesticks = new ns.FiddlesticksController({
+      profile: profile,
+      mistFeed: mistFeed,
+      mistCanvas: mistCanvas,
+      lantern: lantern,
+      eventsHud: eventsHud,
+      isPaused: function () {
+        return Boolean(
+          vault.isOpen() ||
+          profile.isOpen() ||
+          profile.isCompendiumOpen() ||
+          tributeModal.isOpen() ||
+          state.isReaping ||
+          reapStage.isOpen() ||
+          eventsHud.isViegoModeActive() ||
+          eventsHud.isMordeEventActive()
+        );
+      },
+      onSyncLantern: syncLantern,
     });
 
     /* ---- Core Reap Execution (Immediate Re-Entrancy Lock) ---- */
@@ -360,7 +396,8 @@
         (document.body && document.body.classList.contains('morde-event-active')) ||
         (ns.isBlackMistSurgeActive && ns.isBlackMistSurgeActive(now))
       );
-      var shifted = new Date(now - 3 * 3600000);
+      var resetHour = ns.DAILY_HARVEST && typeof ns.DAILY_HARVEST.resetHourUtc === 'number' ? ns.DAILY_HARVEST.resetHourUtc : 0;
+      var shifted = new Date(now - resetHour * 3600000);
       var dayKey =
         shifted.getUTCFullYear() + '-' +
         String(shifted.getUTCMonth() + 1).padStart(2, '0') + '-' +
@@ -394,6 +431,7 @@
         dailyDayKey: dayKey,
         mordeWindowSouls: nextMordeWin,
         viegoWitnessed: Boolean(prev.viegoWitnessed || opts.isViegoTrigger),
+        kindredWitnessed: Boolean(prev.kindredWitnessed),
         kalistaStreak: 0,
         karthusStreak: nextKarStreak,
         surgeKarthusCount: nextSurgeKar,
@@ -445,16 +483,24 @@
           eventsHud.renderHourlyQuota();
           if (!attempt.ok) {
             if (attempt.reason === 'kindred_denied') {
+              var interrupted = attempt.kindredInterrupted || 'normal';
+              var cancelledChampion =
+                interrupted === 'karthus' || interrupted === 'kalista' || interrupted === 'viego';
               if (shield.getStoreMode() !== 'remote' && activeProfile) {
                 profile.handleUnlockedAchievements(
-                  [],
+                  cancelledChampion ? ['lambs_denial'] : [],
                   null,
                   Object.assign({}, activeProfile.stats || {}, { kindredWitnessed: true })
                 );
-              } else if (attempt.stats || attempt.bonuses) {
-                profile.handleUnlockedAchievements([], attempt.bonuses, attempt.stats);
+                eventsHud.renderHourlyQuota();
+              } else if (
+                (Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length) ||
+                attempt.stats ||
+                attempt.bonuses
+              ) {
+                profile.handleUnlockedAchievements(attempt.newlyUnlocked, attempt.bonuses, attempt.stats);
+                eventsHud.renderHourlyQuota();
               }
-              var interrupted = attempt.kindredInterrupted || 'normal';
               if (interrupted === 'karthus') {
                 ns.audio.playKarthusRequiem();
                 mistCanvas.triggerBurst('karthus_requiem');
@@ -472,7 +518,7 @@
               mistFeed.push({ region: region, ritualId: 'kindred_respite', crime: "Denied by Kindred's Respite (+0)" });
               reapStage.startKindredRespite({
                 interrupted: interrupted,
-                targetName: (attempt.record && attempt.record.riotId) || rawTarget.trim(),
+                targetName: (attempt.record && attempt.record.riotId) || cleanName,
                 offense: cleanOffense,
                 ritual: ritualObj,
                 region: region,
@@ -598,6 +644,7 @@
             (attempt.bonuses && attempt.bonuses.ironCladReceipt) ||
             (activeProfile && activeProfile.bonuses && activeProfile.bonuses.ironCladReceipt)
           );
+          var fiddleTerrified = Boolean(ns.isFiddleTerrifiedSession && ns.isFiddleTerrifiedSession());
           var stagePayload = {
             targetName: displayName,
             offense: cleanOffense,
@@ -610,6 +657,7 @@
             viegoDouble: isViegoDouble,
             viegoEnded: isViegoEnded,
             ironCladReceipt: ironCladReceipt,
+            fiddleTerrified: fiddleTerrified,
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
@@ -617,6 +665,7 @@
               ritual: isKarthus ? ns.getRitualMeta('karthus_requiem') : isViegoTrigger ? ns.getRitualMeta('viego_domination') : ritualObj,
               viegoDouble: isViegoDouble,
               ironCladReceipt: ironCladReceipt,
+              fiddleTerrified: fiddleTerrified,
               tiltLevel: state.tiltValue,
               region: region,
               reaperRiotId: activeProfile ? activeProfile.username : null,
@@ -713,6 +762,11 @@
     if (reapForm) {
       reapForm.addEventListener('submit', function (e) {
         e.preventDefault();
+        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+          fiddlesticks.triggerRetaliationAttack();
+          showReapFeedback('03:33 \u2014 Fiddlesticks blocks your harvest! Banish him first.', 'error');
+          return;
+        }
         executeReap(summonerInput ? summonerInput.value : '', offenseInput ? offenseInput.value : '', getSelectedRitual());
       });
     }
@@ -741,7 +795,16 @@
       if (tributeFabLabel && ns.KOFI.label) tributeFabLabel.textContent = ns.KOFI.label;
       if (tributeKofiLink && ns.KOFI.url) tributeKofiLink.href = ns.KOFI.url;
     }
-    if (openTributeBtn) openTributeBtn.addEventListener('click', function () { tributeModal.open(); });
+    if (openTributeBtn) {
+      openTributeBtn.addEventListener('click', function () {
+        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+          fiddlesticks.triggerRetaliationAttack();
+          showReapFeedback('03:33 \u2014 No tribute can save you! Click Fiddlesticks 3 times to banish.', 'error');
+          return;
+        }
+        tributeModal.open();
+      });
+    }
 
     if (summonerInput) {
       summonerInput.addEventListener('input', function () {
@@ -862,6 +925,7 @@
         mistCanvas: mistCanvas,
         reapStage: reapStage,
         eventsHud: eventsHud,
+        fiddlesticks: fiddlesticks,
         summonerInput: summonerInput,
         offenseInput: offenseInput,
         getSelectedRitual: getSelectedRitual,
@@ -886,6 +950,7 @@
     mistFeed.refresh();
     mistFeed.startPolling();
     eventsHud.startTicker();
+    fiddlesticks.startTicker();
     syncTiltUI();
     applyUrlParams();
 

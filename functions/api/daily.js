@@ -1,6 +1,6 @@
 /**
  * Cloudflare Pages Function: /api/daily
- * Global daily harvest counter backed by Cloudflare KV (`SOUL_KV`), resetting at 03:00 UTC.
+ * Global daily harvest counter backed by Cloudflare KV (`SOUL_KV`), resetting at 00:00 UTC.
  */
 
 import {

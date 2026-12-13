@@ -12,6 +12,7 @@
     karthus_requiem: 'Marked by Requiem (+3)',
     viego_domination: 'Possessed by the Ruined King',
     viego_echo: 'Ruined Echo (+2)',
+    fiddlesticks_ambush: 'I\u2019m coming to help... Where are you?',
   };
 
   function MistFeedController(store) {
@@ -22,6 +23,8 @@
     this.toggleLabel = document.getElementById('mist-feed-toggle-label');
     this.collapsed = ns.utils.storage.get(FEED_COLLAPSED_KEY, '0') === '1';
     this.pollId = null;
+    this.lastItems = [];
+    this.localWhispers = [];
 
     var self = this;
     if (this.toggle) {
@@ -44,7 +47,9 @@
 
   MistFeedController.prototype.render = function (payload) {
     if (!this.list) return;
-    var items = payload && Array.isArray(payload.items) ? payload.items : [];
+    var remoteItems = payload && Array.isArray(payload.items) ? payload.items : [];
+    this.lastItems = remoteItems.slice();
+    var items = this.localWhispers.concat(remoteItems).slice(0, 12);
     if (!items.length) {
       this.list.innerHTML =
         '<li class="mist-feed-empty">The Black Mist is quiet... claim a soul to send the first whisper.</li>';
@@ -56,6 +61,7 @@
         var isKalista = item.ritualId === 'kalista_save';
         var isKarthus = item.ritualId === 'karthus_requiem';
         var isViego = item.ritualId === 'viego_domination' || item.ritualId === 'viego_echo';
+        var isFiddle = item.ritualId === 'fiddlesticks_ambush';
         var ritual = ns.getRitualMeta(item.ritualId);
         var regionMeta = ns.getRegion ? ns.getRegion(item.region) : null;
         var regionLabel = regionMeta ? regionMeta.label : String(item.region || '').toUpperCase();
@@ -70,6 +76,7 @@
           (isKalista ? ' is-kalista' : '') +
           (isKarthus ? ' is-karthus' : '') +
           (isViego ? ' is-viego' : '') +
+          (isFiddle ? ' is-fiddle' : '') +
           '" style="--feed-accent:' + ns.escapeHtml(ritual.accent) + '">' +
           '  <span class="mist-feed-ritual">' + ns.escapeHtml(ritual.shortLabel) + '</span>' +
           (regionLabel ? '  <span class="mist-feed-region">' + ns.escapeHtml(regionLabel) + '</span>' : '') +
@@ -91,6 +98,18 @@
     var self = this;
     if (!this.store || !this.store.pushFeedEvent) return Promise.resolve();
     return this.store.pushFeedEvent(eventPayload).then(function (data) { self.render(data); }).catch(function () {});
+  };
+
+  MistFeedController.prototype.injectLocalWhisper = function (whisperPayload) {
+    if (!whisperPayload) return;
+    var item = {
+      region: whisperPayload.region || '',
+      ritualId: whisperPayload.ritualId || 'fiddlesticks_ambush',
+      crime: whisperPayload.crime || FALLBACK_WHISPERS.fiddlesticks_ambush,
+      timestamp: whisperPayload.timestamp || Date.now(),
+    };
+    this.localWhispers = [item].concat(this.localWhispers).slice(0, 3);
+    this.render({ items: this.lastItems });
   };
 
   MistFeedController.prototype.startPolling = function () {

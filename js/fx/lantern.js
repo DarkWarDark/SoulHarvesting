@@ -14,6 +14,7 @@
   function LanternController(opts) {
     var o = opts || {};
     this.onEasterEgg = typeof o.onEasterEgg === 'function' ? o.onEasterEgg : null;
+    this.onFiddlePoke = typeof o.onFiddlePoke === 'function' ? o.onFiddlePoke : null;
     this.wrap = document.getElementById('lantern-wrap');
     this.svg = document.getElementById('lantern-svg');
     this.wispsGroup = document.getElementById('lantern-wisps');
@@ -71,10 +72,27 @@
     }, 3400);
   };
 
+  LanternController.prototype.resetKindredPokes = function () {
+    this.kindredPokeCount = 0;
+    if (this.whisperTimerId) {
+      clearTimeout(this.whisperTimerId);
+      this.whisperTimerId = null;
+    }
+    if (this.whisperEl) {
+      this.whisperEl.classList.remove('visible');
+      this.whisperEl.classList.add('hidden');
+    }
+  };
+
   LanternController.prototype.handlePoke = function () {
     var self = this;
     var isMordeEvent = Boolean(document.body && document.body.classList.contains('morde-event-active'));
-    var isKindredGaze = Boolean(!isMordeEvent && document.body && document.body.classList.contains('kindred-gaze-active'));
+    var isFiddleAmbush = Boolean(document.body && document.body.classList.contains('fiddle-ambush-active'));
+    if (isFiddleAmbush && this.onFiddlePoke) {
+      this.onFiddlePoke();
+      return;
+    }
+    var isKindredGaze = Boolean(!isMordeEvent && !isFiddleAmbush && document.body && document.body.classList.contains('kindred-gaze-active'));
     if (ns.audio && typeof ns.audio.playLanternPoke === 'function') ns.audio.playLanternPoke();
 
     var milestoneQuote = null;

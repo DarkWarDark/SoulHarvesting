@@ -11,18 +11,19 @@ SoulHarvesting/
 ├── css/
 │   ├── tokens.css               # Design tokens, layer scale, shared controls, focus & reduced motion
 │   ├── sanctum.css              # Sanctum shell, top bar, lantern, altar form, Mist Feed & typing FX
-│   ├── presences.css            # Ambient Mordekaiser & Viego presences, edge mist & Ruined King theme
+│   ├── presences.css            # Ambient Mordekaiser, Viego & Kindred's Gaze presences & temporary themes
 │   ├── rituals.css              # Reap stage shell, 5 standard ritual FX, calm screen, self-reap & shield
-│   ├── encounters.css           # Rare boss encounters (Kalista, Karthus, Viego) & Ruined Echo seal
+│   ├── encounters.css           # Rare boss encounters (Kalista, Karthus, Viego, Kindred) & Ruined Echo seal
 │   └── modals.css               # Sanctum Vault, Compendium, Account Profile & Ko-fi Tribute modals
 ├── audio/
 │   ├── thresh/                  # Thresh voicelines, laughs & lantern poke clips
 │   ├── mordekaiser/             # Mordekaiser Realm of Death voicelines & Nightfall Q slam SFX
 │   ├── kalista/                 # Kalista Fate's Call voicelines
 │   ├── karthus/                 # Karthus Requiem voicelines
-│   └── viego/                   # Viego Sovereign's Domination laugh & 14 voicelines
+│   ├── viego/                   # Viego Sovereign's Domination laugh & 14 voicelines
+│   └── kindred/                 # Structured into champions/ (Karthus), encounters/ (6), easteregg/ (3 arrival + lantern)
 ├── img/
-│   ├── champions/               # thresh-cutout.jpg, morde-cutout.png, kalista-cutout.png, karthus-cutout.png, viego-cutout.png
+│   ├── champions/               # thresh, morde, kalista, karthus, viego, kindred-{ready,cutout,shot}.png & kindred-gaze.jpg
 │   └── icon*.{svg,png}          # PWA & favicon assets
 ├── functions/
 │   ├── _middleware.js           # Dynamic OpenGraph / Discord embed metadata for bounty links
@@ -53,11 +54,11 @@ SoulHarvesting/
 │   │   ├── receiptCard.js       # 1200×630 PNG Receipt Card & 9:16 Story Poster exporter
 │   │   └── typingFx.js          # Letter-by-letter spectral typing mirror & keystroke sparks
 │   └── ui/
-│       ├── reapStage.js         # Ritual playback, Kalista/Karthus/Viego encounters & calm-down screen
-│       ├── profile.js           # Sanctum Account modal, 11-achievement tracker & top-bar Compendium modal
+│       ├── reapStage.js         # Ritual playback, Kalista/Karthus/Viego/Kindred encounters & calm-down screen
+│       ├── profile.js           # Sanctum Account modal, 11-achievement tracker & 6-champion Compendium modal
 │       ├── vault.js             # Sanctum Vault: Daily Leaderboard & Soul Ward cooldown lookup
 │       ├── mistFeed.js          # Collapsible "Whispers from the Mist" live ticker
-│       ├── eventsHud.js         # Mordekaiser timed event, dynamic Surge odds, Viego HUD & 1s ticker
+│       ├── eventsHud.js         # Mordekaiser timed event, dynamic Surge odds, Viego HUD, Kindred's Gaze & 1s ticker
 │       ├── devPreview.js        # DevTools preview & testing helpers (SoulHarvester.preview*)
 │       └── app.js               # Main Sanctum wiring, form handlers, URL params & audio controls
 ├── scripts/
@@ -72,8 +73,9 @@ SoulHarvesting/
 - Re-reaping a soul inside its standard **1-hour Soul Shield** cooldown (reducible down to **50m** via Kalista achievements, or **12-hour Kalista Ward**) is blocked with a live countdown; once it expires, the soul can be reaped again.
 - Per-user hourly harvest limit is **14 reaps/hour** (upgradable up to **17/hr** via achievements; resets every clock hour).
 - **Scalable Two-Stage Rare Encounters**: Stage 1 rolls a fixed total rare encounter chance (**2%** normally, boosted to **5%** during Mordekaiser's `00:00–03:00 UTC` *Black Mist Surge*, upgradable by up to **+0.5%** via achievements); Stage 2 picks from a weighted champion pool (**Kalista — *Fate's Call*** 12h ward, **Karthus — *Requiem*** `+3 Souls`, **Viego — *Sovereign's Domination*** persistent Ruined King Mode with **10%** → **12%** `+2 Souls` Ruined Echo & Exclusive Event Lock until cap or hour reset).
+- **Kindred — *Lamb's Respite* (Separate Wildcard Intervention & Background Easter Egg)**: Rolled independently from the Stage 1/2 pool (**0.5%** on standard reaps, **8%** boss hijack when Karthus/Kalista/Viego spawns, **1%** per reap during active Viego Ruined King Mode — bypassing Viego's exclusive lock for `~0.65%` base / `~0.88%` Surge overall). Kindred enters from the opposite side, draws and shoots a spectral white/electric-blue arrow from her bow, cuts off the rival's voiceline, assimilates the card, denies the harvest (`+0 Souls`, target stays unwarded, ends Viego / cancels Karthus `+3` / shatters Kalista 12h ward), and still spends `+1` hourly quota. Separately, the rare **Kindred's Gaze** background Easter egg (`1.2%` on load / `0.8%` per minute, excluded during Mordekaiser & Viego) shifts the Sanctum to a frost-blue theme for 2–3 minutes with arrival audio and a 6-click lantern Easter egg.
 - The Vault offers an exact-match Riot ID lookup showing **Warded / Exposed** cooldown status, last ritual, and realm (no public hall of shame or player crime logs).
-- After harvesting (or a Kalista intervention), the stage offers **Save Card (PNG)** (`1200×630`), **Story Poster (9:16)** (`1080×1920`), **Copy Image**, and **Copy Receipt** (with the forged **Iron-Clad Receipt Accent** once *Iron Revenant* is unlocked).
+- After harvesting (or a Kalista / Kindred intervention), the stage offers **Save Card (PNG)** (`1200×630`), **Story Poster (9:16)** (`1080×1920`), **Copy Image**, and **Copy Receipt** (including Kindred's spectral-white unwarded card and the forged **Iron-Clad Receipt Accent** once *Iron Revenant* is unlocked).
 - All reads/writes go through `SoulStoreService` in `js/core/soulStore.js` with Cloudflare Pages Functions (`/api/*`) + `SOUL_KV` in production and automatic `localStorage` fallback when running offline.
 
 ## Global Daily Counter, Leaderboard & Mist Feed
@@ -90,7 +92,7 @@ SoulHarvesting/
 - Click **Sign In** in the top bar for one-click passwordless **Discord OAuth2** sign-in (`identify` scope only — no passwords, no email, no server list). Sessions use SHA-256 hashed `HttpOnly` cookies with CSRF `Sec-Fetch-Site` guards and `sessionVersion`-based **Sign Out All Devices** revocation (`functions/api/auth.js`, `functions/api/auth/discord.js`, `functions/api/auth/discord/callback.js`).
 - **11 Server-Authoritative Achievements** (Bronze, Silver, Gold, Mythic — with Secret `?????` masking until unlocked and tier-specific Web Audio unlock chimes) grant permanent, stackable account upgrades enforced in `SOUL_KV`:
   - **Max stacked buffs:** `+0.5%` Stage 1 rare encounter chance (`2.5%` base / `5.5%` Surge), `-10m` Soul Shield cooldown (`60m → 50m`), `+3` Hourly Reap Cap (`14 → 17/hr`), `+2%` Viego Ruined Echo chance (`10% → 12%`), `1%` **Twin Harvest** chance to double all souls on any reap (`1→2`, `2→4`, `3→6`), plus the **Iron-Clad Receipt Accent** (forged frame, rivets & `IRON REVENANT` stamp on PNG Cards/Story Posters and `[IRON STANDS ETERNAL]` on text receipts).
-- **Shadow Isles Compendium**: Click **Compendium** in the top bar to view all 5 Shadow Isles champions (**Thresh**, **Mordekaiser**, **Kalista**, **Karthus**, **Viego**) with portraits, lore, and encounter mechanics unlocked as you witness them.
+- **Shadow Isles Compendium**: Click **Compendium** in the top bar to view all 6 Shadow Isles champions (**Thresh**, **Mordekaiser**, **Kalista**, **Karthus**, **Viego**, **Kindred**) with portraits, lore, and encounter mechanics unlocked as you witness them.
 - Inside **Sanctum Account**, view:
   - **Alerts** (private, strictly anonymous notifications once Riot ID binding via the Riot API is enabled — reapers are never named)
   - **Harvests** (session-verified personal harvest history & Reaper Rank from *Wandering Wisp* to *Lord of the Black Mist*, counting Karthus/Viego/Twin Harvest bonus souls)

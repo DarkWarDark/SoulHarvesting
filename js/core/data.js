@@ -158,7 +158,7 @@
       accent: '#769487',
       durationMs: 2900,
       special: true,
-      utcWindow: { startHourUtc: 0, endHourUtc: 3 },
+      utcWindow: { startHourUtc: 20, endHourUtc: 24 },
     },
   ];
 
@@ -259,7 +259,7 @@
   };
 
   ns.DAILY_HARVEST = {
-    resetHourUtc: 3,
+    resetHourUtc: 0,
     endpoint: '/api/daily',
   };
 
@@ -355,8 +355,8 @@
   ns.ENCOUNTER_POOL = {
     baseChance: 0.02,
     surgeChance: 0.05,
-    surgeStartHourUtc: 0,
-    surgeEndHourUtc: 3,
+    surgeStartHourUtc: 20,
+    surgeEndHourUtc: 24,
     champions: [
       { id: 'kalista', weight: 100 },
       { id: 'karthus', weight: 100 },
@@ -366,8 +366,8 @@
 
   ns.isBlackMistSurgeActive = function isBlackMistSurgeActive(nowMs) {
     var pool = ns.ENCOUNTER_POOL || {};
-    var start = typeof pool.surgeStartHourUtc === 'number' ? pool.surgeStartHourUtc : 0;
-    var end = typeof pool.surgeEndHourUtc === 'number' ? pool.surgeEndHourUtc : 3;
+    var start = typeof pool.surgeStartHourUtc === 'number' ? pool.surgeStartHourUtc : 20;
+    var end = typeof pool.surgeEndHourUtc === 'number' ? pool.surgeEndHourUtc : 24;
     var hour = new Date(typeof nowMs === 'number' ? nowMs : Date.now()).getUTCHours();
     return start < end ? hour >= start && hour < end : hour >= start || hour < end;
   };
@@ -540,6 +540,103 @@
     return { triggered: false, interrupted: null, chance: chance };
   };
 
+  ns.FIDDLESTICKS_EVENT = {
+    accent: '#dc2626',
+    durationMs: 25000,
+    clicksToBanish: 3,
+    windowStartMin: 213, // 03:33 local time
+    windowEndMin: 284,   // 04:44 local time
+    storageKeyPrefix: 'sh_fiddle_ambush_',
+    compendiumKey: 'sh_fiddle_compendium_v1',
+    achievementKey: 'sh_fiddle_achievement_v1',
+    sessionStampKey: 'sh_fiddle_terrified_session_v1',
+    whispers: [
+      'I\u2019m coming to help... Where are you? I can\u2019t see you...',
+      'See? It\u2019s just a scarecrow... [03:33]',
+      'I CAN\u2019T SEE YOU... open the lantern...',
+      'Don\u2019t look behind the glass. It\u2019s only crows.',
+      'Help me... please... something is mimicking my voice...',
+    ],
+  };
+
+  ns.isWitchingHour = function isWitchingHour(dateObj) {
+    var d = dateObj instanceof Date ? dateObj : new Date(dateObj || Date.now());
+    var mins = d.getHours() * 60 + d.getMinutes();
+    return mins >= ns.FIDDLESTICKS_EVENT.windowStartMin && mins <= ns.FIDDLESTICKS_EVENT.windowEndMin;
+  };
+
+  ns.getFiddlesticksNightKey = function getFiddlesticksNightKey(dateObj) {
+    var d = dateObj instanceof Date ? dateObj : new Date(dateObj || Date.now());
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return ns.FIDDLESTICKS_EVENT.storageKeyPrefix + y + '-' + m + '-' + day;
+  };
+
+  ns.getFiddlesticksStepDelta = function getFiddlesticksStepDelta(activeSeconds, isUnlocked) {
+    var sec = Math.max(0, Math.floor(Number(activeSeconds) || 0));
+    if (sec <= 0) return 0;
+    if (isUnlocked) return 0.0025;
+    if (sec <= 30) return 0;
+    if (sec <= 50) return 0.005;
+    if (sec <= 110) return 0.004;
+    if (sec <= 120) return 0.012;
+    return 0.0022;
+  };
+
+  ns.advanceFiddlesticksState = function advanceFiddlesticksState(prevState, isUnlocked) {
+    var prev = prevState && typeof prevState === 'object' ? prevState : { activeSeconds: 0, currentChance: 0 };
+    var nextSec = Math.max(0, Math.floor(Number(prev.activeSeconds) || 0)) + 1;
+    var delta = ns.getFiddlesticksStepDelta(nextSec, Boolean(isUnlocked));
+    var canRoll = Boolean(isUnlocked) ? nextSec >= 1 : nextSec > 30;
+    var nextChance = canRoll
+      ? Math.min(1, Number((Math.max(0, Number(prev.currentChance) || 0) + delta).toFixed(6)))
+      : 0;
+    return {
+      activeSeconds: nextSec,
+      currentChance: nextChance,
+      delta: delta,
+      canRoll: canRoll,
+    };
+  };
+
+  ns.isFiddlesticksLocalUnlocked = function isFiddlesticksLocalUnlocked() {
+    if (!ns.utils || !ns.utils.storage) return false;
+    return ns.utils.storage.get(ns.FIDDLESTICKS_EVENT.compendiumKey, '0') === '1';
+  };
+
+  ns.isHarbingerLocalUnlocked = function isHarbingerLocalUnlocked() {
+    if (!ns.utils || !ns.utils.storage) return false;
+    return ns.utils.storage.get(ns.FIDDLESTICKS_EVENT.achievementKey, '0') === '1';
+  };
+
+  ns.markFiddlesticksLocalUnlocked = function markFiddlesticksLocalUnlocked() {
+    if (!ns.utils || !ns.utils.storage) return;
+    ns.utils.storage.set(ns.FIDDLESTICKS_EVENT.compendiumKey, '1');
+    ns.utils.storage.set(ns.FIDDLESTICKS_EVENT.achievementKey, '1');
+  };
+
+  ns.isFiddleTerrifiedSession = function isFiddleTerrifiedSession() {
+    if (ns._fiddleTerrifiedSession) return true;
+    try {
+      return typeof sessionStorage !== 'undefined' &&
+        sessionStorage.getItem(ns.FIDDLESTICKS_EVENT.sessionStampKey) === '1';
+    } catch (_err) {
+      return false;
+    }
+  };
+
+  ns.markFiddleTerrifiedSession = function markFiddleTerrifiedSession() {
+    ns._fiddleTerrifiedSession = true;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem(ns.FIDDLESTICKS_EVENT.sessionStampKey, '1');
+      }
+    } catch (_err) {
+      // ignore storage errors
+    }
+  };
+
   /** Unified lookup for both base rituals and rare boss encounters (single source of truth). */
   var SPECIAL_RITUAL_META = {
     kalista_save: {
@@ -581,6 +678,14 @@
       verdict: ns.KINDRED_EVENT.verdict,
       accent: ns.KINDRED_EVENT.accent,
       calmQuote: ns.KINDRED_EVENT.quips[0],
+    },
+    fiddlesticks_ambush: {
+      id: 'fiddlesticks_ambush',
+      name: 'Crowstorm',
+      shortLabel: '03:33',
+      verdict: '03:33 TERRIFIED',
+      accent: ns.FIDDLESTICKS_EVENT.accent,
+      calmQuote: ns.FIDDLESTICKS_EVENT.whispers[0],
     },
   };
 
@@ -631,6 +736,8 @@
       '<path d="M12 3l2.2 6.8L20 6l-2.6 10.5H6.6L4 6l5.8 3.8L12 3z"/><path d="M6.5 20h11"/>',
     kindred_respite:
       '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c2.2 0 4-2 4-4.5S14.2 12 12 12s-4-2-4-4.5S9.8 3 12 3z"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="16.5" r="1.2" fill="currentColor" stroke="none"/>',
+    fiddlesticks_ambush:
+      '<path d="M3 7c3 0 5.5 2 9 6 3.5-4 6-6 9-6-2 3-4.5 5.5-9 10-4.5-4.5-7-7-9-10z"/><circle cx="9.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="11" r="1" fill="currentColor" stroke="none"/>',
   };
   RITUAL_ICON_PATHS.viego_echo = RITUAL_ICON_PATHS.viego_domination;
 
@@ -658,7 +765,7 @@
       tier: 'silver',
       tierLabel: 'SILVER',
       name: 'Iron Revenant',
-      requirement: 'Harvest 10 souls with Realm of Death (00:00\u201303:00 UTC).',
+      requirement: 'Harvest 10 souls with Realm of Death (20:00\u201300:00 UTC).',
       reward: 'Mordekaiser Compendium \u00B7 Iron-clad receipt accent',
       bonusLabel: 'Iron-Clad Receipt',
     },
@@ -708,6 +815,15 @@
       bonusLabel: '+1% Twin Harvest (2x)',
     },
     {
+      id: 'lambs_denial',
+      tier: 'gold',
+      tierLabel: 'GOLD',
+      name: 'Lamb\u2019s Denial',
+      requirement: 'Witness Kindred cancel Karthus, Kalista, or Viego during a harvest.',
+      reward: 'Kindred Compendium \u00B7 +2 hourly reap cap',
+      bonusLabel: '+2 Hourly Reap Cap',
+    },
+    {
       id: 'twice_bound',
       tier: 'gold',
       tierLabel: 'GOLD',
@@ -737,6 +853,16 @@
       reward: '+1 hourly reap cap \u00B7 +0.2% rare chance',
       bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
     },
+    {
+      id: 'harbinger_0333',
+      tier: 'mythic',
+      tierLabel: 'MYTHIC',
+      secret: true,
+      name: 'Harbinger of 03:33',
+      requirement: 'Survive Fiddlesticks\u2019s Crowstorm ambush during the Witching Hour (03:33\u201304:44 local time).',
+      reward: 'Fiddlesticks Compendium \u00B7 +1 hourly reap cap \u00B7 +0.1% rare chance \u00B7 03:33 TERRIFIED stamp',
+      bonusLabel: '+1 Cap \u00B7 +0.1% Rare',
+    },
   ];
 
   ns.COMPENDIUM_CHAMPIONS = [
@@ -759,7 +885,7 @@
       accent: '#769487',
       image: './img/champions/morde-cutout.png?v=' + ns.ASSET_VERSION,
       encounterName: 'Realm of Death',
-      mechanic: 'Opens his forged-iron ritual and triggers the Black Mist Surge (2% \u2192 5% rare encounters) daily from 00:00\u201303:00 UTC.',
+      mechanic: 'Opens his forged-iron ritual and triggers the Black Mist Surge (2% \u2192 5% rare encounters) daily from 20:00\u201300:00 UTC.',
       lore: 'Twice slain and thrice born, the Iron Revenant drags defiant souls into his death realm where Nightfall stands eternal.',
     },
     {
@@ -799,6 +925,7 @@
     },
     {
       id: 'kindred',
+      achievementId: 'lambs_denial',
       statFlag: 'kindredWitnessed',
       unlockHint: 'Encounter Kindred\u2019s Lamb\u2019s Respite',
       name: 'Kindred',
@@ -808,6 +935,20 @@
       encounterName: 'Lamb\u2019s Respite',
       mechanic: 'Wildcard intervention that bypasses Viego\u2019s lock and can shoot Karthus, Kalista, Viego, or a standard reap — denying the harvest (+0 Souls) while still spending +1 hourly quota.',
       lore: 'Separate, but never parted, Kindred represents the twin essences of death. Lamb\u2019s bow offers a swift release for those who accept their fate, while Wolf hunts down those who run.',
+    },
+    {
+      id: 'fiddlesticks',
+      achievementId: 'harbinger_0333',
+      statFlag: 'fiddlesticksWitnessed',
+      clientOnly: true,
+      unlockHint: 'Linger in the Sanctum during the Witching Hour (03:33\u201304:44)',
+      name: 'Fiddlesticks',
+      title: 'The Ancient Fear',
+      accent: '#dc2626',
+      image: './img/champions/fiddlesticks-cutout.jpg?v=' + ns.ASSET_VERSION,
+      encounterName: 'Crowstorm (03:33\u201304:44)',
+      mechanic: 'Stalks the Sanctum exclusively between 03:33 and 04:44 local time, dimming the lantern, unleashing interactive crows, whispering mimicry into the Mist Feed, and stamping receipts with 03:33 TERRIFIED.',
+      lore: 'Something has awoken in Runeterra. Something ancient. Something terrible. A twitching scarecrow of stolen voices and murder of crows that feeds on the raw terror of late-night solo queue.',
     },
   ];
 
@@ -829,17 +970,28 @@
     var hasSovereign = Boolean(map.sovereigns_dominion);
     var hasRelentless = Boolean(map.relentless_harvester);
     var hasTwin = Boolean(map.twin_harvest);
+    var hasLambsDenial = Boolean(map.lambs_denial);
     var hasTwiceBound = Boolean(map.twice_bound);
     var hasEncore = Boolean(map.encore_deathsinger);
     var hasDarkSovereign = Boolean(map.dark_sovereigns_chosen);
+    var hasHarbinger = Boolean(map.harbinger_0333 || (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked()));
 
     var rareChanceBonus = Number(
-      ((hasWhisper ? 0.001 : 0) + (hasEncore ? 0.002 : 0) + (hasDarkSovereign ? 0.002 : 0)).toFixed(4)
+      (
+        (hasWhisper ? 0.001 : 0) +
+        (hasEncore ? 0.002 : 0) +
+        (hasDarkSovereign ? 0.002 : 0) +
+        (hasHarbinger ? 0.001 : 0)
+      ).toFixed(4)
     );
     var shieldReductionMs =
       (hasOathsworn ? 5 * 60 * 1000 : 0) + (hasTwiceBound ? 5 * 60 * 1000 : 0);
     var hourlyLimitBonus =
-      (hasChorus ? 1 : 0) + (hasRelentless ? 1 : 0) + (hasDarkSovereign ? 1 : 0);
+      (hasChorus ? 1 : 0) +
+      (hasRelentless ? 1 : 0) +
+      (hasDarkSovereign ? 1 : 0) +
+      (hasLambsDenial ? 2 : 0) +
+      (hasHarbinger ? 1 : 0);
     var viegoEchoBonus = hasSovereign ? 0.02 : 0;
     var twinHarvestChance = hasTwin ? 0.01 : 0;
 
@@ -856,7 +1008,8 @@
         kalista: hasOathsworn,
         karthus: hasChorus,
         viego: hasSovereign || Boolean(st.viegoWitnessed),
-        kindred: Boolean(st.kindredWitnessed),
+        kindred: hasLambsDenial || Boolean(st.kindredWitnessed),
+        fiddlesticks: hasHarbinger || Boolean(st.fiddlesticksWitnessed) || Boolean(ns.isFiddlesticksLocalUnlocked && ns.isFiddlesticksLocalUnlocked()),
       },
     };
   };

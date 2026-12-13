@@ -94,6 +94,9 @@
       line = insertBeforeSiteUrl(line, ' [IRON STANDS ETERNAL]');
     }
 
+    if (d.fiddleTerrified) {
+      line = insertBeforeSiteUrl(line, ' [03:33 TERRIFIED]');
+    }
     if (d.reaperRiotId) {
       line = insertBeforeSiteUrl(line, ' \u2014 Claimed by ' + d.reaperRiotId);
     }

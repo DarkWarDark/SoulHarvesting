@@ -661,6 +661,7 @@
                 kindredInterrupted: saved.kindredInterrupted || 'normal',
                 record: saved,
                 hourly: kHourly,
+                newlyUnlocked: Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
                 bonuses: saved.bonuses || null,
                 stats: saved.stats || null,
               };

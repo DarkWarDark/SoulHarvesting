@@ -282,15 +282,37 @@ await test('data.js: ritual metadata, icons, tilt tiers & midnight-crossing UTC 
   assert.equal(ns.getTiltMeta(10).tier, 'max');
 
   const morde = ns.getRitualMeta('realm_of_death');
-  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 1, 30, 0)).unlocked, true);
-  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 5, 0, 0)).unlocked, false);
-  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 0, 1, 0)), true);
-  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 3, 0, 0)), false);
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 21, 30, 0)).unlocked, true);
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 19, 59, 0)).unlocked, false);
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 11, 0, 0, 0)).unlocked, false);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 20, 0, 0)), true);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 23, 59, 0)), true);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 11, 0, 0, 0)), false);
+  assert.equal(ns.DAILY_HARVEST.resetHourUtc, 0, 'Expected daily reset at 00:00 UTC');
 
   const wrap = { utcWindow: { startHourUtc: 22, endHourUtc: 2 } };
   assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 23, 0, 0)).unlocked, true);
   assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 1, 0, 0)).unlocked, true);
   assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 12, 0, 0)).unlocked, false);
+
+  // Kindred Gold achievement (Lamb's Denial) metadata & +2 hourly reap cap bonus
+  const lambsMeta = ns.getAchievementMeta('lambs_denial');
+  assert.ok(lambsMeta, 'Expected lambs_denial achievement in data.js');
+  assert.equal(lambsMeta.tier, 'gold');
+  const lambsBonuses = ns.computeAchievementBonuses({ lambs_denial: Date.now() }, {});
+  assert.equal(lambsBonuses.hourlyLimitBonus, 2);
+  assert.equal(lambsBonuses.compendium.kindred, true);
+  const witnessBonuses = ns.computeAchievementBonuses({}, { kindredWitnessed: true });
+  assert.equal(witnessBonuses.hourlyLimitBonus, 0);
+  assert.equal(witnessBonuses.compendium.kindred, true);
+
+  // Fiddlesticks Mythic achievement (Harbinger of 03:33): +1 hourly reap cap & +0.1% rare chance
+  const harbMeta = ns.getAchievementMeta('harbinger_0333');
+  assert.ok(harbMeta, 'Expected harbinger_0333 achievement in data.js');
+  const harbBonuses = ns.computeAchievementBonuses({ harbinger_0333: Date.now() }, {});
+  assert.equal(harbBonuses.hourlyLimitBonus, 1);
+  assert.equal(harbBonuses.rareChanceBonus, 0.001);
+  assert.equal(harbBonuses.compendium.fiddlesticks, true);
 });
 
 await test('share.js: $-safe receipts, Karthus +3, Viego +2, OP.GG URLs & region inference', () => {
@@ -332,6 +354,209 @@ await test('share.js: $-safe receipts, Karthus +3, Viego +2, OP.GG URLs & region
   assert.equal(ns.guessRegionFromTag('LA1'), 'lan');
   assert.equal(ns.guessRegionFromTag('LA2'), 'las');
   assert.equal(ns.guessRegionFromTag('EUN1'), 'eune');
+
+  const fr = ns.buildHarvestReceipt({
+    riotId: 'CrowVictim#EUW',
+    region: 'euw',
+    ritual: ns.getRitualMeta('lantern'),
+    crime: '0/10 Powerspike',
+    tiltLevel: 8,
+    fiddleTerrified: true,
+  });
+  assert.ok(fr.includes('[03:33 TERRIFIED]'), `Missing 03:33 TERRIFIED stamp: ${fr}`);
+});
+
+await test('fiddlesticks.js: Witching Hour window, piecewise & post-unlock curves, pauses & Kindred Gaze mutual exclusion', () => {
+  const storageMap = new Map();
+  const bodyClasses = new Set();
+  const mockDoc = {
+    visibilityState: 'visible',
+    hidden: false,
+    body: {
+      classList: {
+        add: (c) => bodyClasses.add(c),
+        remove: (c) => bodyClasses.delete(c),
+        contains: (c) => bodyClasses.has(c),
+        toggle: (c, force) => (force === undefined ? (bodyClasses.has(c) ? bodyClasses.delete(c) : bodyClasses.add(c)) : force ? bodyClasses.add(c) : bodyClasses.delete(c)),
+      },
+    },
+    getElementById: () => null,
+    querySelector: () => null,
+    createElement: () => ({}),
+    addEventListener: () => {},
+  };
+  const sandbox = {
+    window: null,
+    document: mockDoc,
+    location: { protocol: 'file:', hostname: '', origin: 'null', href: 'file:///index.html', search: '' },
+    navigator: {},
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+    },
+    sessionStorage: {
+      getItem: (k) => (storageMap.has('sess:' + k) ? storageMap.get('sess:' + k) : null),
+      setItem: (k, v) => storageMap.set('sess:' + k, String(v)),
+    },
+    console, Date, Math, JSON, Promise, setTimeout, clearTimeout, setInterval, clearInterval,
+    RegExp, Array, Object, Number, String, Boolean, Error, URLSearchParams,
+  };
+  sandbox.window = sandbox;
+  sandbox.window.addEventListener = () => {};
+  vm.createContext(sandbox);
+
+  for (const scriptPath of [
+    'js/core/utils.js',
+    'js/core/data.js',
+    'js/ui/eventsHud.js',
+    'js/ui/fiddlesticks.js',
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, scriptPath), 'utf8'), sandbox, { filename: scriptPath });
+  }
+  const ns = sandbox.SoulHarvester;
+
+  // 1. Witching Hour window: 03:33 (213) to 04:44 (284) local time
+  assert.equal(ns.isWitchingHour(new Date(2026, 11, 13, 3, 32, 59)), false);
+  assert.equal(ns.isWitchingHour(new Date(2026, 11, 13, 3, 33, 0)), true);
+  assert.equal(ns.isWitchingHour(new Date(2026, 11, 13, 4, 44, 59)), true);
+  assert.equal(ns.isWitchingHour(new Date(2026, 11, 13, 4, 45, 0)), false);
+  assert.equal(ns.getFiddlesticksNightKey(new Date(2026, 11, 13, 3, 33, 0)), 'sh_fiddle_ambush_2026-12-13');
+
+  // 2. First Discovery piecewise curve (Case B — not unlocked)
+  let st = { activeSeconds: 0, currentChance: 0 };
+  for (let s = 1; s <= 30; s++) {
+    st = ns.advanceFiddlesticksState(st, false);
+    assert.equal(st.canRoll, false, `Should not roll at second ${s}`);
+    assert.equal(st.currentChance, 0, `Chance must be 0 at second ${s}`);
+  }
+  for (let s = 31; s <= 50; s++) st = ns.advanceFiddlesticksState(st, false);
+  assert.equal(st.activeSeconds, 50);
+  assert.equal(st.currentChance, 0.1, 'Expected 20s * 0.005 = 0.10 at second 50');
+
+  for (let s = 51; s <= 110; s++) st = ns.advanceFiddlesticksState(st, false);
+  assert.equal(st.activeSeconds, 110);
+  assert.equal(st.currentChance, 0.34, 'Expected 0.10 + 60s * 0.004 = 0.34 at second 110');
+
+  for (let s = 111; s <= 120; s++) st = ns.advanceFiddlesticksState(st, false);
+  assert.equal(st.activeSeconds, 120);
+  assert.equal(st.currentChance, 0.46, 'Expected 0.34 + 10s * 0.012 = 0.46 at second 120');
+
+  for (let s = 121; s <= 130; s++) st = ns.advanceFiddlesticksState(st, false);
+  assert.equal(st.activeSeconds, 130);
+  assert.equal(st.currentChance, 0.482, 'Expected 0.46 + 10s * 0.0022 = 0.482 at second 130');
+
+  // Cap at 1.0
+  for (let s = 131; s <= 500; s++) st = ns.advanceFiddlesticksState(st, false);
+  assert.equal(st.currentChance, 1.0, 'First-discovery curve must cap at 1.0');
+
+  // 3. Repeat Encounter curve (Case A — already unlocked in Compendium)
+  let stRep = { activeSeconds: 0, currentChance: 0 };
+  stRep = ns.advanceFiddlesticksState(stRep, true);
+  assert.equal(stRep.canRoll, true, 'Repeat mode skips 30s delay');
+  assert.equal(stRep.currentChance, 0.0025, 'Expected +0.0025 at second 1');
+  for (let s = 2; s <= 400; s++) stRep = ns.advanceFiddlesticksState(stRep, true);
+  assert.equal(stRep.currentChance, 1.0, 'Repeat curve must cap at 1.0 after 400s');
+
+  // 4. Pause conditions & bidirectional Kindred's Gaze mutual exclusion
+  let modalOpen = false;
+  let reaping = false;
+  let kindredPokesReset = 0;
+  let appearCalls = 0;
+  let leaveCalls = 0;
+  let musicStartCalls = 0;
+  let musicStopCalls = 0;
+  let whispersInjected = [];
+  ns.audio = {
+    playFiddlesticksAppear: () => { appearCalls++; return 'voice-1.mp3'; },
+    playFiddlesticksLeave: () => { leaveCalls++; return 'voice-2.mp3'; },
+    startFiddlesticksMusic: () => { musicStartCalls++; },
+    stopFiddlesticksMusic: () => { musicStopCalls++; },
+    playKindredGazeArrival: () => {},
+  };
+
+  let fiddleCtrl = null;
+  const hud = new ns.EventsHudController({
+    getState: () => ({ isReaping: reaping }),
+    getReapStage: () => ({ isOpen: () => false }),
+    getFiddlesticks: () => fiddleCtrl,
+  });
+
+  fiddleCtrl = new ns.FiddlesticksController({
+    eventsHud: hud,
+    lantern: { resetKindredPokes: () => { kindredPokesReset++; } },
+    mistFeed: { injectLocalWhisper: (w) => whispersInjected.push(w) },
+    isPaused: () => modalOpen || reaping,
+  });
+
+  const witchingTime = new Date(2026, 11, 13, 3, 45, 0);
+
+  // Modal open pauses Fiddlesticks
+  modalOpen = true;
+  assert.equal(fiddleCtrl.tick(witchingTime, () => 0.99).ticked, false);
+  assert.equal(fiddleCtrl.activeSeconds, 0);
+  modalOpen = false;
+
+  // Hidden tab pauses Fiddlesticks
+  mockDoc.visibilityState = 'hidden';
+  assert.equal(fiddleCtrl.tick(witchingTime, () => 0.99).ticked, false);
+  assert.equal(fiddleCtrl.activeSeconds, 0);
+  mockDoc.visibilityState = 'visible';
+
+  // Active harvest/encounter pauses Fiddlesticks AND blocks Kindred's Gaze
+  reaping = true;
+  assert.equal(fiddleCtrl.tick(witchingTime, () => 0.99).ticked, false);
+  assert.equal(hud.triggerKindredGaze(5000), false, "Kindred's Gaze must not manifest during active harvest");
+  reaping = false;
+
+  // Pin wall-clock Date.now inside sandbox outside Mordekaiser's 20:00-00:00 UTC window so test is time-independent
+  const pinnedNow = Date.UTC(2026, 11, 13, 14, 0, 0);
+  const origDateNow = Date.now;
+  Date.now = () => pinnedNow;
+  try {
+    // Kindred's Gaze lingering does NOT pause Fiddlesticks
+    assert.equal(hud.triggerKindredGaze(60000), true);
+    assert.equal(hud.isKindredGazeActive(), true);
+  } finally {
+    Date.now = origDateNow;
+  }
+  for (let i = 0; i < 30; i++) {
+    const res = fiddleCtrl.tick(witchingTime, () => 0.0);
+    assert.equal(res.ticked, true);
+    assert.equal(res.triggered, false, 'Must not trigger during initial 30s delay');
+  }
+  assert.equal(fiddleCtrl.activeSeconds, 30);
+
+  // Second 31 triggers ambush (roll 0.0 < 0.005), clears Kindred's Gaze immediately, writes one-per-night lock
+  const trig = fiddleCtrl.tick(witchingTime, () => 0.0);
+  assert.equal(trig.triggered, true);
+  assert.equal(fiddleCtrl.isAmbushActive(), true);
+  assert.equal(hud.isKindredGazeActive(), false, "Fiddlesticks must immediately dismiss Kindred's Gaze");
+  assert.equal(kindredPokesReset, 1, 'Must reset Kindred 6-click lantern dialogue state');
+  assert.equal(storageMap.get('sh_fiddle_ambush_2026-12-13'), '1', 'Must persist one-per-night lock');
+  assert.equal(ns.isFiddlesticksLocalUnlocked(), true, 'Must unlock Fiddlesticks in Compendium locally');
+  assert.equal(ns.isHarbingerLocalUnlocked(), true, 'Must unlock Harbinger of 03:33 locally');
+  assert.equal(ns.isFiddleTerrifiedSession(), true, 'Must enable 03:33 TERRIFIED session stamp');
+  assert.equal(whispersInjected.length, 1, 'Must inject Mist Feed mimicry whisper locally');
+  assert.equal(appearCalls, 1, 'Must play appearance voiceline');
+  assert.equal(musicStartCalls, 1, 'Must fade in looping ambient music on ambush start');
+
+  // Kindred's Gaze CANNOT manifest while Fiddlesticks is on screen
+  assert.equal(hud.triggerKindredGaze(5000), false, "Kindred's Gaze blocked while Fiddlesticks is active");
+  assert.equal(hud.maybeRollKindredGaze(1.0), false, "Kindred's Gaze roll blocked while Fiddlesticks is active");
+
+  // 3 clicks banishes Fiddlesticks, fades out music, and plays leave voiceline
+  fiddleCtrl.handleScarecrowClick();
+  fiddleCtrl.handleScarecrowClick();
+  assert.equal(fiddleCtrl.isAmbushActive(), true);
+  fiddleCtrl.handleScarecrowClick();
+  assert.equal(fiddleCtrl.isAmbushActive(), false);
+  assert.equal(leaveCalls, 1, 'Must play leave voiceline on banish');
+  assert.equal(musicStopCalls, 1, 'Must fade out ambient music on banish');
+  if (fiddleCtrl.cleanupTimerId) clearTimeout(fiddleCtrl.cleanupTimerId);
+
+  // One-per-night lock prevents re-triggering tonight
+  assert.equal(fiddleCtrl.canTick(witchingTime), false, 'One-per-night lock must block further ticks tonight');
 });
 
 await test('soulShield.js: ward protection, zero quota/limiter burn on shield/Kalista, preview Viego', async () => {
@@ -476,8 +701,9 @@ await test('_shared.js: toPublicSoulRecord strips private fields & preserves pro
   assert.equal('reapCount' in pub, false);
   assert.equal(pub.protectedAt, 2000);
   assert.equal(pub.shieldType, 'kalista');
-  assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 10, 2, 59, 0)), '2026-06-09');
-  assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 10, 3, 0, 0)), '2026-06-10');
+  assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 9, 23, 59, 0)), '2026-06-09');
+  assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 10, 0, 0, 0)), '2026-06-10');
+  assert.equal(sharedApi.getNextResetAt(Date.UTC(2026, 5, 10, 12, 0, 0)), Date.UTC(2026, 5, 11, 0, 0, 0));
 });
 
 function findCookie(res, name) {
@@ -868,8 +1094,8 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
 
   const origRandom = Math.random;
   const origNow = Date.now;
-  // Pin timestamp inside 00:00–03:00 UTC Black Mist Surge (01:30 UTC)
-  const surgeNow = Date.UTC(2026, 11, 13, 1, 30, 0);
+  // Pin timestamp inside 20:00–00:00 UTC Black Mist Surge (21:30 UTC)
+  const surgeNow = Date.UTC(2026, 11, 13, 21, 30, 0);
   Date.now = () => surgeNow;
 
   let seq = [];
@@ -992,8 +1218,28 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(mordeRes.bonuses.ironCladReceipt, true);
     assert.equal(mordeRes.bonuses.compendium.mordekaiser, true);
 
-    // 6. Verify separate Kindred wildcard roll: hijacks Karthus, awards +0 souls, burns +1 hourly quota, leaves target unwarded
-    const usedBeforeKindred = mordeRes.hourly.used;
+    // 6. Normal Kindred denial (no champion cancelled) -> unlocks Kindred Compendium ONLY (no lambs_denial, no +2 cap)
+    const usedBeforeNormalKindred = mordeRes.hourly.used;
+    const limitBeforeKindred = mordeRes.hourly.limit;
+    seq = [0.99, 0.001]; // stage1 miss -> normal -> separate Kindred roll (< 0.005)
+    const kinNormal = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kindrednorm%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'KindredNorm#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: 'kindrednorm%23euw' },
+    })).json();
+    assert.equal(kinNormal.kindredDenied, true, 'Expected normal Kindred denial');
+    assert.equal(kinNormal.kindredInterrupted, 'normal');
+    assert.deepEqual(kinNormal.newlyUnlocked, [], 'Expected normal Kindred denial not to unlock lambs_denial');
+    assert.equal(kinNormal.bonuses.compendium.kindred, true, 'Expected normal Kindred encounter to unlock Kindred Compendium');
+    assert.equal(kinNormal.hourly.limit, limitBeforeKindred, 'Expected hourly cap unchanged on normal Kindred denial');
+    assert.equal(kinNormal.hourly.used, usedBeforeNormalKindred + 1, 'Expected Kindred denial to still spend +1 hourly quota');
+
+    // 7. Kindred hijacks Karthus -> awards lambs_denial (Gold, +2 hourly cap), +0 souls, burns +1 hourly quota, leaves target unwarded
+    const usedBeforeKindred = kinNormal.hourly.used;
     seq = [0.001, 0.5, 0.01]; // stage1 hit -> Karthus -> separate Kindred hijack (< 0.08)
     const kinRes = await (await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/kindredvictim%23euw', {
@@ -1007,11 +1253,24 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(kinRes.kindredDenied, true, 'Expected Kindred wildcard denial');
     assert.equal(kinRes.kindredInterrupted, 'karthus', 'Expected Kindred to report hijacked Karthus');
     assert.equal(kinRes.bonusSouls, 0, 'Expected +0 souls on Kindred denial');
-    assert.equal(kinRes.bonuses.compendium.kindred, true, 'Expected first Kindred encounter to unlock Kindred Compendium');
+    assert.ok(kinRes.newlyUnlocked.includes('lambs_denial'), 'Expected lambs_denial Gold achievement when Kindred cancels a champion');
+    assert.equal(kinRes.bonuses.compendium.kindred, true, 'Expected Kindred Compendium unlocked');
+    assert.equal(kinRes.bonuses.hourlyLimitBonus, 5, 'Expected Chorus (+1) + Dark Sovereign (+1) + Relentless (+1) + Lambs Denial (+2) = +5');
+    assert.equal(kinRes.hourly.limit, limitBeforeKindred + 2, 'Expected immediate +2 hourly reap cap from lambs_denial');
     assert.equal(kinRes.hourly.used, usedBeforeKindred + 1, 'Expected Kindred denial to still spend +1 hourly quota');
     assert.equal(await kv.get('soul:kindredvictim#euw'), null, 'Expected denied target to remain unwarded');
 
-    // 7. Kindred hijacks Kalista -> cancels 12h Oathsworn ward (target stays unwarded) & spends +1 hourly quota
+    // Verify /api/auth persists kindredWitnessed, lambs_denial & +2 hourly cap across reload
+    const authReload = await (await authApi.onRequestGet({
+      request: makeReq('/api/auth', { cookie }),
+      env,
+    })).json();
+    assert.equal(authReload.user.stats.kindredWitnessed, true);
+    assert.ok(authReload.user.achievements.lambs_denial > 0);
+    assert.equal(authReload.user.bonuses.compendium.kindred, true);
+    assert.equal(authReload.user.bonuses.hourlyLimitBonus, 5);
+
+    // 8. Kindred hijacks Kalista -> cancels 12h Oathsworn ward (target stays unwarded) & spends +1 hourly quota
     seq = [0.001, 0.1, 0.01]; // stage1 hit -> Kalista -> separate Kindred hijack (< 0.08)
     const kinKal = await (await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/kindredkal%23euw', {
@@ -1026,7 +1285,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(kinKal.kindredInterrupted, 'kalista');
     assert.equal(await kv.get('soul:kindredkal#euw'), null, 'Expected Kalista 12h ward to be cancelled');
 
-    // 8. Kindred bypasses active Viego Ruined King Mode -> deletes viego KV key & ends Ruined King Mode
+    // 9. Kindred bypasses active Viego Ruined King Mode -> deletes viego KV key & ends Ruined King Mode
     const viegoKvKey = `viego:hour:${hourBucket}:ip:203.0.113.10`;
     await kv.put(viegoKvKey, JSON.stringify({
       active: true,

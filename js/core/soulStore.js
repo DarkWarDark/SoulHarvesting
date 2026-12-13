@@ -16,7 +16,11 @@
   };
 
   function getHarvestDayKey(nowMs, resetHourUtc) {
-    var hour = typeof resetHourUtc === 'number' ? resetHourUtc : (ns.DAILY_HARVEST && ns.DAILY_HARVEST.resetHourUtc) || 3;
+    var hour = typeof resetHourUtc === 'number'
+      ? resetHourUtc
+      : ns.DAILY_HARVEST && typeof ns.DAILY_HARVEST.resetHourUtc === 'number'
+        ? ns.DAILY_HARVEST.resetHourUtc
+        : 0;
     var shifted = new Date((nowMs || Date.now()) - hour * HOUR_MS);
     var m = String(shifted.getUTCMonth() + 1);
     var d = String(shifted.getUTCDate());
@@ -24,7 +28,11 @@
   }
 
   function getNextResetAt(nowMs, resetHourUtc) {
-    var hour = typeof resetHourUtc === 'number' ? resetHourUtc : (ns.DAILY_HARVEST && ns.DAILY_HARVEST.resetHourUtc) || 3;
+    var hour = typeof resetHourUtc === 'number'
+      ? resetHourUtc
+      : ns.DAILY_HARVEST && typeof ns.DAILY_HARVEST.resetHourUtc === 'number'
+        ? ns.DAILY_HARVEST.resetHourUtc
+        : 0;
     var ts = nowMs || Date.now();
     var now = new Date(ts);
     var reset = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hour, 0, 0, 0);
@@ -254,7 +262,7 @@
     this.degradedToLocal = false;
 
     var dailyCfg = ns.DAILY_HARVEST || {};
-    this.resetHourUtc = typeof dailyCfg.resetHourUtc === 'number' ? dailyCfg.resetHourUtc : 3;
+    this.resetHourUtc = typeof dailyCfg.resetHourUtc === 'number' ? dailyCfg.resetHourUtc : 0;
     this.dailyEndpoint = cfg.dailyEndpoint || dailyCfg.endpoint || '/api/daily';
     this.dailyTimeoutMs = cfg.dailyTimeoutMs || 3500;
     this.dailyScope = 'local';

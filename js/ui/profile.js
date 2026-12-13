@@ -231,19 +231,45 @@
     this.compendiumModal.close();
   };
 
+  ProfileController.prototype.isCompendiumChampionUnlocked = function (ch) {
+    if (!ch) return false;
+    if (ch.id === 'fiddlesticks' && ns.isFiddlesticksLocalUnlocked && ns.isFiddlesticksLocalUnlocked()) {
+      return true;
+    }
+    var p = this.profile;
+    if (!p) return false;
+    return Boolean(
+      (ch.achievementId && p.achievements && p.achievements[ch.achievementId]) ||
+      (ch.statFlag && p.stats && p.stats[ch.statFlag]) ||
+      (p.bonuses && p.bonuses.compendium && p.bonuses.compendium[ch.id])
+    );
+  };
+
   ProfileController.prototype.getCompendiumProgress = function () {
     var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
-    var p = this.profile;
     var unlocked = 0;
-    if (p) {
-      for (var i = 0; i < champs.length; i++) {
-        var ch = champs[i];
-        if ((p.achievements && p.achievements[ch.achievementId]) || (ch.statFlag && p.stats && p.stats[ch.statFlag])) {
-          unlocked++;
-        }
-      }
+    for (var i = 0; i < champs.length; i++) {
+      if (this.isCompendiumChampionUnlocked(champs[i])) unlocked++;
     }
     return { unlocked: unlocked, total: champs.length };
+  };
+
+  ProfileController.prototype.getMergedAchievements = function () {
+    var map = Object.assign({}, (this.profile && this.profile.achievements) || {});
+    if (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked() && !map.harbinger_0333) {
+      map.harbinger_0333 = Date.now();
+    }
+    return map;
+  };
+
+  ProfileController.prototype.handleFiddlesticksLocalUnlock = function (showToast) {
+    if (this.profile && !(this.profile.achievements && this.profile.achievements.harbinger_0333)) {
+      this.unlockAchievement('harbinger_0333');
+      return;
+    }
+    this.syncNavButton();
+    if (this.isOpen()) this.render();
+    if (showToast) this.showAchievementToast('harbinger_0333');
   };
 
   ProfileController.prototype.syncNavButton = function () {
@@ -573,9 +599,9 @@
 
     if (this.activeTab === 'achievements') {
       var list = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS : [];
-      var unlockedMap = p.achievements || {};
+      var unlockedMap = this.getMergedAchievements();
       var stats = p.stats || {};
-      var bonuses = p.bonuses || (ns.computeAchievementBonuses ? ns.computeAchievementBonuses(unlockedMap) : {});
+      var bonuses = p.bonuses || (ns.computeAchievementBonuses ? ns.computeAchievementBonuses(unlockedMap, stats) : {});
       var activePerks = [];
       if (bonuses.rareChanceBonus > 0) {
         activePerks.push('+' + (bonuses.rareChanceBonus * 100).toFixed(1) + '% Rare Chance');
@@ -735,7 +761,7 @@
       ? '<img src="' + ns.escapeHtml(p.discordAvatar) + '" alt="" class="profile-avatar-img" loading="lazy" />'
       : ns.escapeHtml(getInitials(p.username));
 
-    var unlockedCount = Object.keys(p.achievements || {}).length;
+    var unlockedCount = Object.keys(this.getMergedAchievements()).length;
     var totalAch = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS.length : 3;
 
     this.body.innerHTML =
@@ -765,8 +791,6 @@
     if (!this.compendiumBody) return;
     var p = this.profile;
     var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
-    var achMap = (p && p.achievements) || {};
-    var pStats = (p && p.stats) || {};
     var progress = this.getCompendiumProgress();
 
     if (this.compendiumSubtitle) {
@@ -782,8 +806,9 @@
         '  <button type="button" id="compendium-signin-btn" class="mini-btn">Sign In</button>' +
         '</div>';
 
+    var self = this;
     var champCards = champs.map(function (ch) {
-      var isUnlocked = Boolean(p && (achMap[ch.achievementId] || (ch.statFlag && pStats[ch.statFlag])));
+      var isUnlocked = self.isCompendiumChampionUnlocked(ch);
       var reqMeta = ns.getAchievementMeta ? ns.getAchievementMeta(ch.achievementId) : null;
       var unlockText = ch.unlockHint || (reqMeta ? 'Unlock ' + reqMeta.name : 'Unlock the corresponding achievement');
       return (

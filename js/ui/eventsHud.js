@@ -15,6 +15,7 @@
     this.vault = o.vault;
     this.getState = o.getState || function () { return {}; };
     this.getReapStage = o.getReapStage || function () { return null; };
+    this.getFiddlesticks = o.getFiddlesticks || function () { return null; };
     this.onSyncLantern = o.onSyncLantern || function () {};
     this.onSyncTimedRituals = o.onSyncTimedRituals || function () {};
 
@@ -225,9 +226,34 @@
     );
   };
 
+  EventsHudController.prototype.isAnyEncounterOrEventActive = function () {
+    var fiddle = this.getFiddlesticks();
+    var stage = this.getReapStage();
+    var st = this.getState();
+    if (fiddle && typeof fiddle.isAmbushActive === 'function' && fiddle.isAmbushActive()) return true;
+    if (this.isMordeEventActive() || this.isViegoModeActive()) return true;
+    if (st && st.isReaping) return true;
+    if (stage && typeof stage.isOpen === 'function' && stage.isOpen()) return true;
+    if (typeof document !== 'undefined' && document.body) {
+      var cl = document.body.classList;
+      if (
+        cl.contains('fiddle-ambush-active') ||
+        cl.contains('morde-event-active') ||
+        cl.contains('viego-active') ||
+        cl.contains('viego-intervening') ||
+        cl.contains('karthus-intervening') ||
+        cl.contains('kalista-intervening') ||
+        cl.contains('kindred-intervening')
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
+
   EventsHudController.prototype.triggerKindredGaze = function (durationMs) {
     var self = this;
-    if (this.isMordeEventActive()) return false;
+    if (this.isAnyEncounterOrEventActive()) return false;
     if (this.kindredGazeEndTimerId) {
       clearTimeout(this.kindredGazeEndTimerId);
       this.kindredGazeEndTimerId = null;
@@ -262,9 +288,9 @@
   };
 
   EventsHudController.prototype.maybeRollKindredGaze = function (chance) {
-    if (this.kindredGazeActive || this.isViegoModeActive()) return;
-    if (document.body && document.body.classList.contains('morde-event-active')) return;
-    if (Math.random() < chance) this.triggerKindredGaze();
+    if (this.kindredGazeActive || this.isAnyEncounterOrEventActive()) return false;
+    if (Math.random() < chance) return this.triggerKindredGaze();
+    return false;
   };
 
   EventsHudController.prototype.tickAll = function () {

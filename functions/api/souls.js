@@ -34,8 +34,8 @@ const RATE_TTL_SECONDS = 65 * 60;
 
 const RARE_BASE_CHANCE = 0.02;
 const RARE_SURGE_CHANCE = 0.05;
-const BLACK_MIST_SURGE_START_UTC = 0;
-const BLACK_MIST_SURGE_END_UTC = 3;
+const BLACK_MIST_SURGE_START_UTC = 20;
+const BLACK_MIST_SURGE_END_UTC = 24;
 const VIEGO_DOUBLE_CHANCE = 0.1;
 
 const ENCOUNTER_POOL = [
@@ -301,6 +301,8 @@ export async function handleSoulPut(request, env, keyParam) {
   // Separate, independent Kindred wildcard roll (bypasses Viego lock & never dilutes Kalista/Karthus/Viego odds)
   if (rollKindredSeparate(rolledEncounter, Boolean(activeViego))) {
     const kindredInterrupted = activeViego ? 'viego' : rolledEncounter || 'normal';
+    const kindredCancelledChampion =
+      kindredInterrupted === 'karthus' || kindredInterrupted === 'kalista' || kindredInterrupted === 'viego';
     const kindredWrites = [
       kv.put(rateKey, String(nextUsed), { expirationTtl: RATE_TTL_SECONDS }),
     ];
@@ -312,7 +314,16 @@ export async function handleSoulPut(request, env, keyParam) {
       const prevStats = normalizeUserStats(updatedUserRecord.stats);
       nextStats = { ...prevStats, kindredWitnessed: true };
       updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+      if (kindredCancelledChampion) {
+        updatedUserRecord = applyAchievementUnlocks(
+          updatedUserRecord,
+          [ACHIEVEMENT_IDS.LAMBS_DENIAL],
+          now
+        );
+      }
       bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats);
+      hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+      remainingAfterReap = Math.max(0, hourlyLimit - nextUsed);
       kindredWrites.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
     }
     await Promise.all(kindredWrites);
@@ -322,6 +333,7 @@ export async function handleSoulPut(request, env, keyParam) {
       kindredDenied: true,
       kindredInterrupted,
       bonusSouls: 0,
+      newlyUnlocked,
       bonuses,
       stats: nextStats,
       hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
