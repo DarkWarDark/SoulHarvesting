@@ -155,9 +155,12 @@
 
   function SoulShieldRegistry(config, store) {
     this.config = config || ns.SOUL_SHIELD || {};
-    this.cooldownMs = (this.config.cooldownHours || 1) * HOUR_MS;
+    this.baseCooldownMs = (this.config.cooldownHours || 1) * HOUR_MS;
+    this.cooldownMs = this.baseCooldownMs;
     this.isLocalDev = isLocalDevHost();
-    this.hourlyLimit = this.isLocalDev ? 1000 : Math.max(1, Number(this.config.hourlyReapLimit) || 14);
+    this.baseHourlyLimit = this.isLocalDev ? 1000 : Math.max(1, Number(this.config.hourlyReapLimit) || 14);
+    this.hourlyLimit = this.baseHourlyLimit;
+    this.bonuses = { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0 };
     this.store = store || new ns.SoulStoreService();
     this.reapLimiter = this.isLocalDev
       ? new RateLimiter(400, LIMITS.reapWindowMs, 1000)
@@ -208,8 +211,22 @@
     });
   };
 
-  SoulShieldRegistry.prototype.syncHourlyQuotaFromServer = function (used, resetAt) {
+  SoulShieldRegistry.prototype.setAccountBonuses = function (bonuses) {
+    var b = bonuses && typeof bonuses === 'object' ? bonuses : {};
+    this.bonuses = {
+      rareChanceBonus: Number(b.rareChanceBonus) || 0,
+      shieldReductionMs: Number(b.shieldReductionMs) || 0,
+      hourlyLimitBonus: Math.max(0, Math.floor(Number(b.hourlyLimitBonus) || 0)),
+    };
+    this.cooldownMs = Math.max(5 * 60 * 1000, this.baseCooldownMs - this.bonuses.shieldReductionMs);
+    this.hourlyLimit = this.isLocalDev ? 1000 : this.baseHourlyLimit + this.bonuses.hourlyLimitBonus;
+  };
+
+  SoulShieldRegistry.prototype.syncHourlyQuotaFromServer = function (used, resetAt, serverLimit) {
     if (typeof used !== 'number') return;
+    if (!this.isLocalDev && typeof serverLimit === 'number' && serverLimit >= 1) {
+      this.hourlyLimit = Math.floor(serverLimit);
+    }
     var ts = Date.now();
     var hourBucket = Math.floor(ts / HOUR_MS);
     ns.utils.storage.setJson(HOURLY_QUOTA_KEY, {
@@ -276,8 +293,11 @@
 
   SoulShieldRegistry.prototype.syncActorStatusFromServer = function (statusData) {
     if (!statusData || typeof statusData !== 'object') return this.getViegoState();
+    if (statusData.bonuses && typeof statusData.bonuses === 'object') {
+      this.setAccountBonuses(statusData.bonuses);
+    }
     if (statusData.hourly && typeof statusData.hourly.used === 'number') {
-      this.syncHourlyQuotaFromServer(statusData.hourly.used, statusData.hourly.resetAt);
+      this.syncHourlyQuotaFromServer(statusData.hourly.used, statusData.hourly.resetAt, statusData.hourly.limit);
     }
     if (statusData.viego && typeof statusData.viego === 'object') {
       this.saveViegoState(statusData.viego.active ? statusData.viego : null);
@@ -395,7 +415,11 @@
         : forceViego
           ? 'viego'
           : typeof ns.rollTwoStageEncounter === 'function'
-            ? ns.rollTwoStageEncounter({ nowMs: now, allowViego: remainingAfterReap > 0 })
+            ? ns.rollTwoStageEncounter({
+                nowMs: now,
+                allowViego: remainingAfterReap > 0,
+                rareChanceBonus: (this.bonuses && this.bonuses.rareChanceBonus) || 0,
+              })
             : null;
 
     if (encounter === 'kalista') {
@@ -554,6 +578,9 @@
         return self.store.upsertSoulRecord(id.key, payload).then(
           function (saved) {
             if (saved && saved.kalistaSaved) {
+              if (saved.bonuses && typeof saved.bonuses === 'object') {
+                self.setAccountBonuses(saved.bonuses);
+              }
               return {
                 ok: false,
                 prevented: true,
@@ -561,13 +588,17 @@
                 record: saved,
                 status: self.buildStatus(id, saved),
                 hourly: freshHourly,
+                newlyUnlocked: Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
               };
             }
             self.reapLimiter.consume(now);
 
+            if (saved && saved.bonuses && typeof saved.bonuses === 'object') {
+              self.setAccountBonuses(saved.bonuses);
+            }
             var nextHourly;
             if (saved && saved.hourly && typeof saved.hourly.used === 'number') {
-              self.syncHourlyQuotaFromServer(saved.hourly.used, saved.hourly.resetAt);
+              self.syncHourlyQuotaFromServer(saved.hourly.used, saved.hourly.resetAt, saved.hourly.limit);
               nextHourly = self.getHourlyQuotaStatus(now);
             } else {
               nextHourly = self.recordHourlyReap(now);
@@ -594,6 +625,7 @@
               viegoEnded: Boolean(saved && saved.viegoEnded),
               viego: currentViego,
               bonusSouls: finalBonus,
+              newlyUnlocked: saved && Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
               record: saved,
               status: self.buildStatus(id, saved),
               hourly: nextHourly,

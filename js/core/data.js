@@ -377,7 +377,8 @@
     var pool = ns.ENCOUNTER_POOL || { baseChance: 0.02, surgeChance: 0.05, champions: [] };
     var nowMs = typeof cfg.nowMs === 'number' ? cfg.nowMs : Date.now();
     var surge = typeof cfg.isSurge === 'boolean' ? cfg.isSurge : ns.isBlackMistSurgeActive(nowMs);
-    var stage1Chance = surge ? pool.surgeChance || 0.05 : pool.baseChance || 0.02;
+    var baseStage1 = surge ? pool.surgeChance || 0.05 : pool.baseChance || 0.02;
+    var stage1Chance = Math.min(0.5, Math.max(0, baseStage1 + (Number(cfg.rareChanceBonus) || 0)));
 
     if (!cfg.skipStage1 && Math.random() >= stage1Chance) return null;
 
@@ -531,6 +532,84 @@
       '<path d="M12 3l2.2 6.8L20 6l-2.6 10.5H6.6L4 6l5.8 3.8L12 3z"/><path d="M6.5 20h11"/>',
   };
   RITUAL_ICON_PATHS.viego_echo = RITUAL_ICON_PATHS.viego_domination;
+
+  ns.ACHIEVEMENTS = [
+    {
+      id: 'whisper_lantern',
+      tier: 'bronze',
+      tierLabel: 'BRONZE',
+      name: 'Whisper in the Lantern',
+      requirement: 'Poke the SVG Soul Lantern 23 times to trigger the hidden Easter egg.',
+      reward: '+0.1% permanent Stage 1 rare encounter chance.',
+      bonusLabel: '+0.1% Rare Chance',
+    },
+    {
+      id: 'oathsworn_piercer',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      name: 'Oathsworn Piercer',
+      requirement: "Have Kalista (Fate's Call) block a harvest and place her 12h Oathsworn Ward.",
+      reward: 'Unlocks Kalista in the Compendium + lowers the Soul Shield you place on targets by 5 minutes (60m \u2192 55m).',
+      bonusLabel: '-5m Soul Shield (55m)',
+    },
+    {
+      id: 'chorus_deathsinger',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      name: 'Chorus of the Deathsinger',
+      requirement: 'Witness Karthus (Requiem) detonate for +3 Souls in a single harvest.',
+      reward: 'Unlocks Karthus in the Compendium + +1 permanent Hourly Reap Cap (14 \u2192 15).',
+      bonusLabel: '+1 Hourly Reap Cap (15/hr)',
+    },
+  ];
+
+  ns.COMPENDIUM_CHAMPIONS = [
+    {
+      id: 'kalista',
+      achievementId: 'oathsworn_piercer',
+      name: 'Kalista',
+      title: 'The Spear of Vengeance',
+      accent: '#17c3d1',
+      image: './img/champions/kalista-cutout.png?v=' + ns.ASSET_VERSION,
+      encounterName: "Fate's Call",
+      mechanic: 'Intervenes during a harvest to yank the target into a 12-hour Oathsworn Ward without consuming your hourly quota.',
+      lore: 'A specter of wrath and retribution bound to the Black Mist, Kalista answers oaths sworn in blood and tears spirits back from the lantern before the chains can lock.',
+    },
+    {
+      id: 'karthus',
+      achievementId: 'chorus_deathsinger',
+      name: 'Karthus',
+      title: 'The Deathsinger',
+      accent: '#16804a',
+      image: './img/champions/karthus-cutout.png?v=' + ns.ASSET_VERSION,
+      encounterName: 'Requiem',
+      mechanic: 'Channels a sky-beam across the Sanctum and detonates a single harvest into a +3 Souls triple claim.',
+      lore: 'Harbinger of oblivion and devoted choir of the Shadow Isles, Karthus turns a lone summoner\u2019s tilt into a chorus felt across the entire Rift.',
+    },
+  ];
+
+  ns.getAchievementMeta = function getAchievementMeta(id) {
+    for (var i = 0; i < ns.ACHIEVEMENTS.length; i++) {
+      if (ns.ACHIEVEMENTS[i].id === id) return ns.ACHIEVEMENTS[i];
+    }
+    return null;
+  };
+
+  ns.computeAchievementBonuses = function computeAchievementBonuses(achievements) {
+    var map = achievements && typeof achievements === 'object' ? achievements : {};
+    var hasWhisper = Boolean(map.whisper_lantern);
+    var hasOathsworn = Boolean(map.oathsworn_piercer);
+    var hasChorus = Boolean(map.chorus_deathsinger);
+    return {
+      rareChanceBonus: hasWhisper ? 0.001 : 0,
+      shieldReductionMs: hasOathsworn ? 5 * 60 * 1000 : 0,
+      hourlyLimitBonus: hasChorus ? 1 : 0,
+      compendium: {
+        kalista: hasOathsworn,
+        karthus: hasChorus,
+      },
+    };
+  };
 
   ns.getRitualIconSvg = function getRitualIconSvg(id, size) {
     var inner = RITUAL_ICON_PATHS[id];

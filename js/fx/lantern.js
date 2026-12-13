@@ -11,7 +11,9 @@
     return 'rgb(' + r + ', ' + g + ', ' + b + ')';
   }
 
-  function LanternController() {
+  function LanternController(opts) {
+    var o = opts || {};
+    this.onEasterEgg = typeof o.onEasterEgg === 'function' ? o.onEasterEgg : null;
     this.wrap = document.getElementById('lantern-wrap');
     this.svg = document.getElementById('lantern-svg');
     this.wispsGroup = document.getElementById('lantern-wisps');
@@ -81,7 +83,11 @@
     } else {
       this.pokeCount += 1;
       var count = this.pokeCount;
-      if (this.pokeCount >= (ns.LANTERN_POKE_TRIGGER || 23)) this.pokeCount = 0;
+      var triggerAt = ns.LANTERN_POKE_TRIGGER || 23;
+      if (this.pokeCount >= triggerAt) {
+        this.pokeCount = 0;
+        if (this.onEasterEgg) this.onEasterEgg();
+      }
       if (ns.audio && typeof ns.audio.playLanternMilestone === 'function') {
         milestoneQuote = ns.audio.playLanternMilestone(count);
       }

@@ -198,8 +198,10 @@
     var lanternTimer = null;
     var activeSparks = 0;
 
+    var maxSparks = prefersReduced ? 6 : MAX_SPARKS;
+
     function spawnSparks(input) {
-      if (prefersReduced || activeSparks >= MAX_SPARKS) return;
+      if (activeSparks >= maxSparks) return;
       var rect = input.getBoundingClientRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
 

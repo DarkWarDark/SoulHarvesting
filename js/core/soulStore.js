@@ -47,6 +47,12 @@
     if (src.viegoEnded) target.viegoEnded = true;
     if (src.viego && typeof src.viego === 'object') target.viego = Object.assign({}, src.viego);
     if (src.hourly && typeof src.hourly === 'object') target.hourly = Object.assign({}, src.hourly);
+    if (Array.isArray(src.newlyUnlocked) && src.newlyUnlocked.length) {
+      target.newlyUnlocked = src.newlyUnlocked.slice();
+    }
+    if (src.bonuses && typeof src.bonuses === 'object') {
+      target.bonuses = Object.assign({}, src.bonuses);
+    }
     if (typeof src.bonusSouls === 'number' && !target.bonusSouls) target.bonusSouls = src.bonusSouls;
     return target;
   }

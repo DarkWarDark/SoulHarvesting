@@ -332,41 +332,48 @@ select {
   }
 }
 
-/* Reduced Motion Accessibility */
+/* Reduced Motion Accessibility — calm pacing & softened shakes/flashes without disabling FX */
 @media (prefers-reduced-motion: reduce) {
-  .lantern-wrap,
-  .lantern-halo,
+  .lantern-wrap { animation-duration: 11s !important; }
+  .lantern-halo { animation-duration: 6s !important; }
   .lantern-core-pulse,
-  .lantern-inner-orb,
+  .lantern-inner-orb { animation-duration: 5.5s !important; }
   .trapped-wisp,
-  .mist-feed-dot,
-  .breath-ring,
-  .curse-ring,
-  .morde-bg-glimpse,
-  .morde-presence-motion,
+  .tribute-fab-icon { animation-duration: 6s !important; }
+  .mist-feed-dot { animation-duration: 5s !important; }
+  .breath-ring { animation-duration: 9s !important; }
+  .curse-ring.outer { animation-duration: 11s !important; }
+  .curse-ring.inner { animation-duration: 7.5s !important; }
+  body.morde-event-active .morde-bg-glimpse { animation-duration: 56s !important; }
+  body.morde-event-active .morde-presence-motion { animation-duration: 40s !important; }
+  body.viego-active .viego-sanctum-presence { animation-duration: 24s !important; }
+  body.viego-active .viego-presence-motion { animation-duration: 16s !important; }
+  .viego-lantern-crown { animation-duration: 7s !important; }
   .morde-realm-mist::before,
+  .viego-sanctum-mist::before { animation-duration: 22s !important; }
   .morde-realm-mist::after,
-  .viego-sanctum-presence,
-  .viego-presence-motion,
-  .viego-sanctum-mist::before,
-  .viego-sanctum-mist::after,
-  .viego-lantern-crown,
-  .tribute-fab-icon,
-  .input-wrap.typing-pulse,
-  .secondary-input.typing-pulse,
-  .typed-char.char-enter,
-  .typing-spark {
+  .viego-sanctum-mist::after { animation-duration: 12s !important; }
+
+  .stage-impact-lantern,
+  .stage-impact-shatter,
+  .stage-impact-iron_curse,
+  .stage-impact-perma_mute,
+  .stage-impact-realm_of_death,
+  .reap-stage-card.stage-impact-kalista,
+  .reap-stage-card.stage-impact-karthus,
+  .reap-stage-card.stage-impact-viego {
     animation: none !important;
   }
 
-  .typing-spark {
-    display: none !important;
+  .impact-flash,
+  .viego-explosion-flash,
+  .viego-card-blast-flash {
+    filter: opacity(0.35) !important;
   }
 
   *,
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.12s !important;
   }
 }

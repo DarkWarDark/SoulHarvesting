@@ -1,7 +1,7 @@
 /**
  * Cloudflare Pages Function: /api/auth
- * Site account authentication (Register / Login / Logout / Session)
- * backed by Cloudflare KV (`SOUL_KV`) with PBKDF2-SHA256 & HttpOnly sessions.
+ * Discord-only Sanctum session management (Session / Logout / Revoke Sessions)
+ * backed by Cloudflare KV (`SOUL_KV`) with SHA-256 hashed HttpOnly sessions.
  */
 
 import {
@@ -10,64 +10,37 @@ import {
   parseJsonBody,
   getKv,
   enforceWriteGuards,
+  normalizeAchievements,
+  computeAchievementBonuses,
 } from './_shared.js';
 
-const SESSION_COOKIE_NAME = 'sh_session';
-const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
-const PBKDF2_ITERATIONS = 100000;
-const USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,18}$/;
+export const SESSION_COOKIE_NAME = 'sh_session';
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const TEXT_ENCODER = new TextEncoder();
 
 function toHex(bytes) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function fromHex(hex) {
-  if (!hex || typeof hex !== 'string' || hex.length % 2 !== 0) return null;
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    const byte = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    if (Number.isNaN(byte)) return null;
-    out[i] = byte;
-  }
-  return out;
-}
-
-function constantTimeEqual(a, b) {
+export function constantTimeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
-async function hashPassword(password, saltBytes) {
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    TEXT_ENCODER.encode(password),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveBits']
-  );
-  const derived = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: saltBytes, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
-    keyMaterial,
-    256
-  );
-  return toHex(new Uint8Array(derived));
-}
-
-async function hashSessionToken(token) {
+export async function hashSessionToken(token) {
   const digest = await crypto.subtle.digest('SHA-256', TEXT_ENCODER.encode(String(token || '')));
   return toHex(new Uint8Array(digest));
 }
 
-function generateToken(byteLen = 32) {
+export function generateToken(byteLen = 32) {
   const bytes = new Uint8Array(byteLen);
   crypto.getRandomValues(bytes);
   return toHex(bytes);
 }
 
-function parseCookies(request) {
+export function parseCookies(request) {
   const header = request.headers.get('Cookie') || '';
   const map = {};
   if (!header) return map;
@@ -86,7 +59,7 @@ function parseCookies(request) {
   return map;
 }
 
-function buildSessionCookie(request, token, maxAgeSeconds) {
+export function buildSessionCookie(request, token, maxAgeSeconds) {
   let isHttps = true;
   try {
     isHttps = new URL(request.url).protocol === 'https:';
@@ -104,8 +77,19 @@ function buildSessionCookie(request, token, maxAgeSeconds) {
   return parts.join('; ');
 }
 
-function toPublicUser(user) {
-  if (!user) return null;
+export function isDiscordOAuthConfigured(env) {
+  return Boolean(
+    env &&
+      typeof env.DISCORD_CLIENT_ID === 'string' &&
+      env.DISCORD_CLIENT_ID.trim() &&
+      typeof env.DISCORD_CLIENT_SECRET === 'string' &&
+      env.DISCORD_CLIENT_SECRET.trim()
+  );
+}
+
+export function toPublicUser(user) {
+  if (!user || !user.discordId) return null;
+  const achievements = normalizeAchievements(user.achievements);
   return {
     username: user.username,
     usernameKey: user.usernameKey,
@@ -114,52 +98,33 @@ function toPublicUser(user) {
     boundKey: user.boundKey || null,
     boundRegion: user.boundRegion || null,
     riotVerified: Boolean(user.riotVerified),
+    discordId: user.discordId,
+    discordUsername: user.discordUsername || null,
+    discordAvatar: user.discordAvatar || null,
+    achievements,
+    bonuses: computeAchievementBonuses(achievements),
   };
 }
 
-function validateUsername(raw) {
-  const clean = typeof raw === 'string' ? raw.trim() : '';
-  if (!clean) return { ok: false, message: 'Enter a username (3–18 characters).' };
-  if (clean.includes('#')) {
-    return { ok: false, message: 'Use a site username (letters, numbers, _ or -), not a Riot ID.' };
-  }
-  if (!USERNAME_PATTERN.test(clean)) {
-    return {
-      ok: false,
-      message: 'Username must be 3–18 characters using letters, numbers, underscores, or hyphens.',
-    };
-  }
-  return { ok: true, username: clean, usernameKey: clean.toLowerCase() };
-}
-
-function validatePassword(raw) {
-  if (typeof raw !== 'string' || raw.length < 6) {
-    return { ok: false, message: 'Password must be at least 6 characters.' };
-  }
-  if (raw.length > 72) {
-    return { ok: false, message: 'Password must be 72 characters or fewer.' };
-  }
-  return { ok: true, password: raw };
-}
-
-async function issueSessionResponse(request, kv, userRecord, status = 200, extraWrites = []) {
+export async function createSessionCookie(request, kv, userRecord, extraWrites = []) {
   const token = generateToken(32);
   const tokenHash = await hashSessionToken(token);
-  const sessionRecord = { usernameKey: userRecord.usernameKey, createdAt: Date.now() };
+  const sessionVersion = Number(userRecord.sessionVersion) || 1;
+  const sessionRecord = {
+    usernameKey: userRecord.usernameKey,
+    sessionVersion,
+    createdAt: Date.now(),
+  };
   await Promise.all([
     ...extraWrites,
     kv.put(`session:${tokenHash}`, JSON.stringify(sessionRecord), {
       expirationTtl: SESSION_TTL_SECONDS,
     }),
   ]);
-  return jsonResponse(
-    { ok: true, authenticated: true, user: toPublicUser(userRecord), scope: 'global' },
-    status,
-    { 'Set-Cookie': buildSessionCookie(request, token, SESSION_TTL_SECONDS) }
-  );
+  return buildSessionCookie(request, token, SESSION_TTL_SECONDS);
 }
 
-export async function getAuthenticatedUser(request, kv) {
+export async function getAuthenticatedUserRecord(request, kv) {
   if (!request || !kv) return null;
   const token = parseCookies(request)[SESSION_COOKIE_NAME];
   if (!token) return null;
@@ -170,18 +135,33 @@ export async function getAuthenticatedUser(request, kv) {
     const session = JSON.parse(rawSession);
     if (!session || !session.usernameKey) return null;
     const rawUser = await kv.get(`user:${session.usernameKey}`);
-    return rawUser ? toPublicUser(JSON.parse(rawUser)) : null;
+    if (!rawUser) return null;
+    const userRecord = JSON.parse(rawUser);
+    if (!userRecord || !userRecord.discordId) return null;
+    const expectedVersion = Number(userRecord.sessionVersion) || 1;
+    const tokenVersion = Number(session.sessionVersion) || 1;
+    if (tokenVersion !== expectedVersion) return null;
+    return userRecord;
   } catch (_err) {
     return null;
   }
 }
 
+export async function getAuthenticatedUser(request, kv) {
+  const record = await getAuthenticatedUserRecord(request, kv);
+  return record ? toPublicUser(record) : null;
+}
+
 export async function onRequestGet({ request, env }) {
   const kv = getKv(env);
-  if (!kv) return kvUnavailableResponse({ authenticated: false, user: null });
+  const discordEnabled = isDiscordOAuthConfigured(env);
+  if (!kv) return kvUnavailableResponse({ authenticated: false, user: null, discordEnabled });
 
   const user = await getAuthenticatedUser(request, kv);
-  return jsonResponse({ authenticated: Boolean(user), user: user || null, scope: 'global' }, 200);
+  return jsonResponse(
+    { authenticated: Boolean(user), user: user || null, discordEnabled, scope: 'global' },
+    200
+  );
 }
 
 export async function onRequestPost({ request, env }) {
@@ -190,8 +170,7 @@ export async function onRequestPost({ request, env }) {
 
   const parsed = await parseJsonBody(request);
   if (!parsed.ok) return parsed.response;
-  const body = parsed.body;
-  const action = String(body.action || '').trim().toLowerCase();
+  const action = String((parsed.body && parsed.body.action) || '').trim().toLowerCase();
 
   if (action === 'logout') {
     const guardErr = await enforceWriteGuards(request, kv, 'auth_logout', 30);
@@ -212,70 +191,28 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  if (action === 'register') {
-    const guardErr = await enforceWriteGuards(request, kv, 'auth_register', 10);
+  if (action === 'revoke_sessions') {
+    const guardErr = await enforceWriteGuards(request, kv, 'auth_revoke', 10);
     if (guardErr) return guardErr;
 
-    const uCheck = validateUsername(body.username);
-    if (!uCheck.ok) return jsonResponse({ error: 'invalid_username', message: uCheck.message }, 400);
-    const pCheck = validatePassword(body.password);
-    if (!pCheck.ok) return jsonResponse({ error: 'invalid_password', message: pCheck.message }, 400);
-
-    const userKvKey = `user:${uCheck.usernameKey}`;
-    if (await kv.get(userKvKey)) {
-      return jsonResponse(
-        { error: 'username_taken', message: 'That username is already claimed in the Sanctum.' },
-        409
-      );
+    const userRecord = await getAuthenticatedUserRecord(request, kv);
+    if (!userRecord) {
+      return jsonResponse({ error: 'unauthorized', message: 'Sign in first to manage sessions.' }, 401);
     }
 
-    const saltBytes = new Uint8Array(16);
-    crypto.getRandomValues(saltBytes);
-    const userRecord = {
-      username: uCheck.username,
-      usernameKey: uCheck.usernameKey,
-      salt: toHex(saltBytes),
-      passwordHash: await hashPassword(pCheck.password, saltBytes),
-      createdAt: Date.now(),
-      boundRiotId: null,
-      boundKey: null,
-      boundRegion: null,
-      riotVerified: false,
+    const updatedUser = {
+      ...userRecord,
+      sessionVersion: (Number(userRecord.sessionVersion) || 1) + 1,
     };
-
-    return issueSessionResponse(request, kv, userRecord, 201, [
-      kv.put(userKvKey, JSON.stringify(userRecord)),
+    const cookie = await createSessionCookie(request, kv, updatedUser, [
+      kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser)),
     ]);
-  }
 
-  if (action === 'login') {
-    const guardErr = await enforceWriteGuards(request, kv, 'auth_login', 20);
-    if (guardErr) return guardErr;
-
-    const invalidCreds = () =>
-      jsonResponse({ error: 'invalid_credentials', message: 'Invalid username or password.' }, 401);
-
-    const uCheck = validateUsername(body.username);
-    const pCheck = validatePassword(body.password);
-    if (!uCheck.ok || !pCheck.ok) return invalidCreds();
-
-    const rawUser = await kv.get(`user:${uCheck.usernameKey}`);
-    if (!rawUser) return invalidCreds();
-
-    let userRecord;
-    try {
-      userRecord = JSON.parse(rawUser);
-    } catch (_err) {
-      return invalidCreds();
-    }
-
-    const saltBytes = fromHex(userRecord.salt);
-    if (!saltBytes || !userRecord.passwordHash) return invalidCreds();
-
-    const computedHash = await hashPassword(pCheck.password, saltBytes);
-    if (!constantTimeEqual(computedHash, userRecord.passwordHash)) return invalidCreds();
-
-    return issueSessionResponse(request, kv, userRecord, 200);
+    return jsonResponse(
+      { ok: true, authenticated: true, user: toPublicUser(updatedUser), scope: 'global' },
+      200,
+      { 'Set-Cookie': cookie }
+    );
   }
 
   return jsonResponse({ error: 'unknown_action', message: 'Unsupported auth action.' }, 400);
