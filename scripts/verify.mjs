@@ -437,6 +437,9 @@ function extractCookie(res) {
 
 const sharedApi = await importFn('functions/api/_shared.js');
 const authApi = await importFn('functions/api/auth.js');
+const discordAuthApi = await importFn('functions/api/auth/discord.js');
+const discordCallbackApi = await importFn('functions/api/auth/discord/callback.js');
+const achievementsApi = await importFn('functions/api/achievements.js');
 const soulsApi = await importFn('functions/api/souls.js');
 const soulsKeyApi = await importFn('functions/api/souls/[key].js');
 const dailyApi = await importFn('functions/api/daily.js');
@@ -470,51 +473,112 @@ await test('_shared.js: toPublicSoulRecord strips private fields & preserves pro
   assert.equal(sharedApi.getHarvestDayKey(Date.UTC(2026, 5, 10, 3, 0, 0)), '2026-06-10');
 });
 
-await test('/api/auth: register, duplicate rejection, login, session verify, malformed cookie & logout', async () => {
-  const env = { SOUL_KV: new MockKV() };
+function findCookie(res, name) {
+  const list = typeof res.headers.getSetCookie === 'function'
+    ? res.headers.getSetCookie()
+    : [res.headers.get('Set-Cookie') || ''];
+  for (const c of list) {
+    const pair = c.split(';')[0] || '';
+    if (pair.startsWith(`${name}=`)) return pair;
+  }
+  return '';
+}
 
-  // Register
-  const regRes = await authApi.onRequestPost({
-    request: makeReq('/api/auth', { method: 'POST', body: { action: 'register', username: 'MistWarden', password: 'password123' } }),
-    env,
+async function signInWithDiscord(env, profile) {
+  const oauthEnv = {
+    DISCORD_CLIENT_ID: '123456789012345678',
+    DISCORD_CLIENT_SECRET: 'test-discord-secret',
+    ...env,
+  };
+  const startRes = await discordAuthApi.onRequestGet({ request: makeReq('/api/auth/discord'), env: oauthEnv });
+  const state = new URL(startRes.headers.get('Location')).searchParams.get('state');
+  const stateCookie = findCookie(startRes, 'sh_discord_state');
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async (targetUrl) => {
+    const u = String(targetUrl);
+    if (u.includes('/oauth2/token')) {
+      return new Response(JSON.stringify({ access_token: 'mock-access-token' }), { status: 200 });
+    }
+    if (u.includes('/users/@me')) {
+      return new Response(JSON.stringify(profile), { status: 200 });
+    }
+    throw new Error(`Unexpected fetch URL: ${u}`);
+  };
+  try {
+    const cbRes = await discordCallbackApi.onRequestGet({
+      request: makeReq(`/api/auth/discord/callback?code=valid_code&state=${state}`, { cookie: stateCookie }),
+      env: oauthEnv,
+    });
+    return { cbRes, cookie: findCookie(cbRes, 'sh_session') };
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+}
+
+await test('/api/auth: Discord-only session verify, password actions removed, legacy rejection, CSRF & revoke_sessions', async () => {
+  const kv = new MockKV();
+  const env = {
+    SOUL_KV: kv,
+    DISCORD_CLIENT_ID: '123456789012345678',
+    DISCORD_CLIENT_SECRET: 'test-discord-secret',
+  };
+
+  // Password register/login actions are permanently removed
+  for (const removedAction of ['register', 'login', 'change_password', 'unlink_discord']) {
+    const res = await authApi.onRequestPost({
+      request: makeReq('/api/auth', { method: 'POST', body: { action: removedAction, username: 'MistWarden', password: 'password123' } }),
+      env,
+    });
+    assert.equal(res.status, 400, `Expected 400 for removed action "${removedAction}"`);
+  }
+
+  // Cross-site Sec-Fetch-Site rejected on POST
+  const csrfReq = new Request('https://soulharvesting.pages.dev/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+    body: JSON.stringify({ action: 'logout' }),
   });
-  assert.equal(regRes.status, 201);
-  const regBody = await regRes.json();
-  assert.equal(regBody.authenticated, true);
-  assert.equal(regBody.user.username, 'MistWarden');
-  const cookie = extractCookie(regRes);
-  assert.ok(cookie.startsWith('sh_session='), 'Expected HttpOnly session cookie');
+  assert.equal((await authApi.onRequestPost({ request: csrfReq, env })).status, 403);
 
-  // Duplicate username rejected
-  const dupRes = await authApi.onRequestPost({
-    request: makeReq('/api/auth', { method: 'POST', body: { action: 'register', username: 'mistwarden', password: 'password123' } }),
-    env,
-  });
-  assert.equal(dupRes.status, 409);
+  // Sign in via Discord on 2 devices
+  const d1 = await signInWithDiscord(env, { id: '998877665544332211', username: 'MistWarden', avatar: 'a_bc1234def' });
+  assert.equal(d1.cbRes.status, 302);
+  assert.ok(d1.cbRes.headers.get('Location').includes('auth_notice=discord_created'));
+  assert.ok(d1.cookie.startsWith('sh_session='));
 
-  // Wrong password rejected
-  const badLogin = await authApi.onRequestPost({
-    request: makeReq('/api/auth', { method: 'POST', body: { action: 'login', username: 'MistWarden', password: 'wrongpassword' } }),
-    env,
-  });
-  assert.equal(badLogin.status, 401);
+  const d2 = await signInWithDiscord(env, { id: '998877665544332211', username: 'MistWarden', avatar: 'a_bc1234def' });
+  assert.ok(d2.cbRes.headers.get('Location').includes('auth_notice=discord_signed_in'));
 
-  // Session check works & malformed cookie does not crash
-  const meRes = await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie }), env });
-  assert.equal((await meRes.json()).authenticated, true);
-
+  // Malformed cookie does not crash
   const badCookieRes = await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie: 'sh_session=%E0%A4%A' }), env });
   assert.equal(badCookieRes.status, 200);
   assert.equal((await badCookieRes.json()).authenticated, false);
 
+  // Revoke other sessions invalidates device 1 while issuing a fresh valid session for device 2
+  const revokeRes = await authApi.onRequestPost({
+    request: makeReq('/api/auth', { method: 'POST', cookie: d2.cookie, body: { action: 'revoke_sessions' } }),
+    env,
+  });
+  assert.equal(revokeRes.status, 200);
+  const d2Fresh = findCookie(revokeRes, 'sh_session');
+  assert.equal((await (await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie: d1.cookie }), env })).json()).authenticated, false);
+  assert.equal((await (await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie: d2Fresh }), env })).json()).authenticated, true);
+
   // Logout clears session
   const outRes = await authApi.onRequestPost({
-    request: makeReq('/api/auth', { method: 'POST', cookie, body: { action: 'logout' } }),
+    request: makeReq('/api/auth', { method: 'POST', cookie: d2Fresh, body: { action: 'logout' } }),
     env,
   });
   assert.equal(outRes.status, 200);
-  const afterOut = await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie }), env });
-  assert.equal((await afterOut.json()).authenticated, false);
+  assert.equal((await (await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie: d2Fresh }), env })).json()).authenticated, false);
+
+  // Legacy non-Discord user record in KV is rejected even if a session exists
+  await kv.put('user:legacyuser', JSON.stringify({ username: 'LegacyUser', usernameKey: 'legacyuser', passwordHash: 'abc' }));
+  const legacyTokenHash = await authApi.hashSessionToken('legacy-raw-token');
+  await kv.put(`session:${legacyTokenHash}`, JSON.stringify({ usernameKey: 'legacyuser', sessionVersion: 1 }));
+  const legacyMe = await (await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie: 'sh_session=legacy-raw-token' }), env })).json();
+  assert.equal(legacyMe.authenticated, false);
 });
 
 await test('/api/souls & /api/souls/[key]: same-origin guard, sanitized public records & 1h shield 409', async () => {
@@ -582,12 +646,8 @@ await test('/api/souls & /api/souls/[key]: same-origin guard, sanitized public r
 await test('/api/daily, /api/feed, /api/leaderboard & /api/reaps: privacy, preset sins & session auth', async () => {
   const env = { SOUL_KV: new MockKV() };
 
-  // Register account to test session-verified endpoints
-  const reg = await authApi.onRequestPost({
-    request: makeReq('/api/auth', { method: 'POST', body: { action: 'register', username: 'ThreshMain', password: 'password123' } }),
-    env,
-  });
-  const cookie = extractCookie(reg);
+  // Sign in via Discord to test session-verified endpoints
+  const { cookie } = await signInWithDiscord(env, { id: '223344556677889900', username: 'ThreshMain', avatar: null });
 
   // Daily counter
   const d0 = await (await dailyApi.onRequestGet({ request: makeReq('/api/daily'), env })).json();
@@ -647,6 +707,133 @@ await test('/api/daily, /api/feed, /api/leaderboard & /api/reaps: privacy, prese
   const authReaps = await (await reapsApi.onRequestGet({ request: makeReq('/api/reaps?account=threshmain', { cookie }), env })).json();
   assert.equal(authReaps.outgoing.length, 1);
   assert.equal(authReaps.outgoing[0].targetRiotId, 'Yasuo#EUW');
+});
+
+await test('/api/auth/discord & callback: OAuth config check, state CSRF & account creation', async () => {
+  const kv = new MockKV();
+  const env = {
+    SOUL_KV: kv,
+    DISCORD_CLIENT_ID: '123456789012345678',
+    DISCORD_CLIENT_SECRET: 'test-discord-secret',
+  };
+
+  const offAuth = await (await authApi.onRequestGet({ request: makeReq('/api/auth'), env: { SOUL_KV: kv } })).json();
+  assert.equal(offAuth.discordEnabled, false);
+  const onAuth = await (await authApi.onRequestGet({ request: makeReq('/api/auth'), env })).json();
+  assert.equal(onAuth.discordEnabled, true);
+
+  const startRes = await discordAuthApi.onRequestGet({ request: makeReq('/api/auth/discord'), env });
+  assert.equal(startRes.status, 302);
+  const authLoc = new URL(startRes.headers.get('Location'));
+  assert.equal(authLoc.origin, 'https://discord.com');
+  assert.equal(authLoc.searchParams.get('scope'), 'identify');
+  const state = authLoc.searchParams.get('state');
+  const stateCookie = findCookie(startRes, 'sh_discord_state');
+  assert.ok(state && stateCookie.includes(state), 'Expected matching CSRF state cookie');
+
+  // Mismatched state rejected
+  const csrfRes = await discordCallbackApi.onRequestGet({
+    request: makeReq('/api/auth/discord/callback?code=abc&state=wrong_state', { cookie: stateCookie }),
+    env,
+  });
+  assert.equal(csrfRes.status, 302);
+  assert.ok(csrfRes.headers.get('Location').includes('auth_error=discord_invalid_state'));
+});
+
+await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (55m shield) & Chorus (15/hr cap)', async () => {
+  const env = { SOUL_KV: new MockKV() };
+  const { cookie } = await signInWithDiscord(env, { id: '334455667788990011', username: 'AchWarden', avatar: null });
+
+  // Unauthenticated claim rejected
+  const unauthAch = await achievementsApi.onRequestPost({
+    request: makeReq('/api/achievements', { method: 'POST', body: { id: 'whisper_lantern' } }),
+    env,
+  });
+  assert.equal(unauthAch.status, 401);
+
+  // Client cannot self-claim server-only encounter achievements
+  const forbiddenAch = await achievementsApi.onRequestPost({
+    request: makeReq('/api/achievements', { method: 'POST', cookie, body: { id: 'chorus_deathsinger' } }),
+    env,
+  });
+  assert.equal(forbiddenAch.status, 403);
+
+  // Whisper in the Lantern unlocks +0.1% rare chance
+  const whisperRes = await achievementsApi.onRequestPost({
+    request: makeReq('/api/achievements', { method: 'POST', cookie, body: { id: 'whisper_lantern' } }),
+    env,
+  });
+  assert.equal(whisperRes.status, 200);
+  const whisperData = await whisperRes.json();
+  assert.deepEqual(whisperData.newlyUnlocked, ['whisper_lantern']);
+  assert.equal(whisperData.user.bonuses.rareChanceBonus, 0.001);
+
+  // Force Kalista (stage1 < 0.02, stage2 first bucket < 100/300) -> unlocks Oathsworn Piercer
+  const origRandom = Math.random;
+  let seq = [0.001, 0.05];
+  Math.random = () => (seq.length ? seq.shift() : 0.99);
+  try {
+    const kalRes = await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kalistatarget%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'KalistaTarget#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: 'kalistatarget%23euw' },
+    });
+    assert.equal(kalRes.status, 200);
+    const kalData = await kalRes.json();
+    assert.equal(kalData.kalistaSaved, true);
+    assert.deepEqual(kalData.newlyUnlocked, ['oathsworn_piercer']);
+    assert.equal(kalData.bonuses.shieldReductionMs, 5 * 60 * 1000);
+
+    // Next normal reap by this account places a 55-minute Soul Shield instead of 60m
+    seq = [0.99];
+    const normalRes = await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/normaltarget%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'NormalTarget#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: 'normaltarget%23euw' },
+    });
+    assert.equal(normalRes.status, 200);
+    const normalData = await normalRes.json();
+    const shieldDurationMs = normalData.record.shieldUntil - normalData.record.reapedAt;
+    assert.equal(shieldDurationMs, 55 * 60 * 1000, 'Expected 55m Soul Shield with Oathsworn Piercer');
+
+    // Force Karthus (stage1 < 0.02, stage2 middle bucket ~0.5) -> unlocks Chorus of the Deathsinger (+1 cap -> 15/hr)
+    seq = [0.001, 0.5];
+    const karRes = await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/karthustarget%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'KarthusTarget#EUW', region: 'euw', lastRitual: 'shatter' },
+      }),
+      env,
+      params: { key: 'karthustarget%23euw' },
+    });
+    assert.equal(karRes.status, 200);
+    const karData = await karRes.json();
+    assert.equal(karData.karthusRequiem, true);
+    assert.deepEqual(karData.newlyUnlocked, ['chorus_deathsinger']);
+    assert.equal(karData.hourly.limit, 15);
+
+    // GET /api/souls?status=1 reflects 15/hr cap and all 3 active bonuses
+    const statusRes = await soulsApi.onRequestGet({
+      request: makeReq('/api/souls?status=1', { cookie }),
+      env,
+    });
+    const statusData = await statusRes.json();
+    assert.equal(statusData.hourly.limit, 15);
+    assert.equal(statusData.bonuses.rareChanceBonus, 0.001);
+    assert.equal(statusData.bonuses.shieldReductionMs, 5 * 60 * 1000);
+    assert.equal(statusData.bonuses.hourlyLimitBonus, 1);
+  } finally {
+    Math.random = origRandom;
+  }
 });
 
 // Summary

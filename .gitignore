@@ -3,6 +3,9 @@
 .vs/
 .vscode/
 
+# Local Wrangler secrets
+.dev.vars
+
 # OS files
 .DS_Store
 Thumbs.db

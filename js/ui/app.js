@@ -56,7 +56,14 @@
     var soulStore = new ns.SoulStoreService();
     var shield = new ns.SoulShieldRegistry(ns.SOUL_SHIELD, soulStore);
     var mistCanvas = new ns.MistCanvasController(document.getElementById('mist-canvas'));
-    var lantern = new ns.LanternController();
+    var profile;
+    var lantern = new ns.LanternController({
+      onEasterEgg: function () {
+        if (profile && typeof profile.unlockAchievement === 'function') {
+          profile.unlockAchievement('whisper_lantern');
+        }
+      },
+    });
     var mistFeed = new ns.MistFeedController(soulStore);
 
     var tributeModal = ns.utils.bindModal({
@@ -108,10 +115,15 @@
       }
     }
 
-    var profile = new ns.ProfileController({
+    profile = new ns.ProfileController({
       store: soulStore,
       onProfileChange: function (activeProfile) {
         if (activeProfile && activeProfile.region) setRegion(activeProfile.region);
+        shield.setAccountBonuses(activeProfile && activeProfile.bonuses);
+        if (eventsHud) {
+          eventsHud.renderHourlyQuota();
+          eventsHud.syncViegoPresence();
+        }
       },
       onReapTarget: function (target) {
         if (!target || !target.riotId || !summonerInput) return;
@@ -371,6 +383,12 @@
           eventsHud.renderHourlyQuota();
           if (!attempt.ok) {
             if (attempt.reason === 'kalista_saved') {
+              var kalList = Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length
+                ? attempt.newlyUnlocked
+                : shield.getStoreMode() !== 'remote'
+                  ? ['oathsworn_piercer']
+                  : [];
+              if (kalList.length) profile.handleUnlockedAchievements(kalList);
               var kCfg = ns.KALISTA_EVENT || {};
               var kalQuip = (kCfg.quips && kCfg.quips[Math.floor(Math.random() * kCfg.quips.length)]) || shieldQuipDeck.next();
               ns.audio.playKalistaFatesCall();
@@ -413,6 +431,15 @@
 
           var displayName = attempt.record.riotId;
           var isKarthus = Boolean(attempt.karthusRequiem);
+          var unlockedAfterReap = Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length
+            ? attempt.newlyUnlocked
+            : isKarthus && shield.getStoreMode() !== 'remote'
+              ? ['chorus_deathsinger']
+              : [];
+          if (unlockedAfterReap.length) {
+            profile.handleUnlockedAchievements(unlockedAfterReap);
+            eventsHud.renderHourlyQuota();
+          }
           var isViegoTrigger = Boolean(attempt.viegoTriggered);
           var isViegoDouble = Boolean(attempt.viegoDouble);
           var isViegoEnded = Boolean(attempt.viegoEnded);

@@ -2,8 +2,49 @@
   'use strict';
 
   var SESSION_STORAGE_KEY = 'soul_harvester_account_session_v2';
-  var LOCAL_ACCOUNTS_KEY = 'soul_harvester_local_accounts_v1';
-  var USERNAME_PATTERN = /^[a-zA-Z0-9_-]{3,18}$/;
+  var LEGACY_LOCAL_ACCOUNTS_KEY = 'soul_harvester_local_accounts_v1';
+
+  var DISCORD_ICON_SVG =
+    '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+    '<path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>' +
+    '</svg>';
+
+  var AUTH_NOTICE_MESSAGES = {
+    discord_signed_in: 'Signed in with Discord.',
+    discord_created: 'Welcome to the Sanctum! Your Discord account is ready.',
+  };
+
+  var AUTH_ERROR_MESSAGES = {
+    discord_unconfigured: 'Discord login is not configured on this deployment yet.',
+    discord_cancelled: 'Discord sign-in was cancelled.',
+    discord_invalid_state: 'Discord sign-in expired or failed verification. Please try again.',
+    discord_expired_state: 'Discord sign-in timed out. Please try again.',
+    discord_token_failed: 'Could not complete Discord sign-in right now. Please try again.',
+    discord_profile_failed: 'Could not read your Discord profile. Please try again.',
+  };
+
+  function consumeAuthRedirectBanner() {
+    if (typeof window === 'undefined' || !window.location || !window.location.search) return null;
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var notice = params.get('auth_notice');
+      var error = params.get('auth_error');
+      if (!notice && !error) return null;
+      params.delete('auth_notice');
+      params.delete('auth_error');
+      if (window.history && typeof window.history.replaceState === 'function') {
+        var qs = params.toString();
+        var nextUrl = window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || '');
+        window.history.replaceState(null, '', nextUrl);
+      }
+      if (error) {
+        return { tone: 'error', text: AUTH_ERROR_MESSAGES[error] || 'Discord authentication failed.' };
+      }
+      return { tone: 'success', text: AUTH_NOTICE_MESSAGES[notice] || 'Discord authentication complete.' };
+    } catch (_err) {
+      return null;
+    }
+  }
 
   function getInitials(name) {
     var clean = String(name || '').trim();
@@ -22,38 +63,17 @@
     }, 0);
   }
 
-  function validateUsername(raw) {
-    var clean = String(raw || '').trim();
-    if (!clean) return { ok: false, message: 'Enter a username (3\u201318 characters).' };
-    if (clean.indexOf('#') >= 0) {
-      return { ok: false, message: 'Use a Sanctum username (letters, numbers, _ or -), not a Riot ID.' };
-    }
-    if (!USERNAME_PATTERN.test(clean)) {
-      return { ok: false, message: 'Username must be 3\u201318 characters (letters, numbers, underscores, or hyphens).' };
-    }
-    return { ok: true, username: clean, usernameKey: clean.toLowerCase() };
-  }
-
-  function validatePassword(raw) {
-    var val = String(raw || '');
-    if (val.length < 6) return { ok: false, message: 'Password must be at least 6 characters.' };
-    if (val.length > 72) return { ok: false, message: 'Password must be 72 characters or fewer.' };
-    return { ok: true, password: val };
-  }
-
-  function simpleLocalHash(str) {
-    var h = 2166136261;
-    for (var i = 0; i < str.length; i++) {
-      h ^= str.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
-    return (h >>> 0).toString(16);
-  }
-
   function normalizeUser(raw) {
-    if (!raw || !raw.username) return null;
+    if (!raw || !raw.username || !raw.discordId) return null;
     var username = String(raw.username).trim();
     var usernameKey = String(raw.usernameKey || username).trim().toLowerCase();
+    var achievements = raw.achievements && typeof raw.achievements === 'object' ? Object.assign({}, raw.achievements) : {};
+    var bonuses =
+      raw.bonuses && typeof raw.bonuses === 'object'
+        ? Object.assign({}, raw.bonuses)
+        : ns.computeAchievementBonuses
+          ? ns.computeAchievementBonuses(achievements)
+          : { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0, compendium: {} };
     return {
       username: username,
       usernameKey: usernameKey,
@@ -62,6 +82,11 @@
       boundKey: raw.boundKey || null,
       boundRegion: raw.boundRegion || null,
       riotVerified: Boolean(raw.riotVerified),
+      discordId: String(raw.discordId),
+      discordUsername: raw.discordUsername || null,
+      discordAvatar: raw.discordAvatar || null,
+      achievements: achievements,
+      bonuses: bonuses,
       key: raw.boundKey || null,
       riotId: raw.boundRiotId || null,
       region: raw.boundRegion || null,
@@ -80,13 +105,18 @@
     this.navLabel = document.getElementById('profile-nav-label');
     this.navBadge = document.getElementById('profile-nav-badge');
 
+    // Clean up any legacy local password accounts from previous builds
+    ns.utils.storage.remove(LEGACY_LOCAL_ACCOUNTS_KEY);
     this.profile = normalizeUser(ns.utils.storage.getJson(SESSION_STORAGE_KEY, null));
-    this.authMode = 'login';
+    if (!this.profile) ns.utils.storage.remove(SESSION_STORAGE_KEY);
+
     this.activeTab = 'alerts';
     this.loading = false;
     this.submitting = false;
     this.historySeq = 0;
     this.authScope = 'local';
+    this.discordEnabled = false;
+    this.authBanner = consumeAuthRedirectBanner();
     this.history = { incoming: [], outgoing: [], scope: 'local' };
 
     var self = this;
@@ -100,21 +130,11 @@
     // Single delegated listener on modal body prevents listener rebinding on every re-render
     if (this.body) {
       this.body.addEventListener('click', function (e) {
-        var authModeBtn = e.target.closest ? e.target.closest('[data-auth-mode]') : null;
-        if (authModeBtn && !self.submitting) {
-          var nextMode = authModeBtn.getAttribute('data-auth-mode');
-          if (nextMode && nextMode !== self.authMode) {
-            self.authMode = nextMode;
-            self.renderSignInView();
-            setTimeout(function () {
-              var input = document.getElementById('profile-username-input');
-              if (self.isOpen() && input) input.focus();
-            }, 40);
-          }
-          return;
-        }
         var signOutBtn = e.target.closest ? e.target.closest('#profile-signout-btn') : null;
         if (signOutBtn) { self.signOut(); return; }
+
+        var revokeBtn = e.target.closest ? e.target.closest('#profile-revoke-sessions-btn') : null;
+        if (revokeBtn) { self.revokeAllSessions(revokeBtn); return; }
 
         var tabBtn = e.target.closest ? e.target.closest('[data-tab]') : null;
         if (tabBtn) {
@@ -127,24 +147,13 @@
           self.triggerBindTarget(reapBtn.getAttribute('data-reap-again'), reapBtn.getAttribute('data-region'));
         }
       });
-
-      this.body.addEventListener('input', function (e) {
-        if (e.target && e.target.closest && e.target.closest('#profile-auth-form')) {
-          var errEl = document.getElementById('profile-auth-error');
-          if (errEl) errEl.classList.add('hidden');
-        }
-      });
-
-      this.body.addEventListener('submit', function (e) {
-        if (e.target && e.target.id === 'profile-auth-form') {
-          e.preventDefault();
-          self.handleAuthFormSubmit();
-        }
-      });
     }
 
     this.syncNavButton();
-    this.restoreSession();
+    var pendingBanner = this.authBanner;
+    this.restoreSession().then(function () {
+      if (pendingBanner && !self.isOpen()) self.open();
+    });
   }
 
   ProfileController.prototype.saveProfile = function (user) {
@@ -153,15 +162,6 @@
     else ns.utils.storage.remove(SESSION_STORAGE_KEY);
     this.syncNavButton();
     if (this.callbacks.onProfileChange) this.callbacks.onProfileChange(this.profile);
-  };
-
-  ProfileController.prototype.completeAuth = function (user, scope) {
-    this.authScope = scope;
-    this.saveProfile(user);
-    this.activeTab = 'alerts';
-    this.refreshHistory();
-    this.render();
-    return { ok: true, user: this.profile };
   };
 
   ProfileController.prototype.restoreSession = function () {
@@ -178,6 +178,7 @@
         if (!res.ok) throw new Error('Auth unavailable');
         var data = res.data;
         self.authScope = data && data.scope === 'global' ? 'global' : 'local';
+        self.discordEnabled = Boolean(data && data.discordEnabled);
         if (data && data.authenticated && data.user) {
           self.saveProfile(data.user);
           self.refreshHistory();
@@ -201,7 +202,7 @@
     if (!this.profile) {
       this.navBtn.classList.remove('signed-in');
       this.navLabel.textContent = 'Sign In';
-      this.navBtn.title = 'Sign in or register a Sanctum account';
+      this.navBtn.title = 'Sign in with Discord';
       if (this.navBadge) {
         this.navBadge.classList.add('hidden');
         this.navBadge.textContent = '';
@@ -284,125 +285,140 @@
       });
   };
 
-  ProfileController.prototype.localAuth = function (action, username, password) {
-    var accounts = ns.utils.storage.getJson(LOCAL_ACCOUNTS_KEY, {});
-    if (!accounts || typeof accounts !== 'object') accounts = {};
-    var uKey = username.toLowerCase();
-    var pwHash = simpleLocalHash(uKey + '::' + password);
+  ProfileController.prototype.showAchievementToast = function (achievementId) {
+    if (typeof document === 'undefined' || !document.body) return;
+    var meta = ns.getAchievementMeta ? ns.getAchievementMeta(achievementId) : null;
+    if (!meta) return;
 
-    if (action === 'register') {
-      if (accounts[uKey]) return { ok: false, message: 'That username is already claimed locally.' };
-      var newUser = {
-        username: username,
-        usernameKey: uKey,
-        pwHash: pwHash,
-        createdAt: Date.now(),
-        boundRiotId: null,
-        boundKey: null,
-        boundRegion: null,
-        riotVerified: false,
-      };
-      accounts[uKey] = newUser;
-      ns.utils.storage.setJson(LOCAL_ACCOUNTS_KEY, accounts);
-      return this.completeAuth(newUser, 'local');
-    }
+    var host = document.getElementById('achievement-toast-host');
+    if (!host) return;
 
-    var existing = accounts[uKey];
-    if (!existing || existing.pwHash !== pwHash) return { ok: false, message: 'Invalid username or password.' };
-    return this.completeAuth(existing, 'local');
+    var toast = document.createElement('div');
+    toast.className = 'achievement-toast tier-' + meta.tier;
+    toast.innerHTML =
+      '<div class="achievement-toast-head">' +
+      '  <span class="achievement-tier-badge tier-' + ns.escapeHtml(meta.tier) + '">' + ns.escapeHtml(meta.tierLabel) + '</span>' +
+      '  <span class="achievement-toast-eyebrow">ACHIEVEMENT UNLOCKED</span>' +
+      '</div>' +
+      '<strong class="achievement-toast-title">' + ns.escapeHtml(meta.name) + '</strong>' +
+      '<span class="achievement-toast-reward">' + ns.escapeHtml(meta.bonusLabel || meta.reward) + '</span>';
+    host.appendChild(toast);
+
+    setTimeout(function () {
+      toast.classList.add('toast-out');
+      setTimeout(function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 320);
+    }, 5200);
   };
 
-  ProfileController.prototype.submitAuth = function (action, rawUsername, rawPassword, rawConfirm) {
-    var self = this;
-    var uCheck = validateUsername(rawUsername);
-    if (!uCheck.ok) return Promise.resolve({ ok: false, message: uCheck.message });
-    var pCheck = validatePassword(rawPassword);
-    if (!pCheck.ok) return Promise.resolve({ ok: false, message: pCheck.message });
-    if (action === 'register' && rawConfirm !== undefined && rawConfirm !== rawPassword) {
-      return Promise.resolve({ ok: false, message: 'Passwords do not match.' });
+  ProfileController.prototype.handleUnlockedAchievements = function (ids, updatedBonuses) {
+    if (!this.profile || !Array.isArray(ids) || !ids.length) return;
+    var nextAchievements = Object.assign({}, this.profile.achievements || {});
+    var added = [];
+    var now = Date.now();
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (!id || nextAchievements[id]) continue;
+      nextAchievements[id] = now;
+      added.push(id);
     }
+    if (!added.length) return;
 
-    if (!ns.utils.canUseRemoteHttp()) {
-      return Promise.resolve(this.localAuth(action, uCheck.username, pCheck.password));
+    var nextUser = Object.assign({}, this.profile, {
+      achievements: nextAchievements,
+      bonuses:
+        updatedBonuses && typeof updatedBonuses === 'object'
+          ? updatedBonuses
+          : ns.computeAchievementBonuses
+            ? ns.computeAchievementBonuses(nextAchievements)
+            : this.profile.bonuses,
+    });
+    this.saveProfile(nextUser);
+    if (this.isOpen()) this.render();
+    for (var j = 0; j < added.length; j++) this.showAchievementToast(added[j]);
+  };
+
+  ProfileController.prototype.unlockAchievement = function (achievementId) {
+    if (!this.profile || !achievementId) return Promise.resolve(false);
+    if (this.profile.achievements && this.profile.achievements[achievementId]) return Promise.resolve(false);
+    var self = this;
+
+    if (!ns.utils.canUseRemoteHttp() || this.authScope !== 'global') {
+      this.handleUnlockedAchievements([achievementId]);
+      return Promise.resolve(true);
     }
 
     return ns.utils
+      .fetchJsonWithTimeout(
+        '/api/achievements',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ id: achievementId }),
+          cache: 'no-store',
+        },
+        5000
+      )
+      .then(function (res) {
+        if (!res.ok || !res.data || !res.data.user) return false;
+        self.saveProfile(res.data.user);
+        if (self.isOpen()) self.render();
+        var newly = Array.isArray(res.data.newlyUnlocked) ? res.data.newlyUnlocked : [];
+        for (var i = 0; i < newly.length; i++) self.showAchievementToast(newly[i]);
+        return newly.length > 0;
+      })
+      .catch(function () {
+        return false;
+      });
+  };
+
+  ProfileController.prototype.revokeAllSessions = function (btn) {
+    if (this.submitting || !this.profile) return;
+    if (!ns.utils.canUseRemoteHttp() || this.authScope !== 'global') {
+      this.authBanner = { tone: 'error', text: 'Session management requires a live Sanctum connection.' };
+      this.render();
+      return;
+    }
+    var self = this;
+    this.submitting = true;
+    if (btn) btn.disabled = true;
+
+    ns.utils
       .fetchJsonWithTimeout(
         this.authEndpoint,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ action: action, username: uCheck.username, password: pCheck.password }),
+          body: JSON.stringify({ action: 'revoke_sessions' }),
           cache: 'no-store',
         },
         6000
       )
       .then(function (res) {
-        // Only fall back to local offline auth when KV/Functions aren't bound (503/404)
-        if (res.status === 503 || res.status === 404) {
-          return self.localAuth(action, uCheck.username, pCheck.password);
-        }
-        if (!res.ok || !res.data || !res.data.user) {
-          return {
-            ok: false,
-            message:
-              (res.data && res.data.message) ||
-              (action === 'register' ? 'Could not create account.' : 'Invalid username or password.'),
-          };
-        }
-        return self.completeAuth(res.data.user, 'global');
-      })
-      .catch(function (err) {
-        if (err && err.nonJson && (err.status === 404 || err.status === 503)) {
-          return self.localAuth(action, uCheck.username, pCheck.password);
-        }
-        return { ok: false, message: 'Could not reach the Sanctum right now. Try again in a moment.' };
-      });
-  };
-
-  ProfileController.prototype.handleAuthFormSubmit = function () {
-    if (this.submitting) return;
-    var self = this;
-    var userInput = document.getElementById('profile-username-input');
-    var userWrap = document.getElementById('profile-username-wrap');
-    var passInput = document.getElementById('profile-password-input');
-    var confirmInput = document.getElementById('profile-confirm-input');
-    var submitBtn = document.getElementById('profile-auth-submit');
-    var errEl = document.getElementById('profile-auth-error');
-
-    this.submitting = true;
-    if (submitBtn) submitBtn.disabled = true;
-
-    this.submitAuth(
-      this.authMode === 'register' ? 'register' : 'login',
-      userInput ? userInput.value : '',
-      passInput ? passInput.value : '',
-      confirmInput ? confirmInput.value : undefined
-    )
-      .then(function (res) {
         self.submitting = false;
-        if (submitBtn) submitBtn.disabled = false;
-        if (!res || !res.ok) {
-          if (errEl) {
-            errEl.textContent = (res && res.message) || 'Authentication failed.';
-            errEl.className = 'form-feedback error';
-          }
-          ns.utils.shakeElement(userWrap);
-          if (userInput) userInput.focus();
+        if (res.ok && res.data && res.data.user) {
+          self.authBanner = { tone: 'success', text: 'Signed out all other devices. Only this session remains active.' };
+          self.saveProfile(res.data.user);
+          self.render();
+          return;
         }
+        self.authBanner = { tone: 'error', text: (res.data && res.data.message) || 'Could not revoke sessions.' };
+        self.render();
       })
       .catch(function () {
         self.submitting = false;
-        if (submitBtn) submitBtn.disabled = false;
+        self.authBanner = { tone: 'error', text: 'Could not reach the Sanctum right now.' };
+        self.render();
       });
   };
 
   ProfileController.prototype.signOut = function () {
     var self = this;
+    this.authBanner = null;
     var finish = function () {
       self.saveProfile(null);
       self.history = { incoming: [], outgoing: [], scope: 'local' };
-      self.authMode = 'login';
       self.render();
     };
     if (!ns.utils.canUseRemoteHttp()) {
@@ -429,12 +445,7 @@
     this.render();
     if (this.profile) this.refreshHistory();
     this.modal.open(function () {
-      if (self.profile) {
-        if (self.closeBtn && typeof self.closeBtn.focus === 'function') self.closeBtn.focus();
-      } else {
-        var input = document.getElementById('profile-username-input');
-        if (input) input.focus();
-      }
+      if (self.closeBtn && typeof self.closeBtn.focus === 'function') self.closeBtn.focus();
     });
   };
 
@@ -487,6 +498,90 @@
       return '<div class="profile-empty"><p>Consulting the Black Mist&hellip;</p></div>';
     }
 
+    if (this.activeTab === 'achievements') {
+      var list = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS : [];
+      var unlockedMap = p.achievements || {};
+      var bonuses = p.bonuses || (ns.computeAchievementBonuses ? ns.computeAchievementBonuses(unlockedMap) : {});
+      var activePerks = [];
+      if (bonuses.rareChanceBonus > 0) activePerks.push('+0.1% Rare Encounter');
+      if (bonuses.shieldReductionMs > 0) activePerks.push('55m Soul Shield');
+      if (bonuses.hourlyLimitBonus > 0) activePerks.push('15/hr Reap Cap');
+
+      var perksHtml = activePerks.length
+        ? '<div class="active-bonuses-bar"><span class="bonuses-label">Active Bonuses</span><div class="bonuses-chips">' +
+          activePerks.map(function (b) { return '<span class="bonus-chip">' + ns.escapeHtml(b) + '</span>'; }).join('') +
+          '</div></div>'
+        : '<div class="active-bonuses-bar is-empty"><span class="bonuses-label">Active Bonuses</span><span class="muted">Unlock achievements below to earn permanent Sanctum perks.</span></div>';
+
+      var cardsHtml = list.map(function (ach) {
+        var isUnlocked = Boolean(unlockedMap[ach.id]);
+        return (
+          '<div class="achievement-card tier-' + ns.escapeHtml(ach.tier) + (isUnlocked ? ' is-unlocked' : ' is-locked') + '">' +
+          '  <div class="achievement-card-top">' +
+          '    <div class="achievement-title-row">' +
+          '      <span class="achievement-tier-badge tier-' + ns.escapeHtml(ach.tier) + '">' + ns.escapeHtml(ach.tierLabel) + '</span>' +
+          '      <strong class="achievement-name">' + ns.escapeHtml(ach.name) + '</strong>' +
+          '    </div>' +
+          '    <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Unlocked' : 'Locked') + '</span>' +
+          '  </div>' +
+          '  <p class="achievement-req">' + ns.escapeHtml(ach.requirement) + '</p>' +
+          '  <div class="achievement-reward"><strong>Reward:</strong> ' + ns.escapeHtml(ach.reward) + '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      return perksHtml + '<div class="achievement-list">' + cardsHtml + '</div>';
+    }
+
+    if (this.activeTab === 'compendium') {
+      var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
+      var achMap = p.achievements || {};
+      var champCards = champs.map(function (ch) {
+        var isUnlocked = Boolean(achMap[ch.achievementId]);
+        var reqMeta = ns.getAchievementMeta ? ns.getAchievementMeta(ch.achievementId) : null;
+        return (
+          '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
+          '  <div class="compendium-art-wrap" aria-hidden="true">' +
+          '    <img src="' + ns.escapeHtml(ch.image) + '" alt="" class="compendium-art" loading="lazy" />' +
+          '  </div>' +
+          '  <div class="compendium-info">' +
+          '    <div class="compendium-head">' +
+          '      <div><strong>' + (isUnlocked ? ns.escapeHtml(ch.name) : '???') + '</strong><span class="compendium-title">' + (isUnlocked ? ns.escapeHtml(ch.title) : 'Unseen Shadow Isles Entity') + '</span></div>' +
+          '      <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Discovered' : 'Locked') + '</span>' +
+          '    </div>' +
+          (isUnlocked
+            ? '<p class="compendium-lore">' + ns.escapeHtml(ch.lore) + '</p><p class="compendium-mechanic"><strong>' + ns.escapeHtml(ch.encounterName) + ':</strong> ' + ns.escapeHtml(ch.mechanic) + '</p>'
+            : '<p class="compendium-lore">Unlock <strong>' + ns.escapeHtml(reqMeta ? reqMeta.name : 'the corresponding achievement') + '</strong> to reveal this champion\u2019s Sanctum dossier.</p>') +
+          '  </div>' +
+          '</article>'
+        );
+      }).join('');
+      return '<div class="compendium-grid">' + champCards + '</div>';
+    }
+
+    if (this.activeTab === 'security') {
+      return (
+        '<div class="security-panel">' +
+        '  <div class="riot-bind-card discord-bind-card is-bound security-revoke-card">' +
+        '    <div class="riot-bind-info">' +
+        '      <span class="riot-bind-eyebrow discord-eyebrow">DISCORD IDENTITY</span>' +
+        '      <strong>@' + ns.escapeHtml(p.discordUsername || p.username) + '</strong>' +
+        '      <span class="riot-bind-note">Authenticated via Discord OAuth2 (identify scope only). No passwords are stored by the Sanctum.</span>' +
+        '    </div>' +
+        '    <span class="status-chip discord-chip">Verified</span>' +
+        '  </div>' +
+        '  <div class="riot-bind-card security-revoke-card">' +
+        '    <div class="riot-bind-info">' +
+        '      <span class="riot-bind-eyebrow">ACTIVE SESSIONS</span>' +
+        '      <strong>Sign Out All Other Devices</strong>' +
+        '      <span class="riot-bind-note">Invalidates every other browser session while keeping this device signed in.</span>' +
+        '    </div>' +
+        '    <button type="button" id="profile-revoke-sessions-btn" class="mini-btn">Revoke Others</button>' +
+        '  </div>' +
+        '</div>'
+      );
+    }
+
     if (this.activeTab === 'alerts') {
       if (!p.boundRiotId) {
         return (
@@ -518,41 +613,32 @@
     return '<div class="profile-event-list">' + outgoing.map(function (ev) { return self.renderEventItem(ev, true); }).join('') + '</div>';
   };
 
+  ProfileController.prototype.renderAuthBanner = function () {
+    if (!this.authBanner || !this.authBanner.text) return '';
+    var cls = this.authBanner.tone === 'error' ? 'form-feedback error auth-banner' : 'form-feedback success auth-banner';
+    return '<p class="' + cls + '" role="status">' + ns.escapeHtml(this.authBanner.text) + '</p>';
+  };
+
   ProfileController.prototype.renderSignInView = function () {
-    var isRegister = this.authMode === 'register';
+    var ctaHtml = this.discordEnabled
+      ? '<a href="/api/auth/discord" class="discord-auth-btn">' + DISCORD_ICON_SVG + '<span>Continue with Discord</span></a>'
+      : '<p class="form-feedback warn auth-banner" role="status">Discord sign-in is unavailable in offline preview or until Discord OAuth secrets are configured on Cloudflare Pages.</p>';
+
     this.body.innerHTML =
       '<div class="profile-signin-card">' +
       '  <div class="profile-signin-hero">' +
       '    <div class="profile-sigil-orb" aria-hidden="true">' +
       '      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' +
       '    </div>' +
-      '    <h4>' + (isRegister ? 'Create a Sanctum Account' : 'Sign In to the Sanctum') + '</h4>' +
-      '    <p>' +
-      (isRegister
-        ? 'Claim a Sanctum username to climb the Daily Top Reapers board and prepare your account for Riot ID binding.'
-        : 'Sign in with your Sanctum username to track your harvests on the Daily Leaderboard and check Soul Alerts.') +
-      '    </p>' +
+      '    <h4>Sign In with Discord</h4>' +
+      '    <p>One-click passwordless sign-in to unlock permanent Sanctum achievements, bonuses, Compendium entries, and Daily Leaderboard tracking.</p>' +
       '  </div>' +
-      '  <div class="profile-tabs auth-mode-tabs" role="tablist">' +
-      '    <button type="button" role="tab" class="profile-tab' + (!isRegister ? ' active' : '') + '" data-auth-mode="login" aria-selected="' + !isRegister + '"><span>Sign In</span></button>' +
-      '    <button type="button" role="tab" class="profile-tab' + (isRegister ? ' active' : '') + '" data-auth-mode="register" aria-selected="' + isRegister + '"><span>Register</span></button>' +
-      '  </div>' +
-      '  <form id="profile-auth-form" class="profile-signin-form" novalidate>' +
-      '    <div class="auth-field"><label for="profile-username-input">Sanctum Username</label><div class="input-wrap" id="profile-username-wrap"><input id="profile-username-input" type="text" maxlength="18" placeholder="e.g. MistWarden" autocomplete="username" spellcheck="false" /></div></div>' +
-      '    <div class="auth-field"><label for="profile-password-input">Password</label><div class="input-wrap" id="profile-password-wrap"><input id="profile-password-input" type="password" maxlength="72" placeholder="At least 6 characters" autocomplete="' + (isRegister ? 'new-password' : 'current-password') + '" /></div></div>' +
-      (isRegister
-        ? '<div class="auth-field"><label for="profile-confirm-input">Confirm Password</label><div class="input-wrap" id="profile-confirm-wrap"><input id="profile-confirm-input" type="password" maxlength="72" placeholder="Repeat your password" autocomplete="new-password" /></div></div>'
-        : '') +
-      '    <p id="profile-auth-error" class="form-feedback hidden" role="alert"></p>' +
-      '    <button type="submit" id="profile-auth-submit" class="btn-primary profile-submit-btn">' +
-      '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>' +
-      '      <span>' + (isRegister ? 'Create Account' : 'Enter the Sanctum') + '</span>' +
-      '    </button>' +
-      '  </form>' +
+      this.renderAuthBanner() +
+      '  <div class="discord-oauth-block">' + ctaHtml + '</div>' +
       '  <ul class="profile-perks">' +
-      '    <li><strong>Daily Leaderboard:</strong> Your Sanctum username climbs the Top 10 Harvesters board &mdash; never your Riot ID.</li>' +
-      '    <li><strong>Anonymous Soul Alerts:</strong> Once Riot API binding goes live, link your summoner to get private alerts if your soul is sealed (reapers always stay anonymous).</li>' +
-      '    <li><strong>Personal Harvest Log:</strong> Track your Reaper Rank and past rituals across sessions.</li>' +
+      '    <li><strong>Achievements &amp; Bonuses:</strong> Earn permanent perks like +0.1% rare encounter chance, 55m Soul Shields, and a 15/hr reap cap.</li>' +
+      '    <li><strong>Shadow Isles Compendium:</strong> Unlock champion dossiers as you witness rare Kalista and Karthus encounters.</li>' +
+      '    <li><strong>Zero Passwords:</strong> Uses Discord <code>identify</code> scope only &mdash; no email, no servers, and no passwords to forget.</li>' +
       '  </ul>' +
       '</div>';
   };
@@ -567,22 +653,37 @@
       ? '<div class="riot-bind-card is-bound"><div class="riot-bind-info"><span class="riot-bind-eyebrow">VERIFIED RIOT ID</span><strong>' + ns.escapeHtml(p.boundRiotId) + '</strong><span class="riot-bind-note">Private anonymous Soul Alerts are active for this account.</span></div><span class="status-chip shielded">Bound</span></div>'
       : '<div class="riot-bind-card"><div class="riot-bind-info"><span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span><strong>Bind Riot ID via Riot API</strong><span class="riot-bind-note">Coming soon &mdash; verify your summoner once our Riot API key is live to receive private alerts if your soul is sealed (reapers stay anonymous).</span></div><span class="status-chip soon">Coming Soon</span></div>';
 
+    var avatarHtml = p.discordAvatar
+      ? '<img src="' + ns.escapeHtml(p.discordAvatar) + '" alt="" class="profile-avatar-img" loading="lazy" />'
+      : ns.escapeHtml(getInitials(p.username));
+
+    var unlockedCount = Object.keys(p.achievements || {}).length;
+    var totalAch = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS.length : 3;
+    var totalComp = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS.length : 2;
+    var unlockedComp = (ns.COMPENDIUM_CHAMPIONS || []).filter(function (c) {
+      return Boolean(p.achievements && p.achievements[c.achievementId]);
+    }).length;
+
     this.body.innerHTML =
+      this.renderAuthBanner() +
       '<div class="profile-identity-banner">' +
       '  <div class="profile-id-left">' +
-      '    <div class="profile-avatar" aria-hidden="true">' + ns.escapeHtml(getInitials(p.username)) + '</div>' +
-      '    <div><div class="profile-id-row"><strong class="profile-riot-id">' + ns.escapeHtml(p.username) + '</strong></div><div class="profile-badges-row"><span class="reaper-rank-badge tier-' + ns.escapeHtml(rank.tier) + '">' + ns.escapeHtml(rank.title) + '</span></div></div>' +
+      '    <div class="profile-avatar" aria-hidden="true">' + avatarHtml + '</div>' +
+      '    <div><div class="profile-id-row"><strong class="profile-riot-id">' + ns.escapeHtml(p.username) + '</strong></div><div class="profile-badges-row"><span class="reaper-rank-badge tier-' + ns.escapeHtml(rank.tier) + '">' + ns.escapeHtml(rank.title) + '</span><span class="reaper-rank-badge tier-discord">Discord</span></div></div>' +
       '  </div>' +
       '  <div class="profile-id-actions"><button type="button" id="profile-signout-btn" class="mini-btn" title="Sign out of your Sanctum account">Sign Out</button></div>' +
       '</div>' +
       riotBindCard +
       '<div class="profile-stats-grid profile-stats-two">' +
       '  <div class="profile-stat-card"><span class="stat-label">Souls Harvested</span><strong class="stat-val">' + totalHarvestedSouls + '</strong></div>' +
-      '  <div class="profile-stat-card"><span class="stat-label">Soul Alerts</span><strong class="stat-val' + (incomingCount > 0 ? ' danger' : '') + '">' + (p.boundRiotId ? incomingCount : '&mdash;') + '</strong></div>' +
+      '  <div class="profile-stat-card"><span class="stat-label">Achievements</span><strong class="stat-val">' + unlockedCount + '/' + totalAch + '</strong></div>' +
       '</div>' +
       '<div class="profile-tabs" role="tablist">' +
-      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'alerts' ? ' active' : '') + '" data-tab="alerts" aria-selected="' + (this.activeTab === 'alerts') + '"><span>Soul Alerts</span><span class="tab-count">' + incomingCount + '</span></button>' +
-      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'outgoing' ? ' active' : '') + '" data-tab="outgoing" aria-selected="' + (this.activeTab === 'outgoing') + '"><span>My Harvests</span><span class="tab-count">' + totalHarvestedSouls + '</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'alerts' ? ' active' : '') + '" data-tab="alerts" aria-selected="' + (this.activeTab === 'alerts') + '"><span>Alerts</span><span class="tab-count">' + incomingCount + '</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'outgoing' ? ' active' : '') + '" data-tab="outgoing" aria-selected="' + (this.activeTab === 'outgoing') + '"><span>Harvests</span><span class="tab-count">' + totalHarvestedSouls + '</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'achievements' ? ' active' : '') + '" data-tab="achievements" aria-selected="' + (this.activeTab === 'achievements') + '"><span>Achievements</span><span class="tab-count">' + unlockedCount + '/' + totalAch + '</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'compendium' ? ' active' : '') + '" data-tab="compendium" aria-selected="' + (this.activeTab === 'compendium') + '"><span>Compendium</span><span class="tab-count">' + unlockedComp + '/' + totalComp + '</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'security' ? ' active' : '') + '" data-tab="security" aria-selected="' + (this.activeTab === 'security') + '"><span>Security</span></button>' +
       '</div>' +
       '<div class="profile-tab-panel">' + this.renderTabContent() + '</div>';
   };

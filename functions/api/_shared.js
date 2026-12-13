@@ -123,6 +123,10 @@ export function getClientIp(request) {
 }
 
 export function enforceSameOrigin(request) {
+  const fetchSite = (request.headers.get('Sec-Fetch-Site') || '').trim().toLowerCase();
+  if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
+    return jsonResponse({ error: 'forbidden_origin' }, 403);
+  }
   const origin = request.headers.get('Origin');
   if (!origin) return null;
   try {
@@ -187,6 +191,63 @@ export function getNextResetAt(nowMs, resetHourUtc = RESET_HOUR_UTC) {
     0
   );
   return nowMs < reset ? reset : reset + 24 * HOUR_MS;
+}
+
+export const ACHIEVEMENT_IDS = Object.freeze({
+  WHISPER_LANTERN: 'whisper_lantern',
+  OATHSWORN_PIERCER: 'oathsworn_piercer',
+  CHORUS_DEATHSINGER: 'chorus_deathsinger',
+});
+
+export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
+
+export function normalizeAchievements(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = {};
+  for (const id of VALID_ACHIEVEMENT_IDS) {
+    const val = raw[id];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      out[id] = val;
+    } else if (val === true) {
+      out[id] = Date.now();
+    }
+  }
+  return out;
+}
+
+export function computeAchievementBonuses(achievements) {
+  const map = normalizeAchievements(achievements);
+  const hasWhisper = Boolean(map[ACHIEVEMENT_IDS.WHISPER_LANTERN]);
+  const hasOathsworn = Boolean(map[ACHIEVEMENT_IDS.OATHSWORN_PIERCER]);
+  const hasChorus = Boolean(map[ACHIEVEMENT_IDS.CHORUS_DEATHSINGER]);
+  return {
+    rareChanceBonus: hasWhisper ? 0.001 : 0,
+    shieldReductionMs: hasOathsworn ? 5 * 60 * 1000 : 0,
+    hourlyLimitBonus: hasChorus ? 1 : 0,
+    compendium: {
+      kalista: hasOathsworn,
+      karthus: hasChorus,
+    },
+  };
+}
+
+export async function grantUserAchievement(kv, userRecord, achievementId, nowMs = Date.now()) {
+  if (!kv || !userRecord || !userRecord.usernameKey || !VALID_ACHIEVEMENT_IDS.has(achievementId)) {
+    return { granted: false, user: userRecord };
+  }
+  const existing = normalizeAchievements(userRecord.achievements);
+  if (existing[achievementId]) {
+    return { granted: false, user: userRecord };
+  }
+  const updated = {
+    ...userRecord,
+    achievements: {
+      ...existing,
+      [achievementId]: nowMs,
+    },
+  };
+  await kv.put(`user:${updated.usernameKey}`, JSON.stringify(updated));
+  return { granted: true, user: updated };
 }
 
 export function toPublicSoulRecord(record, defaultCooldownMs = HOUR_MS) {

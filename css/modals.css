@@ -705,29 +705,51 @@
   line-height: 1.5;
 }
 
-.auth-mode-tabs { justify-content: center; margin-bottom: 14px; }
+.auth-banner {
+  margin: 0 0 12px;
+}
 
-.profile-signin-form {
+.form-feedback.success {
+  background: rgba(45, 226, 179, 0.12);
+  border: 1px solid rgba(45, 226, 179, 0.38);
+  color: #a7f3d0;
+}
+
+.discord-oauth-block {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 16px;
-  background: rgba(5, 13, 17, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 12px;
 }
 
-.auth-field { display: flex; flex-direction: column; gap: 6px; }
-
-.auth-field label {
-  font-size: 0.78rem;
+.discord-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(114, 137, 218, 0.65);
+  background: linear-gradient(135deg, #5865f2 0%, #4752c4 100%);
+  color: #ffffff;
+  font-size: 0.92rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(88, 101, 242, 0.28);
+  transition: transform 0.15s ease, filter 0.18s ease, box-shadow 0.2s ease;
 }
 
-.profile-submit-btn { justify-content: center; width: 100%; margin-top: 4px; }
+.discord-auth-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+  box-shadow: 0 10px 28px rgba(88, 101, 242, 0.42);
+}
+
+.discord-auth-btn:focus-visible {
+  outline: 2px solid #99a6ff;
+  outline-offset: 2px;
+}
 
 .profile-perks {
   margin: 0;
@@ -771,6 +793,7 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  overflow: hidden;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.96rem;
@@ -778,6 +801,13 @@
   color: var(--accent-cyan);
   background: linear-gradient(145deg, rgba(45, 226, 179, 0.24), rgba(6, 16, 20, 0.95));
   border: 1px solid var(--border-bright);
+}
+
+.profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .profile-id-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
@@ -803,6 +833,31 @@
   background: rgba(250, 204, 21, 0.14);
   border-color: rgba(250, 204, 21, 0.42);
   color: var(--accent-gold);
+}
+
+.reaper-rank-badge.tier-discord {
+  background: rgba(88, 101, 242, 0.2);
+  border-color: rgba(114, 137, 218, 0.52);
+  color: #c7d2fe;
+}
+
+.discord-bind-card {
+  border-color: rgba(88, 101, 242, 0.36);
+}
+
+.discord-bind-card.is-bound {
+  border-color: rgba(114, 137, 218, 0.5);
+  background: linear-gradient(90deg, rgba(88, 101, 242, 0.14), rgba(11, 24, 29, 0.9) 58%);
+}
+
+.discord-eyebrow {
+  color: #a5b4fc;
+}
+
+.status-chip.discord-chip {
+  background: rgba(88, 101, 242, 0.2);
+  border: 1px solid rgba(114, 137, 218, 0.52);
+  color: #c7d2fe;
 }
 
 .riot-bind-card {
@@ -881,6 +936,261 @@
 
 .profile-empty p { margin: 0 0 6px; font-weight: 700; color: var(--text-primary); }
 .profile-empty span { font-size: 0.82rem; line-height: 1.45; }
+
+/* Achievements, Compendium & Account Security Panels */
+.active-bonuses-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 13px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(45, 226, 179, 0.08);
+  border: 1px solid rgba(45, 226, 179, 0.28);
+  font-size: 0.78rem;
+}
+
+.active-bonuses-bar.is-empty {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.bonuses-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-teal);
+}
+
+.bonuses-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bonus-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(45, 226, 179, 0.16);
+  border: 1px solid rgba(45, 226, 179, 0.42);
+  color: #ccfbf1;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.achievement-list,
+.compendium-grid,
+.security-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.achievement-card {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: rgba(10, 21, 26, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3px solid rgba(148, 163, 184, 0.4);
+}
+
+.achievement-card.is-locked { opacity: 0.78; }
+.achievement-card.tier-bronze.is-unlocked { border-left-color: #d97706; background: linear-gradient(90deg, rgba(217, 119, 6, 0.12), rgba(10, 21, 26, 0.9) 55%); }
+.achievement-card.tier-silver.is-unlocked { border-left-color: #cbd5e1; background: linear-gradient(90deg, rgba(203, 213, 225, 0.12), rgba(10, 21, 26, 0.9) 55%); }
+
+.achievement-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.achievement-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.achievement-tier-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.achievement-tier-badge.tier-bronze {
+  background: rgba(217, 119, 6, 0.22);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fcd34d;
+}
+
+.achievement-tier-badge.tier-silver {
+  background: rgba(148, 163, 184, 0.2);
+  border: 1px solid rgba(203, 213, 225, 0.52);
+  color: #e2e8f0;
+}
+
+.achievement-name {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.achievement-req {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.achievement-reward {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #a7f3d0;
+}
+
+.compendium-card {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: rgba(9, 19, 24, 0.88);
+  border: 1px solid color-mix(in srgb, var(--champ-accent, #2de2b3) 34%, transparent);
+}
+
+.compendium-card.is-locked {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.compendium-art-wrap {
+  width: 74px;
+  height: 74px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--champ-accent, #2de2b3) 26%, transparent), rgba(4, 10, 14, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.compendium-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.compendium-card.is-locked .compendium-art {
+  filter: brightness(0.14) contrast(1.4) grayscale(1);
+  opacity: 0.55;
+}
+
+.compendium-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.compendium-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.compendium-head strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  color: var(--text-primary);
+}
+
+.compendium-title {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.compendium-lore,
+.compendium-mechanic {
+  margin: 0 0 5px;
+  font-size: 0.77rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.compendium-mechanic {
+  margin-bottom: 0;
+  color: #cbd5e1;
+}
+
+.security-revoke-card {
+  margin-bottom: 0;
+}
+
+/* Floating Achievement Unlocked Toast */
+.achievement-toast-host {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.achievement-toast {
+  min-width: 260px;
+  max-width: 340px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: rgba(7, 16, 21, 0.96);
+  border: 1px solid rgba(45, 226, 179, 0.45);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 24px rgba(45, 226, 179, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: fadeUp 0.28s ease;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.achievement-toast.toast-out {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.achievement-toast-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.achievement-toast-eyebrow {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--accent-teal);
+}
+
+.achievement-toast-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  color: var(--text-primary);
+}
+
+.achievement-toast-reward {
+  font-size: 0.76rem;
+  color: #a7f3d0;
+}
 
 /* Ko-fi "Tribute to the Lantern" (Floating FAB & Modal) */
 .tribute-fab {

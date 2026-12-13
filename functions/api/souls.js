@@ -8,6 +8,7 @@ import {
   HOUR_MS,
   BASE_RITUALS,
   VALID_REGIONS,
+  ACHIEVEMENT_IDS,
   jsonResponse,
   kvUnavailableResponse,
   parseJsonBody,
@@ -17,7 +18,10 @@ import {
   sanitizeText,
   normalizeSoulKey,
   toPublicSoulRecord,
+  computeAchievementBonuses,
+  grantUserAchievement,
 } from './_shared.js';
+import { getAuthenticatedUserRecord } from './auth.js';
 
 const COOLDOWN_MS = 1 * HOUR_MS;
 const KALISTA_COOLDOWN_MS = 12 * HOUR_MS;
@@ -44,7 +48,9 @@ function isBlackMistSurgeActive(nowMs) {
 }
 
 function rollTwoStageEncounter(nowMs, opts = {}) {
-  const stage1Chance = isBlackMistSurgeActive(nowMs) ? RARE_SURGE_CHANCE : RARE_BASE_CHANCE;
+  const baseChance = isBlackMistSurgeActive(nowMs) ? RARE_SURGE_CHANCE : RARE_BASE_CHANCE;
+  const bonusChance = Number(opts.rareChanceBonus) || 0;
+  const stage1Chance = Math.min(0.5, Math.max(0, baseChance + bonusChance));
   if (Math.random() >= stage1Chance) return null;
 
   const allowViego = opts.allowViego !== false;
@@ -93,14 +99,14 @@ async function readSoulRecord(kv, key) {
   }
 }
 
-async function readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt) {
+async function readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt, hourlyLimit = HOURLY_REAP_LIMIT) {
   try {
     const raw = await kv.get(viegoKey);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || !parsed.active || parsed.hourBucket !== hourBucket) {
       return null;
     }
-    if (usedThisHour >= HOURLY_REAP_LIMIT) return null;
+    if (usedThisHour >= hourlyLimit) return null;
     return {
       active: true,
       hourBucket,
@@ -109,7 +115,7 @@ async function readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt) {
       triggeredTarget: sanitizeText(parsed.triggeredTarget, 48) || null,
       doubleProcs: Math.max(0, parseInt(parsed.doubleProcs || '0', 10) || 0),
       reapsUnderViego: Math.max(0, parseInt(parsed.reapsUnderViego || '0', 10) || 0),
-      remainingReaps: Math.max(0, HOURLY_REAP_LIMIT - usedThisHour),
+      remainingReaps: Math.max(0, hourlyLimit - usedThisHour),
     };
   } catch (_err) {
     return null;
@@ -130,7 +136,13 @@ export async function handleSoulGet(request, env, keyParam) {
     const now = Date.now();
     const hourBucket = Math.floor(now / HOUR_MS);
     const resetAt = (hourBucket + 1) * HOUR_MS;
-    const actorKey = getActorKey(request, normalizeSoulKey(url.searchParams.get('reaper')) || null);
+    const activeUser = await getAuthenticatedUserRecord(request, kv);
+    const bonuses = computeAchievementBonuses(activeUser && activeUser.achievements);
+    const hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+    const actorKey = getActorKey(
+      request,
+      (activeUser && activeUser.usernameKey) || normalizeSoulKey(url.searchParams.get('reaper')) || null
+    );
     const usedThisHour = Math.max(
       0,
       parseInt((await kv.get(`rate:hour:${hourBucket}:${actorKey}`)) || '0', 10) || 0
@@ -140,13 +152,15 @@ export async function handleSoulGet(request, env, keyParam) {
       `viego:hour:${hourBucket}:${actorKey}`,
       hourBucket,
       usedThisHour,
-      resetAt
+      resetAt,
+      hourlyLimit
     );
 
     return jsonResponse({
-      hourly: { used: usedThisHour, limit: HOURLY_REAP_LIMIT, resetAt, hourBucket },
-      viego: viegoState || inactiveViegoState(hourBucket, resetAt, Math.max(0, HOURLY_REAP_LIMIT - usedThisHour)),
+      hourly: { used: usedThisHour, limit: hourlyLimit, resetAt, hourBucket },
+      viego: viegoState || inactiveViegoState(hourBucket, resetAt, Math.max(0, hourlyLimit - usedThisHour)),
       blackMistSurge: isBlackMistSurgeActive(now),
+      bonuses,
       scope: 'global',
     });
   }
@@ -202,8 +216,13 @@ export async function handleSoulPut(request, env, keyParam) {
     }
   }
 
-  // 2. Enforce 14/hr limit & load persistent Viego state
-  const reaperKey = normalizeSoulKey(body.lastReaperKey) || null;
+  // 2. Load authenticated user bonuses, enforce hourly limit & load persistent Viego state
+  const activeUser = await getAuthenticatedUserRecord(request, kv);
+  let bonuses = computeAchievementBonuses(activeUser && activeUser.achievements);
+  let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+  const effectiveCooldownMs = Math.max(5 * 60 * 1000, COOLDOWN_MS - bonuses.shieldReductionMs);
+
+  const reaperKey = (activeUser && activeUser.usernameKey) || normalizeSoulKey(body.lastReaperKey) || null;
   const hourBucket = Math.floor(now / HOUR_MS);
   const resetAt = (hourBucket + 1) * HOUR_MS;
   const actorKey = getActorKey(request, reaperKey);
@@ -211,11 +230,11 @@ export async function handleSoulPut(request, env, keyParam) {
   const viegoKey = `viego:hour:${hourBucket}:${actorKey}`;
 
   const usedThisHour = Math.max(0, parseInt((await kv.get(rateKey)) || '0', 10) || 0);
-  if (usedThisHour >= HOURLY_REAP_LIMIT) {
+  if (usedThisHour >= hourlyLimit) {
     return jsonResponse(
       {
         error: 'hourly_limit',
-        limit: HOURLY_REAP_LIMIT,
+        limit: hourlyLimit,
         used: usedThisHour,
         resetAt,
         retryAfterMs: Math.max(1000, resetAt - now),
@@ -225,12 +244,12 @@ export async function handleSoulPut(request, env, keyParam) {
     );
   }
 
-  const activeViego = await readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt);
+  const activeViego = await readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt, hourlyLimit);
   const region = sanitizeRegion(body.region) || (existing && existing.region) || null;
   const lastCrime = sanitizeText(body.lastCrime, 160) || (existing && existing.lastCrime) || '';
   const lastRitual = sanitizeRitual(body.lastRitual);
   const nextUsed = usedThisHour + 1;
-  const remainingAfterReap = Math.max(0, HOURLY_REAP_LIMIT - nextUsed);
+  let remainingAfterReap = Math.max(0, hourlyLimit - nextUsed);
 
   let isKarthusRequiem = false;
   let isViegoTriggered = false;
@@ -238,6 +257,7 @@ export async function handleSoulPut(request, env, keyParam) {
   let isViegoEnded = false;
   let nextViegoState = null;
   let bonusSouls = 1;
+  const newlyUnlocked = [];
 
   if (activeViego) {
     isViegoDouble = Math.random() < VIEGO_DOUBLE_CHANCE;
@@ -255,7 +275,10 @@ export async function handleSoulPut(request, env, keyParam) {
       remainingReaps: remainingAfterReap,
     };
   } else {
-    const encounter = rollTwoStageEncounter(now, { allowViego: remainingAfterReap > 0 });
+    const encounter = rollTwoStageEncounter(now, {
+      allowViego: remainingAfterReap > 0,
+      rareChanceBonus: bonuses.rareChanceBonus,
+    });
 
     if (encounter === 'kalista') {
       const kalistaRecord = {
@@ -276,12 +299,22 @@ export async function handleSoulPut(request, env, keyParam) {
       };
       await kv.put(`soul:${key}`, JSON.stringify(kalistaRecord), { expirationTtl: SOUL_TTL_SECONDS });
 
+      if (activeUser) {
+        const grant = await grantUserAchievement(kv, activeUser, ACHIEVEMENT_IDS.OATHSWORN_PIERCER, now);
+        if (grant.granted) {
+          newlyUnlocked.push(ACHIEVEMENT_IDS.OATHSWORN_PIERCER);
+          bonuses = computeAchievementBonuses(grant.user.achievements);
+        }
+      }
+
       return jsonResponse({
         ok: true,
         kalistaSaved: true,
+        newlyUnlocked,
+        bonuses,
         record: toPublicSoulRecord(kalistaRecord, COOLDOWN_MS),
-        hourly: { used: usedThisHour, limit: HOURLY_REAP_LIMIT, resetAt },
-        viego: inactiveViegoState(hourBucket, resetAt, Math.max(0, HOURLY_REAP_LIMIT - usedThisHour)),
+        hourly: { used: usedThisHour, limit: hourlyLimit, resetAt },
+        viego: inactiveViegoState(hourBucket, resetAt, Math.max(0, hourlyLimit - usedThisHour)),
         scope: 'global',
       });
     }
@@ -289,6 +322,15 @@ export async function handleSoulPut(request, env, keyParam) {
     if (encounter === 'karthus') {
       isKarthusRequiem = true;
       bonusSouls = KARTHUS_BONUS_SOULS;
+      if (activeUser) {
+        const grant = await grantUserAchievement(kv, activeUser, ACHIEVEMENT_IDS.CHORUS_DEATHSINGER, now);
+        if (grant.granted) {
+          newlyUnlocked.push(ACHIEVEMENT_IDS.CHORUS_DEATHSINGER);
+          bonuses = computeAchievementBonuses(grant.user.achievements);
+          hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+          remainingAfterReap = Math.max(0, hourlyLimit - nextUsed);
+        }
+      }
     } else if (encounter === 'viego') {
       isViegoTriggered = true;
       nextViegoState = {
@@ -316,7 +358,7 @@ export async function handleSoulPut(request, env, keyParam) {
     riotId,
     region,
     reapedAt: now,
-    shieldUntil: now + COOLDOWN_MS,
+    shieldUntil: now + effectiveCooldownMs,
     shieldType: 'standard',
     protectedBy: null,
     protectedAt: null,
@@ -352,8 +394,10 @@ export async function handleSoulPut(request, env, keyParam) {
     viegoEnded: isViegoEnded,
     viego: nextViegoState || inactiveViegoState(hourBucket, resetAt, remainingAfterReap),
     bonusSouls,
-    record: toPublicSoulRecord(record, COOLDOWN_MS),
-    hourly: { used: nextUsed, limit: HOURLY_REAP_LIMIT, resetAt },
+    newlyUnlocked,
+    bonuses,
+    record: toPublicSoulRecord(record, effectiveCooldownMs),
+    hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
     scope: 'global',
   });
 }
