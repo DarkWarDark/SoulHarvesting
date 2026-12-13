@@ -385,12 +385,68 @@
     'Self-harvesting is forbidden in the Sanctum. Unclench your jaw and let the grey screen fade.',
   ];
 
-  // Rare 1% boss intervention: Kalista's Fate's Call prevents reaping and grants 12h protection
+  // Scalable Two-Stage Rare Encounter Pool:
+  // Stage 1: fixed total rare chance (2% normally, 5% during 00:00-03:00 UTC Black Mist Surge)
+  // Stage 2: weighted champion pool (add new Shadow Isles champions without inflating Stage 1)
+  ns.ENCOUNTER_POOL = {
+    baseChance: 0.02,
+    surgeChance: 0.05,
+    surgeStartHourUtc: 0,
+    surgeEndHourUtc: 3,
+    champions: [
+      { id: 'kalista', weight: 100 },
+      { id: 'karthus', weight: 100 },
+      { id: 'viego', weight: 100 },
+    ],
+  };
+
+  ns.isBlackMistSurgeActive = function isBlackMistSurgeActive(nowMs) {
+    var pool = ns.ENCOUNTER_POOL || {};
+    var start = typeof pool.surgeStartHourUtc === 'number' ? pool.surgeStartHourUtc : 0;
+    var end = typeof pool.surgeEndHourUtc === 'number' ? pool.surgeEndHourUtc : 3;
+    var hour = new Date(typeof nowMs === 'number' ? nowMs : Date.now()).getUTCHours();
+    return hour >= start && hour < end;
+  };
+
+  ns.rollTwoStageEncounter = function rollTwoStageEncounter(opts) {
+    var cfg = opts || {};
+    var pool = ns.ENCOUNTER_POOL || { baseChance: 0.02, surgeChance: 0.05, champions: [] };
+    var nowMs = typeof cfg.nowMs === 'number' ? cfg.nowMs : Date.now();
+    var surge = typeof cfg.isSurge === 'boolean' ? cfg.isSurge : ns.isBlackMistSurgeActive(nowMs);
+    var stage1Chance = surge ? (pool.surgeChance || 0.05) : (pool.baseChance || 0.02);
+
+    if (!cfg.skipStage1 && Math.random() >= stage1Chance) {
+      return null;
+    }
+
+    var allowViego = cfg.allowViego !== false;
+    var list = (pool.champions || []).filter(function (entry) {
+      if (!entry || !(entry.weight > 0)) return false;
+      if (entry.id === 'viego' && !allowViego) return false;
+      return true;
+    });
+    if (!list.length) return null;
+
+    var totalWeight = 0;
+    for (var i = 0; i < list.length; i++) {
+      totalWeight += list[i].weight;
+    }
+    if (totalWeight <= 0) return null;
+
+    var roll = Math.random() * totalWeight;
+    for (var j = 0; j < list.length; j++) {
+      roll -= list[j].weight;
+      if (roll < 0) return list[j].id;
+    }
+    return list[list.length - 1].id;
+  };
+
+  // Rare boss intervention: Kalista's Fate's Call prevents reaping and grants 12h protection
   ns.KALISTA_EVENT = {
     chance: 0.01,
     protectionHours: 12,
     accent: '#17c3d1',
-    durationMs: 2800,
+    durationMs: 3900,
     headline: 'Reaping prevented by Kalista',
     quips: [
       'The Black Spear answers its oath. Kalista yanked this spirit out of the lantern into spectral safety.',
@@ -399,14 +455,14 @@
     ],
   };
 
-  // Rare 1% boss intervention: Karthus's Requiem detonates for a Multiple Harvest (+3 Souls)
+  // Rare boss intervention: Karthus's Requiem detonates for a Multiple Harvest (+3 Souls)
   ns.KARTHUS_EVENT = {
     chance: 0.01,
     bonusSouls: 3,
     accent: '#16804a',
-    durationMs: 4600,
+    durationMs: 5200,
     headline: 'MARKED BY REQUIEM',
-    verdict: 'REQUIEM DETONATED \u00B7 +3 SOULS',
+    verdict: 'REQUIEM DETONATED +3 SOULS',
     ritualNotes: [
       'The Deathsinger channels Requiem across the Shadow Isles...',
       'A pillar of death-green light locks onto their soul...',
@@ -416,6 +472,36 @@
       'The Deathsinger answered your tilt with a triple harvest (+3 Souls). Breathe easy.',
       'Requiem echoed across every lane. +3 Souls sealed into your lantern — queue fresh.',
       'Not even a Stopwatch could save them from Karthus. Take a slow breath and enjoy the silence.',
+    ],
+  };
+
+  // Rare boss intervention: Viego's Sovereign's Domination — persistent Ruined King Mode until 14/14 or hour reset
+  ns.VIEGO_EVENT = {
+    doubleChance: 0.1,
+    accent: '#0d6b54',
+    accentDeep: '#020709',
+    accentGlow: '#2fa889',
+    durationMs: 6350,
+    explosionDelayMs: 1850,
+    headline: 'SOVEREIGN\u2019S DOMINATION',
+    verdict: 'POSSESSED BY THE RUINED KING',
+    echoBadge: 'RUINED ECHO \u2014 +2 SOULS DOUBLE HARVEST',
+    signature: '\u2014 Viego, The Ruined King',
+    echoQuotes: [
+      'One soul was never enough. Twice claimed in the name of the Ruined King.',
+      'The Black Mist takes what it is owed \u2014 and claims a second echo for the crown.',
+      'Your tilt feeds the Ruination. Two souls sealed beneath my sovereign blade.',
+      'All belongs to the Mist. Keep this double harvest with my regards.',
+    ],
+    ritualNotes: [
+      'Black Mist threads streak inward from every edge of the Sanctum...',
+      'The Harrowing converges into the center before detonating in Ruination...',
+      'Sovereign\u2019s Domination awakens \u2014 10% Double Souls (+2) until 14/14...',
+    ],
+    calmQuotes: [
+      'The Ruined King now rules your Sanctum. Every remaining harvest this hour has a 10% chance to count double (+2 Souls).',
+      'Sovereign\u2019s Domination endures until 14/14 or the hour resets. No other champion dares intervene while Viego reigns.',
+      'All bows before the Black Mist. Breathe easy \u2014 Viego\u2019s Ruined Echo empowers your remaining hourly reaps.',
     ],
   };
 
@@ -505,6 +591,14 @@
         return (
           '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
           '<path d="M12 2v20"/><path d="M5 12h14"/><circle cx="12" cy="12" r="5"/>' +
+          '</svg>'
+        );
+      case 'viego_domination':
+      case 'viego_echo':
+        return (
+          '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M12 3l2.2 6.8L20 6l-2.6 10.5H6.6L4 6l5.8 3.8L12 3z"/>' +
+          '<path d="M6.5 20h11"/>' +
           '</svg>'
         );
       default:

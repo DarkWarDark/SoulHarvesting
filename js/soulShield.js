@@ -13,6 +13,7 @@
 
   var LEGACY_COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
   var HOURLY_QUOTA_KEY = 'soul_harvester_hourly_limit_v1';
+  var VIEGO_STATE_KEY = 'soul_harvester_viego_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
   var LIMITS = {
@@ -163,12 +164,22 @@
     return { ok: true, retryAfterMs: 0 };
   };
 
+  function isLocalDevHost() {
+    if (typeof window === 'undefined' || !window.location) return false;
+    var proto = window.location.protocol;
+    var host = String(window.location.hostname || '').toLowerCase();
+    return proto === 'file:' || host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  }
+
   function SoulShieldRegistry(config, store) {
     this.config = config || ns.SOUL_SHIELD || {};
     this.cooldownMs = (this.config.cooldownHours || 1) * HOUR_MS;
-    this.hourlyLimit = Math.max(1, Number(this.config.hourlyReapLimit) || 14);
+    this.isLocalDev = isLocalDevHost();
+    this.hourlyLimit = this.isLocalDev ? 1000 : Math.max(1, Number(this.config.hourlyReapLimit) || 14);
     this.store = store || new ns.SoulStoreService();
-    this.reapLimiter = new RateLimiter(LIMITS.reapMinGapMs, LIMITS.reapWindowMs, LIMITS.reapMaxPerWindow);
+    this.reapLimiter = this.isLocalDev
+      ? new RateLimiter(400, LIMITS.reapWindowMs, 1000)
+      : new RateLimiter(LIMITS.reapMinGapMs, LIMITS.reapWindowMs, LIMITS.reapMaxPerWindow);
     this.searchLimiter = new RateLimiter(LIMITS.searchMinGapMs, LIMITS.searchWindowMs, LIMITS.searchMaxPerWindow);
     this.inFlight = {};
     this.dropLegacySettings();
@@ -235,6 +246,83 @@
     } catch (_err) {
       // ignore
     }
+  };
+
+  SoulShieldRegistry.prototype.getViegoState = function (nowMs) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var hourly = this.getHourlyQuotaStatus(ts);
+    var inactive = {
+      active: false,
+      hourBucket: hourly.hourBucket,
+      resetAt: hourly.resetAt,
+      triggeredAt: null,
+      triggeredTarget: null,
+      doubleProcs: 0,
+      reapsUnderViego: 0,
+      remainingReaps: hourly.remaining,
+    };
+
+    if (hourly.used >= hourly.limit) {
+      return inactive;
+    }
+
+    try {
+      var raw = localStorage.getItem(VIEGO_STATE_KEY);
+      if (!raw) return inactive;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.active || parsed.hourBucket !== hourly.hourBucket) {
+        return inactive;
+      }
+      return {
+        active: true,
+        hourBucket: hourly.hourBucket,
+        resetAt: hourly.resetAt,
+        triggeredAt: typeof parsed.triggeredAt === 'number' ? parsed.triggeredAt : ts,
+        triggeredTarget: parsed.triggeredTarget || null,
+        doubleProcs: Math.max(0, Number(parsed.doubleProcs) || 0),
+        reapsUnderViego: Math.max(0, Number(parsed.reapsUnderViego) || 0),
+        remainingReaps: hourly.remaining,
+      };
+    } catch (_err) {
+      return inactive;
+    }
+  };
+
+  SoulShieldRegistry.prototype.saveViegoState = function (viegoState) {
+    try {
+      if (!viegoState || !viegoState.active) {
+        localStorage.removeItem(VIEGO_STATE_KEY);
+        return;
+      }
+      localStorage.setItem(VIEGO_STATE_KEY, JSON.stringify(viegoState));
+    } catch (_err) {
+      // ignore
+    }
+  };
+
+  SoulShieldRegistry.prototype.clearViegoState = function () {
+    try {
+      localStorage.removeItem(VIEGO_STATE_KEY);
+    } catch (_err) {
+      // ignore
+    }
+  };
+
+  SoulShieldRegistry.prototype.syncActorStatusFromServer = function (statusData) {
+    if (!statusData || typeof statusData !== 'object') {
+      return this.getViegoState();
+    }
+    if (statusData.hourly && typeof statusData.hourly.used === 'number') {
+      this.syncHourlyQuotaFromServer(statusData.hourly.used, statusData.hourly.resetAt);
+    }
+    if (statusData.viego && typeof statusData.viego === 'object') {
+      if (statusData.viego.active) {
+        this.saveViegoState(statusData.viego);
+      } else {
+        this.clearViegoState();
+      }
+    }
+    return this.getViegoState();
   };
 
   SoulShieldRegistry.prototype.dropLegacySettings = function () {
@@ -400,24 +488,82 @@
         }
 
         var now = Date.now();
-        var kalistaCfg = ns.KALISTA_EVENT || { chance: 0.01, protectionHours: 12 };
-        var karthusCfg = ns.KARTHUS_EVENT || { chance: 0.01, bonusSouls: 3 };
+        var kalistaCfg = ns.KALISTA_EVENT || { protectionHours: 12 };
+        var karthusCfg = ns.KARTHUS_EVENT || { bonusSouls: 3 };
+        var viegoCfg = ns.VIEGO_EVENT || { doubleChance: 0.1 };
         var isOfflineMode = self.getStoreMode() !== 'remote';
         var forceKalista = Boolean(ns._forceNextKalista);
         var forceKarthus = Boolean(ns._forceNextKarthus);
+        var forceViego = Boolean(ns._forceNextViego);
+        var forceViegoDouble = Boolean(ns._forceNextViegoDouble);
         if (forceKalista) ns._forceNextKalista = false;
         if (forceKarthus) ns._forceNextKarthus = false;
+        if (forceViego) ns._forceNextViego = false;
+        if (forceViegoDouble) ns._forceNextViegoDouble = false;
 
-        // Mutually exclusive exact 1% partitioned RNG roll:
-        // [0.00, 0.01) Kalista Fate's Call | [0.01, 0.02) Karthus Requiem | [0.02, 1.00) Normal
-        var offlineRoll = Math.random();
-        var kalistaChance = kalistaCfg.chance || 0.01;
-        var karthusChance = karthusCfg.chance || 0.01;
-        var offlineKalistaRoll = isOfflineMode && (forceKalista || (!forceKarthus && offlineRoll < kalistaChance));
-        var offlineKarthusRoll =
-          isOfflineMode &&
-          !offlineKalistaRoll &&
-          (forceKarthus || (offlineRoll >= kalistaChance && offlineRoll < kalistaChance + karthusChance));
+        var activeViego = isOfflineMode ? self.getViegoState(now) : { active: false };
+        var remainingAfterReap = Math.max(0, hourly.limit - (hourly.used + 1));
+
+        var offlineKalistaRoll = false;
+        var offlineKarthusRoll = false;
+        var offlineViegoTrigger = false;
+        var offlineViegoDouble = false;
+        var offlineViegoEnded = false;
+        var offlineNextViego = null;
+
+        if (isOfflineMode) {
+          if (activeViego.active && !forceKalista && !forceKarthus) {
+            // Exclusive Event Lock: no other champion can intervene while Viego reigns
+            offlineViegoDouble = forceViegoDouble || Math.random() < (viegoCfg.doubleChance || 0.1);
+            var stillActive = remainingAfterReap > 0;
+            offlineViegoEnded = !stillActive;
+            offlineNextViego = {
+              active: stillActive,
+              hourBucket: hourly.hourBucket,
+              resetAt: hourly.resetAt,
+              triggeredAt: activeViego.triggeredAt,
+              triggeredTarget: activeViego.triggeredTarget,
+              doubleProcs: activeViego.doubleProcs + (offlineViegoDouble ? 1 : 0),
+              reapsUnderViego: activeViego.reapsUnderViego + 1,
+              remainingReaps: remainingAfterReap,
+            };
+          } else {
+            // Scalable Two-Stage Weighted Encounter Roll (2% normal, 5% during Black Mist Surge)
+            var encounter = null;
+            if (forceKalista) {
+              encounter = 'kalista';
+            } else if (forceKarthus) {
+              encounter = 'karthus';
+            } else if (forceViego) {
+              encounter = 'viego';
+            } else if (typeof ns.rollTwoStageEncounter === 'function') {
+              encounter = ns.rollTwoStageEncounter({
+                nowMs: now,
+                allowViego: remainingAfterReap > 0,
+              });
+            }
+
+            if (encounter === 'kalista') {
+              offlineKalistaRoll = true;
+            } else if (encounter === 'karthus') {
+              offlineKarthusRoll = true;
+            } else if (encounter === 'viego') {
+              offlineViegoTrigger = true;
+              var canPersist = remainingAfterReap > 0;
+              offlineViegoEnded = !canPersist;
+              offlineNextViego = {
+                active: canPersist,
+                hourBucket: hourly.hourBucket,
+                resetAt: hourly.resetAt,
+                triggeredAt: now,
+                triggeredTarget: id.display,
+                doubleProcs: 0,
+                reapsUnderViego: 0,
+                remainingReaps: remainingAfterReap,
+              };
+            }
+          }
+        }
 
         var payload;
         if (offlineKalistaRoll) {
@@ -440,7 +586,16 @@
             lastReaperRegion: existing ? existing.lastReaperRegion || null : null,
           };
         } else {
-          var bonusSouls = offlineKarthusRoll ? karthusCfg.bonusSouls || 3 : 1;
+          var bonusSouls = offlineKarthusRoll
+            ? karthusCfg.bonusSouls || 3
+            : offlineViegoDouble
+              ? 2
+              : 1;
+          var resolvedRitual = offlineKarthusRoll
+            ? 'karthus_requiem'
+            : offlineViegoTrigger
+              ? 'viego_domination'
+              : safeRitualId;
           payload = {
             key: id.key,
             riotId: id.display,
@@ -451,10 +606,15 @@
             protectedBy: null,
             protectedAt: null,
             karthusRequiem: offlineKarthusRoll,
+            viegoTriggered: offlineViegoTrigger,
+            viegoActive: Boolean(offlineNextViego && offlineNextViego.active),
+            viegoDouble: offlineViegoDouble,
+            viegoEnded: offlineViegoEnded,
+            viego: offlineNextViego,
             bonusSouls: bonusSouls,
             reapCount: (existing ? existing.reapCount || 0 : 0) + bonusSouls,
             lastCrime: safeCrime || (existing ? existing.lastCrime || '' : ''),
-            lastRitual: offlineKarthusRoll ? 'karthus_requiem' : safeRitualId,
+            lastRitual: resolvedRitual,
             lastReaperKey: safeReaperKey,
             lastReaperRiotId: safeReaperRiotId,
             lastReaperRegion: safeReaperRegion,
@@ -473,12 +633,39 @@
                 hourly: hourly,
               };
             }
-            var nextHourly = self.recordHourlyReap(now);
+            var nextHourly;
+            if (saved && saved.hourly && typeof saved.hourly.used === 'number') {
+              self.syncHourlyQuotaFromServer(saved.hourly.used, saved.hourly.resetAt);
+              nextHourly = self.getHourlyQuotaStatus(now);
+            } else {
+              nextHourly = self.recordHourlyReap(now);
+            }
+            if (saved && saved.viego && typeof saved.viego === 'object') {
+              if (saved.viego.active) {
+                self.saveViegoState(saved.viego);
+              } else {
+                self.clearViegoState();
+              }
+            }
             var isKarthus = Boolean(saved && saved.karthusRequiem);
+            var isViegoTrigger = Boolean(saved && saved.viegoTriggered);
+            var isViegoDouble = Boolean(saved && saved.viegoDouble);
+            var isViegoEnded = Boolean(saved && saved.viegoEnded);
+            var currentViego = self.getViegoState(now);
+            var finalBonus = isKarthus
+              ? Number(saved.bonusSouls) || 3
+              : isViegoDouble
+                ? 2
+                : Number(saved && saved.bonusSouls) || 1;
             return {
               ok: true,
               karthusRequiem: isKarthus,
-              bonusSouls: isKarthus ? Number(saved.bonusSouls) || 3 : 1,
+              viegoTriggered: isViegoTrigger,
+              viegoActive: currentViego.active,
+              viegoDouble: isViegoDouble,
+              viegoEnded: isViegoEnded,
+              viego: currentViego,
+              bonusSouls: finalBonus,
               record: saved,
               status: self.buildStatus(id, saved),
               hourly: nextHourly,
@@ -560,6 +747,7 @@
     return line.replace(/\s+/g, ' ').trim();
   }
 
+  ns.isLocalDevHost = isLocalDevHost;
   ns.cleanLeagueChatPaste = cleanLeagueChatPaste;
   ns.normalizeRiotId = normalizeRiotId;
   ns.validateRiotId = validateRiotId;

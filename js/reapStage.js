@@ -28,6 +28,7 @@
     this.overlay = document.getElementById('reap-overlay');
     this.backdrop = document.getElementById('reap-backdrop');
     this.card = document.getElementById('reap-stage-card');
+    this.doubleCrownEl = document.getElementById('viego-double-crown');
     this.callbacks = callbacks || {};
     this.phase = 'idle';
     this.timerId = null;
@@ -57,6 +58,18 @@
     return this.phase === 'calm' || this.phase === 'shielded' || this.phase === 'self_reap';
   };
 
+  ReapStageController.prototype.syncDoubleCrown = function (show) {
+    if (!this.doubleCrownEl) return;
+    if (show) {
+      this.doubleCrownEl.classList.remove('hidden', 'crown-placed');
+      void this.doubleCrownEl.offsetWidth;
+      this.doubleCrownEl.classList.add('crown-placed');
+    } else {
+      this.doubleCrownEl.classList.remove('crown-placed');
+      this.doubleCrownEl.classList.add('hidden');
+    }
+  };
+
   ReapStageController.prototype.clearCountdown = function () {
     if (this.countdownId) {
       clearInterval(this.countdownId);
@@ -79,6 +92,7 @@
     this.currentReap = null;
     this.currentShield = shieldData;
     this.phase = 'shielded';
+    this.syncDoubleCrown(false);
     this.renderShielded();
     this.overlay.classList.remove('hidden');
 
@@ -103,6 +117,7 @@
     this.currentReap = null;
     this.currentShield = null;
     this.phase = 'self_reap';
+    this.syncDoubleCrown(false);
 
     var self = this;
     var safeName = ns.escapeHtml((data && data.riotId) || 'Your Own Soul');
@@ -195,10 +210,10 @@
 
     var karthusCfg = ns.KARTHUS_EVENT || {
       accent: '#16804a',
-      durationMs: 4600,
+      durationMs: 5200,
       bonusSouls: 3,
       headline: 'MARKED BY REQUIEM',
-      verdict: 'REQUIEM DETONATED \u00B7 +3 SOULS',
+      verdict: 'REQUIEM DETONATED +3 SOULS',
       ritualNotes: ['The Deathsinger channels Requiem across the Shadow Isles...'],
       calmQuotes: ['The Deathsinger answered your tilt with a triple harvest (+3 Souls).'],
     };
@@ -213,9 +228,9 @@
       name: 'Requiem',
       shortLabel: 'Requiem',
       accent: karthusCfg.accent || '#16804a',
-      verdict: karthusCfg.verdict || 'REQUIEM DETONATED \u00B7 +3 SOULS',
+      verdict: karthusCfg.verdict || 'REQUIEM DETONATED +3 SOULS',
       calmQuote: pickedCalm,
-      durationMs: karthusCfg.durationMs || 4600,
+      durationMs: karthusCfg.durationMs || 5200,
     };
 
     this.currentShield = null;
@@ -227,6 +242,7 @@
       karthusBonusSouls: reapData.bonusSouls || karthusCfg.bonusSouls || 3,
     });
     this.phase = 'karthus_requiem';
+    this.syncDoubleCrown(false);
 
     var safeName = ns.escapeHtml(reapData.targetName);
     var safeOffense = reapData.offense ? ns.escapeHtml(reapData.offense) : '';
@@ -246,10 +262,10 @@
       '<div class="fx-layer fx-karthus-stage" aria-hidden="true">' +
       '  <div class="karthus-beam-core"></div>' +
       '  <div class="karthus-detonation-ring"></div>' +
-      '  <div class="karthus-requiem-banner">MARKED BY REQUIEM &middot; +3 SOULS</div>' +
+      '  <div class="karthus-requiem-banner">MARKED BY REQUIEM +3 SOULS</div>' +
       '</div>' +
       '<div class="reap-target-plate">' +
-      '  <div class="plate-eyebrow">' + requiemIcon + '<span>RARE ENCOUNTER &middot; KARTHUS</span></div>' +
+      '  <div class="plate-eyebrow">' + requiemIcon + '<span>RARE ENCOUNTER — KARTHUS</span></div>' +
       '  <div class="plate-name-wrap">' +
       '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
       '  </div>' +
@@ -272,18 +288,155 @@
     });
 
     var durationMs = karthusRitual.durationMs;
-    this.karthusFadeTimerId = setTimeout(function () {
-      self.karthusFadeTimerId = null;
-      if (self.overlay) {
-        self.overlay.classList.remove('karthus-apparition-active');
-        self.overlay.classList.add('karthus-apparition-fade');
-      }
-    }, Math.max(2450, durationMs - 1850));
-
     this.timerId = setTimeout(function () {
       self.timerId = null;
       if (self.phase === 'karthus_requiem') {
         self.phase = 'calm';
+        self.render();
+      }
+    }, durationMs);
+  };
+
+  /**
+   * Rare Boss Encounter: Viego's Sovereign's Domination sweeps the Sanctum in black-emerald
+   * Ruination mist, possesses the target's soul, and activates persistent Ruined King Mode
+   * (10% Double Souls + Exclusive Event Lock) until 14/14 or the clock hour resets.
+   */
+  ReapStageController.prototype.startViegoDomination = function (reapData) {
+    var self = this;
+    if (this.timerId) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
+    }
+    this.clearKalistaTimers();
+    this.clearCountdown();
+
+    var viegoCfg = ns.VIEGO_EVENT || {
+      accent: '#0d6b54',
+      durationMs: 6350,
+      explosionDelayMs: 1850,
+      headline: 'SOVEREIGN\u2019S DOMINATION',
+      verdict: 'POSSESSED BY THE RUINED KING',
+      ritualNotes: ['Waves of Black Mist surge inward from every edge of the Sanctum...'],
+      calmQuotes: ['The Ruined King now rules your Sanctum until 14/14 or the hour resets.'],
+    };
+
+    var notes = viegoCfg.ritualNotes || [];
+    var calms = viegoCfg.calmQuotes || [];
+    var pickedNote = notes[Math.floor(Math.random() * notes.length)] || 'Waves of Black Mist surge inward from all sides...';
+    var pickedCalm = calms[Math.floor(Math.random() * calms.length)] || 'Ruined King Mode is now active.';
+
+    var viegoRitual = {
+      id: 'viego_domination',
+      name: 'Sovereign\u2019s Domination',
+      shortLabel: 'Ruination',
+      accent: viegoCfg.accent || '#0d6b54',
+      verdict: viegoCfg.verdict || 'POSSESSED BY THE RUINED KING',
+      calmQuote: pickedCalm,
+      durationMs: viegoCfg.durationMs || 6350,
+    };
+
+    this.currentShield = null;
+    this.currentReap = Object.assign({}, reapData, {
+      ritual: viegoRitual,
+      ritualNote: pickedNote,
+      verdict: viegoRitual.verdict,
+      calmQuote: pickedCalm,
+      viegoTriggered: true,
+    });
+    this.phase = 'viego_domination';
+    this.syncDoubleCrown(false);
+
+    var safeName = ns.escapeHtml(reapData.targetName);
+    var safeOffense = reapData.offense ? ns.escapeHtml(reapData.offense) : '';
+    var crimeHtml = safeOffense ? '<div class="plate-offense">Crime: ' + safeOffense + '</div>' : '';
+    var crownIcon = ns.getRitualIconSvg ? ns.getRitualIconSvg('viego_domination', 20) : '';
+
+    this.overlay.className = 'reap-overlay ritual-viego_domination phase-ritual';
+    this.overlay.style.setProperty('--ritual-accent', viegoRitual.accent);
+    this.overlay.setAttribute('aria-label', "Viego's Sovereign's Domination claims the Sanctum");
+    this.card.className = 'reap-stage-card stage-impact-viego';
+
+    this.card.innerHTML =
+      '<div class="fx-layer fx-viego-stage" aria-hidden="true">' +
+      '  <div class="viego-card-blast-flash"></div>' +
+      '  <svg class="fx-svg" viewBox="0 0 600 360">' +
+      '    <defs>' +
+      '      <linearGradient id="viegoCrownGrad" x1="50%" y1="0%" x2="50%" y2="100%">' +
+      '        <stop offset="0%" stop-color="#9be8d2"/>' +
+      '        <stop offset="48%" stop-color="#117a60"/>' +
+      '        <stop offset="100%" stop-color="#041918"/>' +
+      '      </linearGradient>' +
+      '      <radialGradient id="viegoPossessGlow" cx="50%" cy="50%" r="50%">' +
+      '        <stop offset="0%" stop-color="#72d9bc" stop-opacity="0.72"/>' +
+      '        <stop offset="40%" stop-color="#0d6b54" stop-opacity="0.38"/>' +
+      '        <stop offset="76%" stop-color="#041819" stop-opacity="0.22"/>' +
+      '        <stop offset="100%" stop-color="#010406" stop-opacity="0"/>' +
+      '      </radialGradient>' +
+      '      <linearGradient id="viegoCardThreadL" x1="0%" y1="50%" x2="100%" y2="50%">' +
+      '        <stop offset="0%" stop-color="#062822" stop-opacity="0"/>' +
+      '        <stop offset="55%" stop-color="#117a60" stop-opacity="0.88"/>' +
+      '        <stop offset="100%" stop-color="#6be8c4" stop-opacity="0.95"/>' +
+      '      </linearGradient>' +
+      '      <linearGradient id="viegoCardThreadR" x1="100%" y1="50%" x2="0%" y2="50%">' +
+      '        <stop offset="0%" stop-color="#062822" stop-opacity="0"/>' +
+      '        <stop offset="55%" stop-color="#117a60" stop-opacity="0.88"/>' +
+      '        <stop offset="100%" stop-color="#6be8c4" stop-opacity="0.95"/>' +
+      '      </linearGradient>' +
+      '    </defs>' +
+      '    <!-- Sleek dark Black Mist threads converging into the center crown -->' +
+      '    <path d="M-20 85 Q135 120 300 180" class="viego-card-thread from-left t1"/>' +
+      '    <path d="M-20 180 Q145 162 300 180" class="viego-card-thread from-left t2"/>' +
+      '    <path d="M-20 275 Q135 240 300 180" class="viego-card-thread from-left t3"/>' +
+      '    <path d="M620 85 Q465 120 300 180" class="viego-card-thread from-right t1"/>' +
+      '    <path d="M620 180 Q455 198 300 180" class="viego-card-thread from-right t2"/>' +
+      '    <path d="M620 275 Q465 240 300 180" class="viego-card-thread from-right t3"/>' +
+      '    <polygon points="300,32 324,132 414,68 352,158 470,174 358,204 432,296 322,232 308,334 282,234 180,302 246,208 130,178 248,154 192,70 278,130" fill="url(#viegoPossessGlow)" class="viego-card-burst"/>' +
+      '    <polygon points="300,30 326,116 398,72 358,154 242,154 202,72 274,116" fill="none" stroke="url(#viegoCrownGrad)" stroke-width="5" stroke-linejoin="miter" class="viego-stage-crown"/>' +
+      '    <line x1="248" y1="170" x2="352" y2="170" stroke="#42cfa8" stroke-width="3.2" stroke-linecap="round" class="viego-stage-crown-bar"/>' +
+      '  </svg>' +
+      '  <div class="viego-domination-banner">SOVEREIGN\u2019S DOMINATION &mdash; RUINED KING MODE</div>' +
+      '</div>' +
+      '<div class="reap-target-plate">' +
+      '  <div class="plate-eyebrow">' + crownIcon + '<span>RARE ENCOUNTER &mdash; VIEGO</span></div>' +
+      '  <div class="plate-name-wrap viego-possess-name">' +
+      '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
+      '  </div>' +
+      '</div>' +
+      '<div class="ritual-progress">' +
+      '  <span class="progress-label">' + ns.escapeHtml(pickedNote) + '</span>' +
+      '  <div class="progress-track"><span class="progress-fill" style="animation-duration:' + viegoRitual.durationMs + 'ms"></span></div>' +
+      '</div>';
+
+    this.overlay.classList.remove('hidden');
+    void this.overlay.offsetWidth;
+    if (document.body) {
+      document.body.classList.add('viego-intervening');
+    }
+
+    requestAnimationFrame(function () {
+      if (self.phase === 'viego_domination') {
+        self.overlay.classList.add('viego-apparition-active');
+      }
+    });
+
+    // Trigger canvas Ruination Explosion at 1.85s right when all 10 mist waves merge at center
+    var blastDelayMs = viegoCfg.explosionDelayMs || 1850;
+    this.viegoBlastTimerId = setTimeout(function () {
+      self.viegoBlastTimerId = null;
+      if (self.phase === 'viego_domination' && self.callbacks.onViegoExplosion) {
+        self.callbacks.onViegoExplosion();
+      }
+    }, blastDelayMs);
+
+    var durationMs = viegoRitual.durationMs;
+    this.timerId = setTimeout(function () {
+      self.timerId = null;
+      if (self.phase === 'viego_domination') {
+        self.phase = 'calm';
+        if (document.body) {
+          document.body.classList.remove('viego-intervening');
+        }
         self.render();
       }
     }, durationMs);
@@ -307,9 +460,14 @@
       clearTimeout(this.karthusFadeTimerId);
       this.karthusFadeTimerId = null;
     }
+    if (this.viegoBlastTimerId) {
+      clearTimeout(this.viegoBlastTimerId);
+      this.viegoBlastTimerId = null;
+    }
     if (document.body) {
       document.body.classList.remove('kalista-intervening');
       document.body.classList.remove('karthus-intervening');
+      document.body.classList.remove('viego-intervening');
     }
   };
 
@@ -324,7 +482,7 @@
 
     var kalistaCfg = ns.KALISTA_EVENT || {
       accent: '#17c3d1',
-      durationMs: 2800,
+      durationMs: 3900,
       headline: 'Reaping prevented by Kalista',
       quips: ['Kalista pulled this Oathsworn soul beyond your reach for 12 hours.'],
     };
@@ -332,6 +490,7 @@
     this.currentReap = null;
     this.currentShield = saveData;
     this.phase = 'kalista_save';
+    this.syncDoubleCrown(false);
 
     var rec = saveData.status.record;
     var safeName = ns.escapeHtml(rec.riotId);
@@ -358,23 +517,23 @@
       '    <defs>' +
       '      <radialGradient id="kalistaImpactGrad" cx="50%" cy="50%" r="50%">' +
       '        <stop offset="0%" stop-color="#ecfeff" stop-opacity="0.95"/>' +
-      '        <stop offset="32%" stop-color="#00e5c3" stop-opacity="0.65"/>' +
-      '        <stop offset="72%" stop-color="#0d9488" stop-opacity="0.22"/>' +
-      '        <stop offset="100%" stop-color="#042f2e" stop-opacity="0"/>' +
+      '        <stop offset="32%" stop-color="#17c3d1" stop-opacity="0.65"/>' +
+      '        <stop offset="72%" stop-color="#0891b2" stop-opacity="0.22"/>' +
+      '        <stop offset="100%" stop-color="#042630" stop-opacity="0"/>' +
       '      </radialGradient>' +
       '      <linearGradient id="kalistaSpearGrad" x1="0%" y1="100%" x2="100%" y2="0%">' +
-      '        <stop offset="0%" stop-color="#0d9488"/>' +
-      '        <stop offset="55%" stop-color="#00e5c3"/>' +
+      '        <stop offset="0%" stop-color="#0891b2"/>' +
+      '        <stop offset="55%" stop-color="#17c3d1"/>' +
       '        <stop offset="100%" stop-color="#ecfeff"/>' +
       '      </linearGradient>' +
       '      <linearGradient id="kalistaChannelLeft" x1="0%" y1="50%" x2="100%" y2="50%">' +
-      '        <stop offset="0%" stop-color="#00e5c3" stop-opacity="0"/>' +
-      '        <stop offset="55%" stop-color="#00e5c3" stop-opacity="0.85"/>' +
+      '        <stop offset="0%" stop-color="#17c3d1" stop-opacity="0"/>' +
+      '        <stop offset="55%" stop-color="#17c3d1" stop-opacity="0.85"/>' +
       '        <stop offset="100%" stop-color="#ecfeff" stop-opacity="1"/>' +
       '      </linearGradient>' +
       '      <linearGradient id="kalistaChannelRight" x1="100%" y1="50%" x2="0%" y2="50%">' +
-      '        <stop offset="0%" stop-color="#00e5c3" stop-opacity="0"/>' +
-      '        <stop offset="55%" stop-color="#00e5c3" stop-opacity="0.85"/>' +
+      '        <stop offset="0%" stop-color="#17c3d1" stop-opacity="0"/>' +
+      '        <stop offset="55%" stop-color="#17c3d1" stop-opacity="0.85"/>' +
       '        <stop offset="100%" stop-color="#ecfeff" stop-opacity="1"/>' +
       '      </linearGradient>' +
       '    </defs>' +
@@ -395,10 +554,10 @@
       '    </g>' +
       '  </svg>' +
       '  <div class="kalista-shockwave"></div>' +
-      '  <div class="kalista-fate-banner">FATE&rsquo;S CALL &middot; OATHSWORN SAVED</div>' +
+      '  <div class="kalista-fate-banner">FATE&rsquo;S CALL — OATHSWORN SAVED</div>' +
       '</div>' +
       '<div class="reap-target-plate">' +
-      '  <div class="plate-eyebrow">' + spearIcon + '<span>RARE INTERVENTION &middot; KALISTA</span></div>' +
+      '  <div class="plate-eyebrow">' + spearIcon + '<span>RARE INTERVENTION — KALISTA</span></div>' +
       '  <div class="plate-name-wrap kalista-yank">' +
       '    <h2 class="plate-summoner">' + safeName + '</h2>' + crimeHtml +
       '  </div>' +
@@ -422,16 +581,7 @@
       }
     });
 
-    var durationMs = kalistaCfg.durationMs || 2800;
-    // Begin fading Kalista out smoothly so she finishes dissolving right as the 12h screen settles
-    this.kalistaFadeTimerId = setTimeout(function () {
-      self.kalistaFadeTimerId = null;
-      if (self.overlay) {
-        self.overlay.classList.remove('kalista-apparition-active');
-        self.overlay.classList.add('kalista-apparition-fade');
-      }
-    }, Math.max(1100, durationMs - 1150));
-
+    var durationMs = kalistaCfg.durationMs || 3900;
     this.timerId = setTimeout(function () {
       self.timerId = null;
       self.showShielded(saveData);
@@ -515,7 +665,7 @@
     } else {
       var kalistaBannerHtml = isKalista
         ? '<div class="kalista-prevented-banner">' +
-          '  <span class="kalista-prevented-badge">FATE&rsquo;S CALL &middot; ' + (kalistaCfg.protectionHours || 12) + 'H PROTECTION</span>' +
+          '  <span class="kalista-prevented-badge">FATE&rsquo;S CALL — ' + (kalistaCfg.protectionHours || 12) + 'H PROTECTION</span>' +
           '  <h3 class="kalista-prevented-title">' + ns.escapeHtml(kalistaCfg.headline || 'Reaping prevented by Kalista') + '</h3>' +
           '</div>'
         : '';
@@ -663,6 +813,7 @@
     this.phase = 'idle';
     this.currentReap = null;
     this.currentShield = null;
+    this.syncDoubleCrown(false);
     if (document.body) {
       document.body.classList.remove('kalista-intervening');
     }
@@ -670,7 +821,8 @@
       'kalista-apparition-active',
       'kalista-apparition-fade',
       'karthus-apparition-active',
-      'karthus-apparition-fade'
+      'karthus-apparition-fade',
+      'viego-apparition-active'
     );
     this.overlay.classList.add('hidden');
     this.card.innerHTML = '';
@@ -762,21 +914,52 @@
         '<div class="fx-layer fx-death-realm" aria-hidden="true">' +
         '  <svg class="fx-svg" viewBox="0 0 600 360">' +
         '    <defs>' +
-        '      <radialGradient id="realmAbyssGrad" cx="50%" cy="50%" r="50%">' +
-        '        <stop offset="0%" stop-color="#9fb8ad" stop-opacity="0.38"/>' +
-        '        <stop offset="55%" stop-color="#3c4c46" stop-opacity="0.24"/>' +
-        '        <stop offset="100%" stop-color="#0a0e0d" stop-opacity="0"/>' +
+        '      <linearGradient id="mordeQZoneGrad" x1="50%" y1="0%" x2="50%" y2="100%">' +
+        '        <stop offset="0%" stop-color="#9fb8ad" stop-opacity="0.06"/>' +
+        '        <stop offset="45%" stop-color="#769487" stop-opacity="0.34"/>' +
+        '        <stop offset="85%" stop-color="#b8d0c6" stop-opacity="0.52"/>' +
+        '        <stop offset="100%" stop-color="#2c3a35" stop-opacity="0.1"/>' +
+        '      </linearGradient>' +
+        '      <linearGradient id="mordeIronSteel" x1="0%" y1="0%" x2="100%" y2="100%">' +
+        '        <stop offset="0%" stop-color="#475852"/>' +
+        '        <stop offset="50%" stop-color="#1d2623"/>' +
+        '        <stop offset="100%" stop-color="#0d1311"/>' +
+        '      </linearGradient>' +
+        '      <radialGradient id="mordeCoreGlow" cx="50%" cy="50%" r="50%">' +
+        '        <stop offset="0%" stop-color="#e2f2eb" stop-opacity="0.95"/>' +
+        '        <stop offset="55%" stop-color="#769487" stop-opacity="0.55"/>' +
+        '        <stop offset="100%" stop-color="#1a2420" stop-opacity="0"/>' +
         '      </radialGradient>' +
         '    </defs>' +
-        '    <circle cx="300" cy="180" r="165" fill="url(#realmAbyssGrad)" class="realm-abyss-core"/>' +
-        '    <circle cx="300" cy="180" r="146" class="realm-arena-ring outer"/>' +
-        '    <circle cx="300" cy="180" r="108" class="realm-arena-ring inner"/>' +
+        '    <!-- Tapered Mordekaiser Q Obliterate mace-shaped impact zone (no circle) -->' +
+        '    <polygon points="274,24 326,24 378,248 300,322 222,248" fill="url(#mordeQZoneGrad)" class="realm-q-hitbox"/>' +
+        '    <polygon points="284,42 316,42 358,242 300,302 242,242" fill="none" class="realm-q-hitbox-inner"/>' +
+        '    <!-- Shattered iron ground cracks radiating from the mace impact -->' +
+        '    <g class="realm-q-cracks">' +
+        '      <path d="M300 226 L236 184 L208 196"/>' +
+        '      <path d="M300 226 L364 184 L392 196"/>' +
+        '      <path d="M300 238 L224 268 L194 262"/>' +
+        '      <path d="M300 238 L376 268 L406 262"/>' +
+        '      <path d="M300 248 L272 314"/>' +
+        '      <path d="M300 248 L328 314"/>' +
+        '      <path d="M300 218 L300 108"/>' +
+        '    </g>' +
+        '    <!-- Nightfall: Mordekaiser spiked flanged iron mace slamming straight down -->' +
         '    <g class="realm-mace-sigil">' +
-        '      <line x1="300" y1="36" x2="300" y2="146" class="realm-mace-shaft"/>' +
-        '      <polygon points="300,104 328,136 300,168 272,136" class="realm-mace-head"/>' +
+        '      <!-- Pommel & heavy forged haft -->' +
+        '      <polygon points="293,14 307,14 303,28 297,28" fill="#2a3531" stroke="#8da69b" stroke-width="1.5"/>' +
+        '      <line x1="300" y1="24" x2="300" y2="152" class="realm-mace-shaft"/>' +
+        '      <!-- Collar guard -->' +
+        '      <polygon points="282,144 318,144 312,158 288,158" fill="#25302c" stroke="#9fb8ad" stroke-width="1.8"/>' +
+        '      <!-- Massive flanged spiked mace head (Nightfall) -->' +
+        '      <polygon points="300,154 328,166 352,158 340,188 366,204 338,224 348,254 322,244 300,282 278,244 252,254 262,224 234,204 260,188 248,158 272,166" fill="url(#mordeIronSteel)" class="realm-mace-head"/>' +
+        '      <!-- Center iron spine & spectral core -->' +
+        '      <polygon points="300,164 318,208 300,262 282,208" fill="url(#mordeCoreGlow)" class="realm-mace-core"/>' +
+        '      <line x1="256" y1="204" x2="344" y2="204" stroke="#a8bfb5" stroke-width="2" stroke-opacity="0.72"/>' +
+        '      <line x1="300" y1="164" x2="300" y2="268" stroke="#d1e3db" stroke-width="2.2" stroke-opacity="0.82"/>' +
         '    </g>' +
         '  </svg>' +
-        '  <div class="realm-shockwave"></div>' +
+        '  <div class="realm-q-shock"></div>' +
         '  <div class="realm-portal-rift"></div>' +
         '</div>'
       );
@@ -991,12 +1174,22 @@
     var safeOffense = this.currentReap.offense ? ns.escapeHtml(this.currentReap.offense) : '';
     var isRitual = this.phase === 'ritual';
 
-    var keepKarthusFade = !isRitual && ritual.id === 'karthus_requiem' ? ' karthus-apparition-fade' : '';
-    this.overlay.className = 'reap-overlay ritual-' + ritual.id + ' phase-' + this.phase + keepKarthusFade;
+    this.overlay.className =
+      'reap-overlay ritual-' +
+      ritual.id +
+      ' phase-' +
+      this.phase +
+      (!isRitual && this.currentReap.viegoDouble ? ' is-viego-double-calm' : '');
     this.overlay.style.setProperty('--ritual-accent', ritual.accent);
     this.overlay.setAttribute('aria-label', 'Soul harvest ritual: ' + ritual.name);
 
-    this.card.className = 'reap-stage-card' + (isRitual ? ' stage-impact-' + ritual.id : '');
+    // Place Viego's Ruined Crown on top of the reap card ONLY when a double reap happens
+    this.syncDoubleCrown(!isRitual && Boolean(this.currentReap.viegoDouble));
+
+    this.card.className =
+      'reap-stage-card' +
+      (isRitual ? ' stage-impact-' + ritual.id : '') +
+      (!isRitual && this.currentReap.viegoDouble ? ' viego-double-card' : '');
 
     var offenseHtml = safeOffense ? '<div class="plate-offense">Crime: ' + safeOffense + '</div>' : '';
 
@@ -1061,10 +1254,47 @@
           : 'Tilt released from <strong>' + ns.escapeHtml(tilt.label) + ' (' + tilt.level + '/10)</strong> &middot; Take one slow breath before you queue again.';
 
       var karthusBadge = this.currentReap.karthusBonusSouls
-        ? '<div class="karthus-bonus-callout"><span class="karthus-bonus-badge">MARKED BY REQUIEM &middot; +' +
+        ? '<div class="karthus-bonus-callout"><span class="karthus-bonus-badge">MARKED BY REQUIEM — +' +
           this.currentReap.karthusBonusSouls +
           ' SOULS MULTIPLE HARVEST</span></div>'
         : '';
+
+      var viegoBadge = '';
+      var viegoSigBlock = '';
+      if (this.currentReap.viegoTriggered) {
+        viegoBadge =
+          '<div class="viego-callout">' +
+          '<span class="viego-callout-badge">RUINED KING MODE ACTIVE &mdash; 10% DOUBLE SOULS (+2) UNTIL 14/14</span>' +
+          '</div>';
+      } else if (this.currentReap.viegoDouble) {
+        var vCfg = ns.VIEGO_EVENT || {};
+        var echoPool = vCfg.echoQuotes && vCfg.echoQuotes.length ? vCfg.echoQuotes : [
+          'One soul was never enough. Twice claimed in the name of the Ruined King.',
+        ];
+        if (!this.currentReap._viegoEchoQuote) {
+          this.currentReap._viegoEchoQuote = echoPool[Math.floor(Math.random() * echoPool.length)];
+        }
+        viegoBadge =
+          '<div class="viego-callout">' +
+          '<span class="viego-callout-badge">' +
+          (ns.getRitualIconSvg ? ns.getRitualIconSvg('viego_domination', 13) : '') +
+          '<span>RUINED ECHO &mdash; +2 SOULS DOUBLE HARVEST</span>' +
+          '</span>' +
+          '</div>';
+        viegoSigBlock =
+          '<div class="viego-signature-seal">' +
+          '  <p class="viego-signature-quote">&ldquo;' + ns.escapeHtml(this.currentReap._viegoEchoQuote) + '&rdquo;</p>' +
+          '  <div class="viego-signature-line">' +
+          '    <span class="viego-sig-crest" aria-hidden="true">' + (ns.getRitualIconSvg ? ns.getRitualIconSvg('viego_domination', 14) : '') + '</span>' +
+          '    <span class="viego-sig-name">' + ns.escapeHtml(vCfg.signature || '\u2014 Viego, The Ruined King') + '</span>' +
+          '  </div>' +
+          '</div>';
+      } else if (this.currentReap.viegoEnded) {
+        viegoBadge =
+          '<div class="viego-callout">' +
+          '<span class="viego-callout-badge viego-ended">THE RUINED KING DEPARTS &mdash; 14/14 LIMIT REACHED</span>' +
+          '</div>';
+      }
 
       var revengeBadge = this.currentReap.isRevenge
         ? '<div class="revenge-callout"><span class="feud-badge">Blood Feud &middot; Revenge Claimed</span></div>'
@@ -1084,6 +1314,8 @@
       bottomHtml =
         '<div class="calm-panel">' +
         karthusBadge +
+        viegoBadge +
+        viegoSigBlock +
         revengeBadge +
         '  <div class="breath-guide">' +
         '    <div class="breath-ring"></div>' +

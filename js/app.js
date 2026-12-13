@@ -39,6 +39,29 @@
     var hourlyQuotaCount = document.getElementById('hourly-quota-count');
     var hourlyQuotaReset = document.getElementById('hourly-quota-reset');
     var hourlyQuotaFill = document.getElementById('hourly-quota-fill');
+    var viegoModeBanner = document.getElementById('viego-mode-banner');
+    var viegoModeMeta = document.getElementById('viego-mode-meta');
+    var viegoPresenceEl = document.getElementById('viego-sanctum-presence');
+    var viegoPresenceImg = document.getElementById('viego-presence-img');
+    var viegoPresenceSigil = document.getElementById('viego-presence-sigil');
+    var blackMistSurgeBanner = document.getElementById('black-mist-surge-banner');
+
+    if (viegoPresenceImg) {
+      viegoPresenceImg.addEventListener('load', function () {
+        if (viegoPresenceImg.naturalWidth > 0) {
+          viegoPresenceImg.classList.remove('hidden');
+          if (viegoPresenceSigil) viegoPresenceSigil.classList.add('hidden');
+        }
+      });
+      viegoPresenceImg.addEventListener('error', function () {
+        viegoPresenceImg.classList.add('hidden');
+        if (viegoPresenceSigil) viegoPresenceSigil.classList.remove('hidden');
+      });
+      if (viegoPresenceImg.complete && viegoPresenceImg.naturalWidth > 0) {
+        viegoPresenceImg.classList.remove('hidden');
+        if (viegoPresenceSigil) viegoPresenceSigil.classList.add('hidden');
+      }
+    }
 
     var tiltSlider = document.getElementById('tilt-slider');
     var tiltReadout = document.getElementById('tilt-readout');
@@ -142,6 +165,7 @@
     var reapStage = new ns.ReapStageController({
       onClose: function () {
         state.isReaping = false;
+        syncViegoPresence();
         syncLantern();
       },
       onReapAnother: function () {
@@ -161,6 +185,11 @@
         var rec = shieldData.status.record;
         if (rec.region) setRegion(rec.region);
         executeReap(rec.riotId, offenseInput.value, shieldData.ritual);
+      },
+      onViegoExplosion: function () {
+        mistCanvas.triggerBurst('viego_explosion');
+        syncViegoPresence();
+        syncLantern();
       },
     });
 
@@ -194,14 +223,124 @@
       },
     });
 
+    function isViegoModeActive() {
+      return Boolean(shield && typeof shield.getViegoState === 'function' && shield.getViegoState().active);
+    }
+
+    var viegoIdleTimerId = null;
+    var viegoSpeakGlowTimerId = null;
+
+    function clearViegoIdleVoiceTimer() {
+      if (viegoIdleTimerId) {
+        clearTimeout(viegoIdleTimerId);
+        viegoIdleTimerId = null;
+      }
+    }
+
+    function isSanctumIdleForViego() {
+      if (!isViegoModeActive()) return false;
+      if (!document.body || !document.body.classList.contains('viego-active')) return false;
+      if (document.body.classList.contains('viego-intervening')) return false;
+      if (document.hidden || state.isReaping) return false;
+      if (document.querySelector('.reap-overlay:not(.hidden), .drawer-backdrop:not(.hidden), .modal-backdrop:not(.hidden)')) {
+        return false;
+      }
+      return true;
+    }
+
+    function scheduleViegoIdleVoice(isSubsequent) {
+      clearViegoIdleVoiceTimer();
+      if (!isViegoModeActive() || document.hidden) return;
+      // First idle line after 40-70s of stillness; subsequent lines after 60-110s of stillness
+      var minMs = isSubsequent ? 60000 : 40000;
+      var spreadMs = isSubsequent ? 50000 : 30000;
+      var waitMs = Math.round(minMs + Math.random() * spreadMs);
+      viegoIdleTimerId = setTimeout(function () {
+        viegoIdleTimerId = null;
+        if (!isViegoModeActive() || document.hidden) return;
+        if (!isSanctumIdleForViego()) {
+          scheduleViegoIdleVoice(false);
+          return;
+        }
+        var spoke = Boolean(ns.audio && ns.audio.playViegoIdleVoice && ns.audio.playViegoIdleVoice());
+        if (spoke && viegoPresenceEl) {
+          viegoPresenceEl.classList.add('viego-speaking');
+          if (viegoSpeakGlowTimerId) clearTimeout(viegoSpeakGlowTimerId);
+          viegoSpeakGlowTimerId = setTimeout(function () {
+            viegoSpeakGlowTimerId = null;
+            if (viegoPresenceEl) viegoPresenceEl.classList.remove('viego-speaking');
+          }, 4200);
+        }
+        scheduleViegoIdleVoice(spoke);
+      }, waitMs);
+    }
+
+    function onUserActivityForViegoIdle() {
+      if (!isViegoModeActive()) return;
+      scheduleViegoIdleVoice(false);
+    }
+
+    ['pointerdown', 'keydown', 'input', 'wheel', 'touchstart'].forEach(function (evtName) {
+      window.addEventListener(evtName, onUserActivityForViegoIdle, { passive: true });
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        clearViegoIdleVoiceTimer();
+      } else if (isViegoModeActive()) {
+        scheduleViegoIdleVoice(false);
+      }
+    });
+
+    function syncViegoPresence() {
+      var vState = shield && typeof shield.getViegoState === 'function' ? shield.getViegoState() : { active: false };
+      var active = Boolean(vState && vState.active);
+      // Wait until the Sovereign's Domination explosion completes before activating the persistent Sanctum presence
+      if (reapStage && reapStage.phase === 'viego_domination') {
+        return;
+      }
+      var prevActive = document.body.classList.contains('viego-active');
+      document.body.classList.toggle('viego-active', active);
+
+      if (viegoModeBanner) {
+        viegoModeBanner.classList.toggle('hidden', !active);
+      }
+      if (active && viegoModeMeta) {
+        var remMs = Math.max(0, (vState.resetAt || Date.now()) - Date.now());
+        var remStr = ns.formatCountdown ? ns.formatCountdown(remMs) : '';
+        var reapsLeft = typeof vState.remainingReaps === 'number' ? vState.remainingReaps : 0;
+        viegoModeMeta.textContent =
+          '10% Double Souls (+2) \u00B7 ' +
+          reapsLeft +
+          (reapsLeft === 1 ? ' reap left' : ' reaps left') +
+          (remStr ? ' \u00B7 ' + remStr : '');
+      }
+      if (prevActive !== active) {
+        if (active) {
+          scheduleViegoIdleVoice(false);
+        } else {
+          clearViegoIdleVoiceTimer();
+          if (viegoPresenceEl) viegoPresenceEl.classList.remove('viego-speaking');
+        }
+        syncLantern();
+      } else if (active && !viegoIdleTimerId && !document.hidden) {
+        scheduleViegoIdleVoice(false);
+      }
+    }
+
     function syncLantern() {
       var ritual = getSelectedRitual();
-      document.documentElement.style.setProperty('--ritual-accent', ritual.accent);
-      mistCanvas.setAccent(ritual.accent);
+      var viegoActive = isViegoModeActive();
+      var effectiveAccent = viegoActive
+        ? ((ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#138a6b')
+        : ritual.accent;
+      document.documentElement.style.setProperty('--ritual-accent', effectiveAccent);
+      mistCanvas.setAccent(effectiveAccent);
       lantern.update({
         soulCount: ledger.getTotalReaps(),
         tiltLevel: state.tiltValue,
-        accent: ritual.accent,
+        accent: effectiveAccent,
+        viegoActive: viegoActive,
         isReaping: state.isReaping,
       });
     }
@@ -358,12 +497,17 @@
       });
     }
 
+    var mordePreviewActive = false;
+
     function syncMordeEventAura() {
       var morde = ns.RITUALS.find(function (r) {
         return r.id === 'realm_of_death';
       });
-      var active = Boolean(morde && isRitualUnlocked(morde));
+      var active = mordePreviewActive || Boolean(morde && isRitualUnlocked(morde));
       document.body.classList.toggle('morde-event-active', active);
+      if (blackMistSurgeBanner) {
+        blackMistSurgeBanner.classList.toggle('hidden', !active);
+      }
     }
 
     function syncTimedRituals() {
@@ -425,6 +569,7 @@
         vault.tickDaily(Date.now());
         renderHourlyQuota();
         syncTimedRituals();
+        syncViegoPresence();
       }, 1000);
     }
 
@@ -579,16 +724,38 @@
 
           var displayName = attempt.record.riotId;
           var isKarthus = Boolean(attempt.karthusRequiem);
-          var bonusSouls = isKarthus ? Number(attempt.bonusSouls) || 3 : 1;
-          var effectiveRitualId = isKarthus ? 'karthus_requiem' : ritualObj.id;
+          var isViegoTrigger = Boolean(attempt.viegoTriggered);
+          var isViegoDouble = Boolean(attempt.viegoDouble);
+          var isViegoEnded = Boolean(attempt.viegoEnded);
+          var wasUnderViego = Boolean(!isViegoTrigger && (attempt.viegoActive || isViegoEnded || isViegoDouble));
+          var bonusSouls = isKarthus
+            ? Number(attempt.bonusSouls) || 3
+            : isViegoDouble
+              ? 2
+              : Number(attempt.bonusSouls) || 1;
+          var effectiveRitualId = isKarthus
+            ? 'karthus_requiem'
+            : isViegoTrigger
+              ? 'viego_domination'
+              : ritualObj.id;
           state.isReaping = true;
 
           if (isKarthus && ns.audio && typeof ns.audio.playKarthusRequiem === 'function') {
             ns.audio.playKarthusRequiem();
+          } else if (isViegoTrigger && ns.audio && typeof ns.audio.playViegoDomination === 'function') {
+            ns.audio.playViegoDomination();
           } else {
-            ns.audio.playRitual(ritualObj.id, state.tiltValue);
+            ns.audio.playRitual(ritualObj.id, state.tiltValue, {
+              viegoActive: wasUnderViego,
+              viegoDouble: isViegoDouble,
+            });
           }
           mistCanvas.triggerBurst(effectiveRitualId);
+          if (isViegoDouble) {
+            setTimeout(function () {
+              mistCanvas.triggerBurst('viego_echo');
+            }, 680);
+          }
           ledger.record(displayName, effectiveRitualId, cleanOffense, region, state.tiltValue, bonusSouls);
           soulStore.incrementDailyCount(bonusSouls).then(function (data) {
             vault.applyDailyPayload(data);
@@ -615,15 +782,26 @@
             timestamp: attempt.record.reapedAt,
           });
           if (soulStore.pushFeedEvent) {
+            var feedRitualId = isViegoDouble ? 'viego_echo' : effectiveRitualId;
+            var feedCrime = isKarthus
+              ? 'Marked by Requiem (+3)'
+              : isViegoTrigger
+                ? 'Possessed by the Ruined King'
+                : isViegoDouble
+                  ? 'Ruined Echo (+2)'
+                  : publicSin;
             soulStore
               .pushFeedEvent({
                 region: region,
-                ritualId: effectiveRitualId,
-                crime: isKarthus ? 'Marked by Requiem (+3)' : publicSin,
+                ritualId: feedRitualId,
+                crime: feedCrime,
               })
               .then(renderMistFeed);
           }
-          syncLantern();
+          if (!isViegoTrigger) {
+            syncViegoPresence();
+            syncLantern();
+          }
 
           var stagePayload = {
             targetName: displayName,
@@ -634,6 +812,9 @@
             reaperRiotId: activeProfile ? activeProfile.username : null,
             isRevenge: false,
             bonusSouls: bonusSouls,
+            viegoTriggered: isViegoTrigger,
+            viegoDouble: isViegoDouble,
+            viegoEnded: isViegoEnded,
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
@@ -644,7 +825,14 @@
                     name: 'Requiem',
                     verdict: 'MARKED BY REQUIEM (+3 SOULS)',
                   }
-                : ritualObj,
+                : isViegoTrigger
+                  ? {
+                      id: 'viego_domination',
+                      name: 'Sovereign\u2019s Domination',
+                      verdict: 'POSSESSED BY THE RUINED KING',
+                    }
+                  : ritualObj,
+              viegoDouble: isViegoDouble,
               tiltLevel: state.tiltValue,
               region: region,
               reaperRiotId: activeProfile ? activeProfile.username : null,
@@ -654,6 +842,8 @@
 
           if (isKarthus && typeof reapStage.startKarthusRequiem === 'function') {
             reapStage.startKarthusRequiem(stagePayload);
+          } else if (isViegoTrigger && typeof reapStage.startViegoDomination === 'function') {
+            reapStage.startViegoDomination(stagePayload);
           } else {
             reapStage.start(stagePayload);
           }
@@ -891,6 +1081,7 @@
         .map(function (item) {
           var isKalistaItem = item.ritualId === 'kalista_save';
           var isKarthusItem = item.ritualId === 'karthus_requiem';
+          var isViegoItem = item.ritualId === 'viego_domination' || item.ritualId === 'viego_echo';
           var ritual = isKalistaItem
             ? {
                 id: 'kalista_save',
@@ -903,9 +1094,15 @@
                   shortLabel: 'Requiem',
                   accent: (ns.KARTHUS_EVENT && ns.KARTHUS_EVENT.accent) || '#16804a',
                 }
-              : ns.RITUALS.find(function (r) {
-                  return r.id === item.ritualId;
-                }) || ns.RITUALS[0];
+              : isViegoItem
+                ? {
+                    id: item.ritualId,
+                    shortLabel: item.ritualId === 'viego_echo' ? 'Ruined Echo' : 'Ruination',
+                    accent: (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#138a6b',
+                  }
+                : ns.RITUALS.find(function (r) {
+                    return r.id === item.ritualId;
+                  }) || ns.RITUALS[0];
           var regionMeta = ns.getRegion ? ns.getRegion(item.region) : null;
           var regionLabel = regionMeta ? regionMeta.label : String(item.region || '').toUpperCase();
           var fallbackWhispers = {
@@ -916,6 +1113,8 @@
             realm_of_death: 'Sent on a one-way trip to Brazil',
             kalista_save: 'Saved by Kalista (12h Ward)',
             karthus_requiem: 'Marked by Requiem (+3)',
+            viego_domination: 'Possessed by the Ruined King',
+            viego_echo: 'Ruined Echo (+2)',
           };
           var crimeHtml = item.crime
             ? '<span class="mist-feed-crime">&ldquo;' + ns.escapeHtml(item.crime) + '&rdquo;</span>'
@@ -927,10 +1126,10 @@
             '<li class="mist-feed-item' +
             (isKalistaItem ? ' is-kalista' : '') +
             (isKarthusItem ? ' is-karthus' : '') +
+            (isViegoItem ? ' is-viego' : '') +
             '" style="--feed-accent:' +
             ritual.accent +
             '">' +
-            '  <span class="mist-feed-accent-dot" aria-hidden="true"></span>' +
             '  <span class="mist-feed-ritual">' +
             ns.escapeHtml(ritual.shortLabel) +
             '</span>' +
@@ -1217,6 +1416,154 @@
       });
     };
 
+    // Dev/preview helper so the owner can test Viego's Sovereign's Domination + persistent Ruined King Mode anytime
+    ns.previewViego = function (sampleName) {
+      var target = String(sampleName || summonerInput.value || 'Yasuo010Spike#EUW').trim();
+      var id = ns.normalizeRiotId ? ns.normalizeRiotId(target) : { key: target.toLowerCase(), display: target };
+      var cleanOff = offenseInput.value || '0/10 Powerspike';
+      var activeProfile = profile && profile.getProfile ? profile.getProfile() : null;
+      var q = shield.getHourlyQuotaStatus();
+      // Reset visual state first so Viego doesn't appear before the 10-line convergence & explosion
+      document.body.classList.remove('viego-active');
+      var nextState = {
+        active: true,
+        hourBucket: q.hourBucket,
+        resetAt: q.resetAt,
+        triggeredAt: Date.now(),
+        triggeredTarget: id.display,
+        doubleProcs: 0,
+        reapsUnderViego: 0,
+        remainingReaps: Math.max(1, q.remaining),
+      };
+      shield.saveViegoState(nextState);
+      if (ns.audio && typeof ns.audio.playViegoDomination === 'function') {
+        ns.audio.playViegoDomination();
+      }
+      mistCanvas.triggerBurst('viego_domination');
+      reapStage.startViegoDomination({
+        targetName: id.display,
+        offense: cleanOff,
+        ritual: getSelectedRitual(),
+        tilt: ns.getTiltMeta(state.tiltValue),
+        region: state.region,
+        reaperRiotId: activeProfile ? activeProfile.username : null,
+        isRevenge: false,
+        bonusSouls: 1,
+        viegoTriggered: true,
+        timestamp: Date.now(),
+        receiptText: ns.buildHarvestReceipt({
+          riotId: id.display,
+          crime: cleanOff,
+          ritual: {
+            id: 'viego_domination',
+            name: 'Sovereign\u2019s Domination',
+            verdict: 'POSSESSED BY THE RUINED KING',
+          },
+          tiltLevel: state.tiltValue,
+          region: state.region,
+          reaperRiotId: activeProfile ? activeProfile.username : null,
+          isRevenge: false,
+        }),
+      });
+    };
+
+    ns.clearViego = function () {
+      if (shield && typeof shield.clearViegoState === 'function') {
+        shield.clearViegoState();
+      }
+      syncViegoPresence();
+      syncLantern();
+    };
+
+    if (ns.isLocalDevHost && ns.isLocalDevHost()) {
+      ns.resetLocalLimits = function () {
+        try {
+          localStorage.removeItem('soul_harvester_hourly_limit_v1');
+          localStorage.removeItem('soul_harvester_shield_v1');
+        } catch (_err) {
+          // ignore
+        }
+        if (shield && shield.reapLimiter) {
+          shield.reapLimiter.timestamps = [];
+        }
+        renderHourlyQuota();
+        syncViegoPresence();
+      };
+    }
+
+    // Dev/preview helper: immediately previews a Viego Ruined Echo (+2 Souls) double reap with Viego's signature
+    ns.previewViegoDouble = function (sampleName) {
+      var target = String(sampleName || summonerInput.value || 'Yasuo010Spike#EUW').trim();
+      var id = ns.normalizeRiotId ? ns.normalizeRiotId(target) : { key: target.toLowerCase(), display: target };
+      var cleanOff = offenseInput.value || '0/10 Powerspike';
+      var activeProfile = profile && profile.getProfile ? profile.getProfile() : null;
+      var ritualObj = getSelectedRitual();
+
+      // Ensure Ruined King Mode is active on the Sanctum during the preview
+      if (!isViegoModeActive()) {
+        var q = shield.getHourlyQuotaStatus();
+        shield.saveViegoState({
+          active: true,
+          hourBucket: q.hourBucket,
+          resetAt: q.resetAt,
+          triggeredAt: Date.now(),
+          triggeredTarget: id.display,
+          doubleProcs: 1,
+          reapsUnderViego: 1,
+          remainingReaps: Math.max(1, q.remaining),
+        });
+        syncViegoPresence();
+        syncLantern();
+      }
+
+      ns.audio.playRitual(ritualObj.id, state.tiltValue, {
+        viegoActive: true,
+        viegoDouble: true,
+      });
+      mistCanvas.triggerBurst(ritualObj.id);
+      setTimeout(function () {
+        mistCanvas.triggerBurst('viego_echo');
+      }, 680);
+
+      reapStage.start({
+        targetName: id.display,
+        offense: cleanOff,
+        ritual: ritualObj,
+        tilt: ns.getTiltMeta(state.tiltValue),
+        region: state.region,
+        reaperRiotId: activeProfile ? activeProfile.username : null,
+        isRevenge: false,
+        bonusSouls: 2,
+        viegoTriggered: false,
+        viegoDouble: true,
+        viegoEnded: false,
+        timestamp: Date.now(),
+        receiptText: ns.buildHarvestReceipt({
+          riotId: id.display,
+          crime: cleanOff,
+          ritual: ritualObj,
+          viegoDouble: true,
+          tiltLevel: state.tiltValue,
+          region: state.region,
+          reaperRiotId: activeProfile ? activeProfile.username : null,
+          isRevenge: false,
+        }),
+      });
+    };
+
+    // Dev/preview helpers to inspect Mordekaiser's event presence anytime outside 00:00-03:00 UTC
+    ns.previewMorde = function () {
+      mordePreviewActive = true;
+      syncMordeEventAura();
+      syncLantern();
+    };
+
+    ns.clearMorde = function () {
+      mordePreviewActive = false;
+      syncMordeEventAura();
+      syncLantern();
+    };
+
     // ---- Letter-by-Letter Spectral Typing Animation across all site inputs ----
     var typewriterTimers = new WeakMap();
     var mirrorRecords = new WeakMap();
@@ -1234,7 +1581,7 @@
     }
 
     function ensureMirror(input) {
-      if (prefersReducedTyping || !input) return null;
+      if (!input) return null;
       var existing = mirrorRecords.get(input);
       if (existing && existing.mirror && existing.mirror.parentNode) {
         return existing;
@@ -1303,7 +1650,7 @@
     }
 
     function syncMirrorForInput(input) {
-      if (prefersReducedTyping || !input) return;
+      if (!input) return;
       var rec = ensureMirror(input);
       if (!rec) return;
 
@@ -1311,34 +1658,52 @@
       var displayVal = input.type === 'password' ? new Array(val.length + 1).join('\u2022') : val;
       var prev = rec.prevValue;
 
-      // Find common prefix & suffix so only newly inserted letters animate in
-      var prefixLen = 0;
-      var minLen = Math.min(prev.length, displayVal.length);
-      while (prefixLen < minLen && prev[prefixLen] === displayVal[prefixLen]) {
-        prefixLen += 1;
-      }
-      var suffixLen = 0;
-      while (
-        suffixLen < minLen - prefixLen &&
-        prev[prev.length - 1 - suffixLen] === displayVal[displayVal.length - 1 - suffixLen]
-      ) {
-        suffixLen += 1;
-      }
-      var insertStart = prefixLen;
-      var insertEnd = displayVal.length - suffixLen;
+      // Fast incremental path: appending to the end keeps every previous letter's animation alive
+      if (displayVal.length > prev.length && displayVal.indexOf(prev) === 0) {
+        var appendFrag = document.createDocumentFragment();
+        for (var a = prev.length; a < displayVal.length; a++) {
+          var newCh = displayVal[a];
+          var newSpan = document.createElement('span');
+          newSpan.className = 'typed-char char-enter';
+          newSpan.textContent = newCh === ' ' ? '\u00A0' : newCh;
+          appendFrag.appendChild(newSpan);
+        }
+        rec.inner.appendChild(appendFrag);
+      } else if (displayVal.length < prev.length && prev.indexOf(displayVal) === 0) {
+        // Fast backspace path: remove trailing spans without re-triggering earlier letters
+        while (rec.inner.childNodes.length > displayVal.length) {
+          rec.inner.removeChild(rec.inner.lastChild);
+        }
+      } else {
+        // General edit / paste / mid-string insert
+        var prefixLen = 0;
+        var minLen = Math.min(prev.length, displayVal.length);
+        while (prefixLen < minLen && prev[prefixLen] === displayVal[prefixLen]) {
+          prefixLen += 1;
+        }
+        var suffixLen = 0;
+        while (
+          suffixLen < minLen - prefixLen &&
+          prev[prev.length - 1 - suffixLen] === displayVal[displayVal.length - 1 - suffixLen]
+        ) {
+          suffixLen += 1;
+        }
+        var insertStart = prefixLen;
+        var insertEnd = displayVal.length - suffixLen;
 
-      var frag = document.createDocumentFragment();
-      for (var i = 0; i < displayVal.length; i++) {
-        var ch = displayVal[i];
-        var span = document.createElement('span');
-        var isNew = displayVal.length > prev.length && i >= insertStart && i < insertEnd;
-        span.className = isNew ? 'typed-char char-enter' : 'typed-char';
-        span.textContent = ch === ' ' ? '\u00A0' : ch;
-        frag.appendChild(span);
+        var frag = document.createDocumentFragment();
+        for (var i = 0; i < displayVal.length; i++) {
+          var ch = displayVal[i];
+          var span = document.createElement('span');
+          var isNew = displayVal.length > prev.length && i >= insertStart && i < insertEnd;
+          span.className = isNew ? 'typed-char char-enter' : 'typed-char';
+          span.textContent = ch === ' ' ? '\u00A0' : ch;
+          frag.appendChild(span);
+        }
+        rec.inner.innerHTML = '';
+        rec.inner.appendChild(frag);
       }
 
-      rec.inner.innerHTML = '';
-      rec.inner.appendChild(frag);
       rec.inner.style.transform = 'translateX(' + (-input.scrollLeft) + 'px)';
       rec.prevValue = displayVal;
 
@@ -1353,8 +1718,8 @@
       if (!input) return;
       cancelTypewriter(input);
       var text = String(targetText || '');
-      if (prefersReducedTyping || !text) {
-        input.value = text;
+      if (!text) {
+        input.value = '';
         syncMirrorForInput(input);
         if (typeof onDone === 'function') onDone();
         return;
@@ -1507,6 +1872,7 @@
     renderOffensePills();
     renderRitualCards();
     syncMordeEventAura();
+    syncViegoPresence();
     renderRegionSelect();
     vault.syncRegistryModeBadge();
     vault.renderDailyCounter();
@@ -1518,5 +1884,17 @@
     startDailyResetWatcher();
     syncTiltUI();
     applyUrlParams();
+
+    // Hydrate server-side hourly quota & persistent Viego Ruined King Mode across refreshes
+    if (soulStore.getActorStatus) {
+      var initProfile = profile && profile.getProfile ? profile.getProfile() : null;
+      soulStore.getActorStatus(initProfile ? initProfile.key : null).then(function (statusData) {
+        if (!statusData) return;
+        shield.syncActorStatusFromServer(statusData);
+        renderHourlyQuota();
+        syncViegoPresence();
+        syncLantern();
+      });
+    }
   });
 })((window.SoulHarvester = window.SoulHarvester || {}));

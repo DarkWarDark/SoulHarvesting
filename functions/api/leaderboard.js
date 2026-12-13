@@ -16,67 +16,21 @@ import {
   getNextResetAt,
   enforceWriteGuards,
 } from './daily.js';
+import { getAuthenticatedUser } from './auth.js';
+import { jsonResponse, getKv, sanitizeText, resolvePublicSin } from './_shared.js';
 
 const MAX_STORED_ENTRIES = 50;
 const TOP_HARVESTERS_LIMIT = 10;
 const TOP_SINS_LIMIT = 5;
 const MAX_WARDEN_LEN = 18;
-const MAX_CRIME_LEN = 48;
 const DEFAULT_WARDEN = 'Anonymous Warden';
 
-const URL_PATTERN = /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i;
-const HTML_PATTERN = /<[^>]*>/g;
-const CONTROL_CHARS = /[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g;
-
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
-}
-
-function getKv(env) {
-  if (!env) return null;
-  return env.SOUL_KV || env.SOULS_KV || null;
-}
-
 function sanitizeWardenName(raw) {
-  if (!raw || typeof raw !== 'string') return DEFAULT_WARDEN;
-  const cleaned = raw
-    .normalize('NFKC')
-    .replace(CONTROL_CHARS, '')
-    .replace(HTML_PATTERN, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!cleaned || URL_PATTERN.test(cleaned)) return DEFAULT_WARDEN;
-  return cleaned.slice(0, MAX_WARDEN_LEN).trim() || DEFAULT_WARDEN;
+  return sanitizeText(raw, MAX_WARDEN_LEN, DEFAULT_WARDEN, true);
 }
-
-const ALLOWED_PUBLIC_SINS = new Map([
-  ['0/10 powerspike', '0/10 Powerspike'],
-  ['pings ? 20x', 'Pings ? 20x'],
-  ['never rotates', 'Never Rotates'],
-  ['stole cannon', 'Stole Cannon'],
-  ['ff@15 merchant', 'FF@15 Merchant'],
-  ['blames jungler', 'Blames Jungler'],
-  ['first-time ranked', 'First-Time Ranked'],
-  ['afk under tower', 'AFK Under Tower'],
-]);
 
 function sanitizeCrime(raw) {
-  if (!raw || typeof raw !== 'string') return '';
-  const cleaned = raw
-    .normalize('NFKC')
-    .replace(CONTROL_CHARS, '')
-    .replace(HTML_PATTERN, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
-  if (!cleaned || URL_PATTERN.test(cleaned)) return '';
-  return ALLOWED_PUBLIC_SINS.get(cleaned) || '';
+  return resolvePublicSin(raw);
 }
 
 function toSortedTop(map, limit) {
@@ -195,7 +149,9 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'invalid_json' }, 400);
   }
 
-  const wardenName = sanitizeWardenName(body && body.wardenName);
+  // Derive leaderboard identity strictly from verified session cookie (prevents spoofing)
+  const authUser = await getAuthenticatedUser(request, kv);
+  const wardenName = authUser ? sanitizeWardenName(authUser.username) : DEFAULT_WARDEN;
   const crime = sanitizeCrime(body && body.crime);
   const parsedAmount = parseInt(body && body.amount, 10);
   const amount = Number.isFinite(parsedAmount) && parsedAmount >= 1 && parsedAmount <= 3 ? parsedAmount : 1;

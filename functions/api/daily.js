@@ -10,6 +10,8 @@
  *   KV namespace:  (create one, e.g. "soul-harvester-kv")
  */
 
+import { jsonResponse, getKv } from './_shared.js';
+
 export const RESET_HOUR_UTC = 3;
 export const KV_TTL_SECONDS = 48 * 60 * 60; // Auto-expire old daily buckets after 48h
 const HOUR_MS = 60 * 60 * 1000;
@@ -80,21 +82,6 @@ export function getNextResetAt(nowMs, resetHourUtc = RESET_HOUR_UTC) {
     0
   );
   return nowMs < reset ? reset : reset + 24 * 60 * 60 * 1000;
-}
-
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
-}
-
-function getKv(env) {
-  if (!env) return null;
-  return env.SOUL_KV || env.SOULS_KV || null;
 }
 
 export async function onRequestGet({ env }) {

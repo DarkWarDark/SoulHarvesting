@@ -79,6 +79,28 @@
       cloned.karthusRequiem = true;
       cloned.bonusSouls = Number(rec.bonusSouls) || 3;
     }
+    if (rec.viegoTriggered) {
+      cloned.viegoTriggered = true;
+    }
+    if (rec.viegoActive) {
+      cloned.viegoActive = true;
+    }
+    if (rec.viegoDouble) {
+      cloned.viegoDouble = true;
+      cloned.bonusSouls = Number(rec.bonusSouls) || 2;
+    }
+    if (rec.viegoEnded) {
+      cloned.viegoEnded = true;
+    }
+    if (rec.viego && typeof rec.viego === 'object') {
+      cloned.viego = Object.assign({}, rec.viego);
+    }
+    if (rec.hourly && typeof rec.hourly === 'object') {
+      cloned.hourly = Object.assign({}, rec.hourly);
+    }
+    if (typeof rec.bonusSouls === 'number' && !cloned.bonusSouls) {
+      cloned.bonusSouls = rec.bonusSouls;
+    }
     return cloned;
   }
 
@@ -136,6 +158,12 @@
     var rec = cloneRecord(payload);
     delete rec.kalistaSaved;
     delete rec.karthusRequiem;
+    delete rec.viegoTriggered;
+    delete rec.viegoActive;
+    delete rec.viegoDouble;
+    delete rec.viegoEnded;
+    delete rec.viego;
+    delete rec.hourly;
     delete rec.bonusSouls;
     rec.key = key;
     map[key] = rec;
@@ -147,6 +175,28 @@
     if (payload && payload.karthusRequiem) {
       out.karthusRequiem = true;
       out.bonusSouls = Number(payload.bonusSouls) || 3;
+    }
+    if (payload && payload.viegoTriggered) {
+      out.viegoTriggered = true;
+    }
+    if (payload && payload.viegoActive) {
+      out.viegoActive = true;
+    }
+    if (payload && payload.viegoDouble) {
+      out.viegoDouble = true;
+      out.bonusSouls = Number(payload.bonusSouls) || 2;
+    }
+    if (payload && payload.viegoEnded) {
+      out.viegoEnded = true;
+    }
+    if (payload && payload.viego && typeof payload.viego === 'object') {
+      out.viego = Object.assign({}, payload.viego);
+    }
+    if (payload && payload.hourly && typeof payload.hourly === 'object') {
+      out.hourly = Object.assign({}, payload.hourly);
+    }
+    if (payload && typeof payload.bonusSouls === 'number' && !out.bonusSouls) {
+      out.bonusSouls = payload.bonusSouls;
     }
     return Promise.resolve(out);
   };
@@ -190,6 +240,7 @@
     var opts = Object.assign(
       {
         headers: this.headers,
+        credentials: 'same-origin',
         cache: 'no-store',
         signal: controller ? controller.signal : undefined,
       },
@@ -265,8 +316,35 @@
         rec.karthusRequiem = true;
         rec.bonusSouls = Number(data.bonusSouls) || 3;
       }
+      if (data && data.viegoTriggered) {
+        rec.viegoTriggered = true;
+      }
+      if (data && data.viegoActive) {
+        rec.viegoActive = true;
+      }
+      if (data && data.viegoDouble) {
+        rec.viegoDouble = true;
+        rec.bonusSouls = Number(data.bonusSouls) || 2;
+      }
+      if (data && data.viegoEnded) {
+        rec.viegoEnded = true;
+      }
+      if (data && data.viego && typeof data.viego === 'object') {
+        rec.viego = Object.assign({}, data.viego);
+      }
+      if (data && data.hourly && typeof data.hourly === 'object') {
+        rec.hourly = Object.assign({}, data.hourly);
+      }
+      if (data && typeof data.bonusSouls === 'number' && !rec.bonusSouls) {
+        rec.bonusSouls = data.bonusSouls;
+      }
       return rec;
     });
+  };
+
+  RemoteSoulAdapter.prototype.getActorStatus = function (reaperKey) {
+    var qs = '?status=1' + (reaperKey ? '&reaper=' + encodeURIComponent(reaperKey) : '');
+    return this.request(qs, { method: 'GET' });
   };
 
   RemoteSoulAdapter.prototype.searchSoulRecords = function (query) {
@@ -401,6 +479,22 @@
         return fb.searchSoulRecords(query);
       }
     );
+  };
+
+  SoulStoreService.prototype.getActorStatus = function (reaperKey) {
+    var self = this;
+    if (this.adapter === this.fallbackAdapter || typeof this.adapter.getActorStatus !== 'function') {
+      return Promise.resolve(null);
+    }
+    return this.adapter
+      .getActorStatus(reaperKey)
+      .then(function (data) {
+        self.degradedToLocal = false;
+        return data || null;
+      })
+      .catch(function () {
+        return null;
+      });
   };
 
   /* ---- Daily Global Harvest Counter (03:00 UTC reset) ---- */
@@ -632,6 +726,7 @@
     return fetch(this.reapsEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify(event),
       cache: 'no-store',
       signal: controller ? controller.signal : undefined,
@@ -711,6 +806,7 @@
     return fetch(this.reapsEndpoint + '?' + params.join('&'), {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
       cache: 'no-store',
       signal: controller ? controller.signal : undefined,
     })
@@ -909,6 +1005,7 @@
     return fetch(this.leaderboardEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify({ wardenName: wardenName, crime: crime, amount: addBy }),
       cache: 'no-store',
       signal: controller ? controller.signal : undefined,
@@ -981,6 +1078,8 @@
     var toPublicSin = function (raw, ritualId) {
       if (ritualId === 'kalista_save') return 'Saved by Kalista (12h Ward)';
       if (ritualId === 'karthus_requiem') return 'Marked by Requiem (+3)';
+      if (ritualId === 'viego_domination') return 'Possessed by the Ruined King';
+      if (ritualId === 'viego_echo') return 'Ruined Echo (+2)';
       return ns.getPublicSin ? ns.getPublicSin(raw) : '';
     };
     var reaps = this.readLocalReapEvents()

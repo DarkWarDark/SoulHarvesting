@@ -3,19 +3,19 @@
 
   // Guaranteed on Tilt 9-10 (weighted random; 4th clip is rare at 10%)
   var HIGH_TILT_VOICES = [
-    { src: './audio/high-laugh-1.mp3', weight: 30 },
-    { src: './audio/high-laugh-2.mp3', weight: 30 },
-    { src: './audio/high-laugh-3.mp3', weight: 30 },
-    { src: './audio/high-rare-me.mp3', weight: 10 },
+    { src: './audio/thresh/high-laugh-1.mp3', weight: 30 },
+    { src: './audio/thresh/high-laugh-2.mp3', weight: 30 },
+    { src: './audio/thresh/high-laugh-3.mp3', weight: 30 },
+    { src: './audio/thresh/high-rare-me.mp3', weight: 10 },
   ];
 
   // Cycled on Tilt 1-8 (shuffled deck so all 5 play before repeating)
   var CYCLE_TILT_VOICES = [
-    './audio/voice-this-way.mp3',
-    './audio/voice-screaming.mp3',
-    './audio/voice-no-one.mp3',
-    './audio/voice-seen-soul.mp3',
-    './audio/voice-my-house.mp3',
+    './audio/thresh/voice-this-way.mp3',
+    './audio/thresh/voice-screaming.mp3',
+    './audio/thresh/voice-no-one.mp3',
+    './audio/thresh/voice-seen-soul.mp3',
+    './audio/thresh/voice-my-house.mp3',
   ];
 
   // Voice playback tuning (balanced with procedural SFX, 1s after ritual impact)
@@ -24,53 +24,75 @@
 
   // Interactive lantern poke Easter Egg (triggers at 23 pokes, random clip from 3)
   var LANTERN_POKE_VOICES = [
-    { src: './audio/lantern-poke-18.mp3', quote: 'Come out and play.' },
-    { src: './audio/lantern-poke-20.mp3', quote: 'I own you.' },
-    { src: './audio/lantern-poke-23.mp3', quote: 'Flesh is a prison.' },
+    { src: './audio/thresh/lantern-poke-18.mp3', quote: 'Come out and play.' },
+    { src: './audio/thresh/lantern-poke-20.mp3', quote: 'I own you.' },
+    { src: './audio/thresh/lantern-poke-23.mp3', quote: 'Flesh is a prison.' },
   ];
   var LANTERN_POKE_TRIGGER = 23;
 
-  // Mordekaiser event & Realm of Death voice pools
+  // Mordekaiser event & Realm of Death voice pools + Nightfall Q SFX
+  var MORDE_Q_SFX = './audio/mordekaiser/morde-q-slam.ogg';
   var MORDE_LANTERN_VOICE = {
-    src: './audio/morde-click-once.mp3',
+    src: './audio/mordekaiser/morde-click-once.mp3',
     quote: 'You only need to click once, fool.',
   };
   var MORDE_LANTERN_COOLDOWN_CLICKS = 35;
   var MORDE_HIGH_TILT_VOICES = [
-    { src: './audio/morde-laugh-1.mp3', quote: 'Mmh-heh-heh-heh...' },
-    { src: './audio/morde-laugh-2.mp3', quote: 'Heh-ha-ha-ha!' },
+    { src: './audio/mordekaiser/morde-laugh-1.mp3', quote: 'Mmh-heh-heh-heh...' },
+    { src: './audio/mordekaiser/morde-laugh-2.mp3', quote: 'Heh-ha-ha-ha!' },
   ];
   var MORDE_CYCLE_TILT_VOICES = [
-    './audio/morde-voice-shred.mp3',
-    './audio/morde-voice-affliction.mp3',
-    './audio/morde-voice-torment.mp3',
-    './audio/morde-voice-painful.mp3',
-    './audio/morde-voice-suffering.mp3',
-    './audio/morde-voice-roar.mp3',
+    './audio/mordekaiser/morde-voice-shred.mp3',
+    './audio/mordekaiser/morde-voice-affliction.mp3',
+    './audio/mordekaiser/morde-voice-torment.mp3',
+    './audio/mordekaiser/morde-voice-painful.mp3',
+    './audio/mordekaiser/morde-voice-suffering.mp3',
+    './audio/mordekaiser/morde-voice-roar.mp3',
   ];
 
   // Kalista Fate's Call intervention voice pool (cycled through shuffled deck)
   var KALISTA_VOICES = [
-    './audio/kalista-voice-spears.mp3',
-    './audio/kalista-voice-time.mp3',
-    './audio/kalista-voice-turn.mp3',
-    './audio/kalista-voice-return.mp3',
-    './audio/kalista-voice-path.mp3',
-    './audio/kalista-voice-bond.mp3',
-    './audio/kalista-voice-pact.mp3',
-    './audio/kalista-voice-trust.mp3',
+    './audio/kalista/kalista-voice-spears.mp3',
+    './audio/kalista/kalista-voice-time.mp3',
+    './audio/kalista/kalista-voice-turn.mp3',
+    './audio/kalista/kalista-voice-return.mp3',
+    './audio/kalista/kalista-voice-path.mp3',
+    './audio/kalista/kalista-voice-bond.mp3',
+    './audio/kalista/kalista-voice-pact.mp3',
+    './audio/kalista/kalista-voice-trust.mp3',
   ];
 
   // Karthus Requiem intervention voice pool (cycled through shuffled deck)
   var KARTHUS_VOICES = [
-    './audio/karthus-voice-certainty.mp3',
-    './audio/karthus-voice-crossover.mp3',
-    './audio/karthus-voice-crown.mp3',
-    './audio/karthus-voice-death.mp3',
-    './audio/karthus-voice-laugh.mp3',
-    './audio/karthus-voice-song.mp3',
-    './audio/karthus-voice-souls.mp3',
-    './audio/karthus-voice-time.mp3',
+    './audio/karthus/karthus-voice-certainty.mp3',
+    './audio/karthus/karthus-voice-crossover.mp3',
+    './audio/karthus/karthus-voice-crown.mp3',
+    './audio/karthus/karthus-voice-death.mp3',
+    './audio/karthus/karthus-voice-laugh.mp3',
+    './audio/karthus/karthus-voice-song.mp3',
+    './audio/karthus/karthus-voice-souls.mp3',
+    './audio/karthus/karthus-voice-time.mp3',
+  ];
+
+  // Viego Sovereign's Domination voice lines:
+  // Initial takeover plays viego-encounter-laugh.ogg; the 14 clips below cycle without repeating across remaining reaps
+  var VIEGO_ENCOUNTER_VOICE = './audio/viego/viego-encounter-laugh.ogg';
+  var VIEGO_VOICE_DECK_KEY = 'soul_harvester_viego_deck_v1';
+  var VIEGO_VOICES = [
+    './audio/viego/viego-voice-brought-ruin.ogg',
+    './audio/viego/viego-voice-carnage.ogg',
+    './audio/viego/viego-voice-consume.ogg',
+    './audio/viego/viego-voice-demand.ogg',
+    './audio/viego/viego-voice-deny.ogg',
+    './audio/viego/viego-voice-desire.ogg',
+    './audio/viego/viego-voice-face-king.ogg',
+    './audio/viego/viego-voice-forward-mist.ogg',
+    './audio/viego/viego-voice-laugh-short.ogg',
+    './audio/viego/viego-voice-not-hero.ogg',
+    './audio/viego/viego-voice-pain.ogg',
+    './audio/viego/viego-voice-ruin-all.ogg',
+    './audio/viego/viego-voice-ruination.ogg',
+    './audio/viego/viego-voice-stop-me.ogg',
   ];
 
   // Trigger probability by tilt score (1-8 scales up; 9-10 is guaranteed 100%)
@@ -96,14 +118,7 @@
     this.activeVoiceEl = null;
     this.voiceTimerId = null;
     this.voicePlayToken = 0;
-    this.cycleDeck = [];
-    this.lastCycleClip = null;
-    this.mordeCycleDeck = [];
-    this.lastMordeCycleClip = null;
-    this.kalistaCycleDeck = [];
-    this.lastKalistaClip = null;
-    this.karthusCycleDeck = [];
-    this.lastKarthusClip = null;
+    this.voiceDecks = {};
     this.mordeLanternCooldown = 0;
     this.lastHighTiltQuote = null;
   }
@@ -207,26 +222,35 @@
     return HIGH_TILT_VOICES[0].src;
   };
 
-  SoulAudioEngine.prototype.pickCycleVoice = function () {
-    if (!this.cycleDeck.length) {
-      var deck = CYCLE_TILT_VOICES.slice();
+  SoulAudioEngine.prototype.drawVoiceDeck = function (deckKey, clips) {
+    if (!Array.isArray(clips) || !clips.length) return null;
+    var state = this.voiceDecks[deckKey];
+    if (!state) {
+      state = { deck: [], last: null };
+      this.voiceDecks[deckKey] = state;
+    }
+    if (!state.deck.length) {
+      var deck = clips.slice();
       for (var i = deck.length - 1; i > 0; i--) {
         var j = Math.floor(Math.random() * (i + 1));
         var tmp = deck[i];
         deck[i] = deck[j];
         deck[j] = tmp;
       }
-      // Avoid repeating the exact same clip across deck boundaries
-      if (deck.length > 1 && deck[deck.length - 1] === this.lastCycleClip) {
+      if (deck.length > 1 && deck[deck.length - 1] === state.last) {
         var swap = deck[0];
         deck[0] = deck[deck.length - 1];
         deck[deck.length - 1] = swap;
       }
-      this.cycleDeck = deck;
+      state.deck = deck;
     }
-    var next = this.cycleDeck.pop();
-    this.lastCycleClip = next;
+    var next = state.deck.pop();
+    state.last = next;
     return next;
+  };
+
+  SoulAudioEngine.prototype.pickCycleVoice = function () {
+    return this.drawVoiceDeck('thresh', CYCLE_TILT_VOICES);
   };
 
   SoulAudioEngine.prototype.playVoiceWithElement = function (src, delaySec, token, fallbackFn) {
@@ -334,66 +358,144 @@
   };
 
   SoulAudioEngine.prototype.pickMordeCycleVoice = function () {
-    if (!this.mordeCycleDeck.length) {
-      var deck = MORDE_CYCLE_TILT_VOICES.slice();
-      for (var i = deck.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
-        var tmp = deck[i];
-        deck[i] = deck[j];
-        deck[j] = tmp;
-      }
-      if (deck.length > 1 && deck[deck.length - 1] === this.lastMordeCycleClip) {
-        var swap = deck[0];
-        deck[0] = deck[deck.length - 1];
-        deck[deck.length - 1] = swap;
-      }
-      this.mordeCycleDeck = deck;
-    }
-    var next = this.mordeCycleDeck.pop();
-    this.lastMordeCycleClip = next;
-    return next;
+    return this.drawVoiceDeck('mordekaiser', MORDE_CYCLE_TILT_VOICES);
   };
 
   SoulAudioEngine.prototype.pickKalistaVoice = function () {
-    if (!this.kalistaCycleDeck.length) {
-      var deck = KALISTA_VOICES.slice();
-      for (var i = deck.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
-        var tmp = deck[i];
-        deck[i] = deck[j];
-        deck[j] = tmp;
-      }
-      if (deck.length > 1 && deck[deck.length - 1] === this.lastKalistaClip) {
-        var swap = deck[0];
-        deck[0] = deck[deck.length - 1];
-        deck[deck.length - 1] = swap;
-      }
-      this.kalistaCycleDeck = deck;
-    }
-    var next = this.kalistaCycleDeck.pop();
-    this.lastKalistaClip = next;
-    return next;
+    return this.drawVoiceDeck('kalista', KALISTA_VOICES);
   };
 
   SoulAudioEngine.prototype.pickKarthusVoice = function () {
-    if (!this.karthusCycleDeck.length) {
-      var deck = KARTHUS_VOICES.slice();
+    return this.drawVoiceDeck('karthus', KARTHUS_VOICES);
+  };
+
+  SoulAudioEngine.prototype.pickViegoVoice = function () {
+    if (!VIEGO_VOICES.length) return null;
+    var hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
+    var persisted = null;
+    try {
+      var raw = localStorage.getItem(VIEGO_VOICE_DECK_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.hourBucket === hourBucket && Array.isArray(parsed.deck)) {
+          persisted = parsed;
+        }
+      }
+    } catch (_err) {
+      persisted = null;
+    }
+
+    var state = persisted || this.voiceDecks.viego || { hourBucket: hourBucket, deck: [], last: null };
+    if (state.hourBucket !== hourBucket) {
+      state = { hourBucket: hourBucket, deck: [], last: null };
+    }
+    if (!state.deck.length) {
+      var deck = VIEGO_VOICES.slice();
       for (var i = deck.length - 1; i > 0; i--) {
         var j = Math.floor(Math.random() * (i + 1));
         var tmp = deck[i];
         deck[i] = deck[j];
         deck[j] = tmp;
       }
-      if (deck.length > 1 && deck[deck.length - 1] === this.lastKarthusClip) {
+      if (deck.length > 1 && deck[deck.length - 1] === state.last) {
         var swap = deck[0];
         deck[0] = deck[deck.length - 1];
         deck[deck.length - 1] = swap;
       }
-      this.karthusCycleDeck = deck;
+      state.deck = deck;
     }
-    var next = this.karthusCycleDeck.pop();
-    this.lastKarthusClip = next;
+
+    var next = state.deck.pop();
+    state.last = next;
+    state.hourBucket = hourBucket;
+    this.voiceDecks.viego = state;
+    try {
+      localStorage.setItem(VIEGO_VOICE_DECK_KEY, JSON.stringify(state));
+    } catch (_err) {
+      // ignore storage errors
+    }
     return next;
+  };
+
+  /** Viego's Sovereign's Domination: 10-wave Black Mist convergence -> Ruination Explosion at 1.85s -> encounter laugh. */
+  SoulAudioEngine.prototype.playViegoDomination = function () {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var self = this;
+
+    // 1. Multi-wave Black Mist surging inward from all sides (0.0s - 1.85s)
+    [0.0, 0.36, 0.72, 1.08].forEach(function (off, idx) {
+      self.playNoiseSweep({
+        startOffset: off,
+        duration: 0.78,
+        filterStart: 150 + idx * 90,
+        filterEnd: 1100 + idx * 380,
+        q: 2.2,
+        gain: 0.14 + idx * 0.025,
+      });
+    });
+    this.playTone(ctx, { type: 'sine', freqStart: 58.27, freqEnd: 130.81, duration: 1.82, gain: 0.16, startOffset: 0.0 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 116.54, freqEnd: 261.63, duration: 1.72, gain: 0.085, startOffset: 0.1 });
+
+    // 2. Massive Ruination Explosion detonation at 1.85s as all 10 waves merge
+    this.playTone(ctx, { type: 'sine', freqStart: 128.0, freqEnd: 28.0, duration: 1.5, gain: 0.3, startOffset: 1.85 });
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 196.0, freqEnd: 44.0, duration: 0.72, gain: 0.12, startOffset: 1.85 });
+    this.playNoiseSweep({
+      startOffset: 1.85,
+      duration: 0.95,
+      filterStart: 4200,
+      filterEnd: 200,
+      q: 1.25,
+      gain: 0.26,
+    });
+    [220.0, 261.63, 329.63, 440.0, 523.25].forEach(function (freq, idx) {
+      self.playTone(ctx, {
+        type: idx % 2 === 0 ? 'sine' : 'triangle',
+        freqStart: freq,
+        freqEnd: freq * 0.99,
+        duration: 1.65,
+        gain: idx < 2 ? 0.068 : 0.04,
+        startOffset: 1.89 + idx * 0.045,
+      });
+    });
+
+    // 3. Initial Viego encounter laugh right as he steps upright out of the explosion
+    this.playVoiceClip(VIEGO_ENCOUNTER_VOICE, 1.96);
+  };
+
+  /** Shimmering black-emerald echo chime when Viego's 10% Ruined Echo (+2 Souls) procs. */
+  SoulAudioEngine.prototype.playViegoEchoChime = function (startOffset) {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var offset = startOffset !== undefined ? startOffset : 0.72;
+    var self = this;
+    [587.33, 880.0, 1174.66].forEach(function (freq, idx) {
+      self.playTone(ctx, {
+        type: idx === 1 ? 'triangle' : 'sine',
+        freqStart: freq,
+        freqEnd: freq * 1.02,
+        duration: 0.55,
+        gain: 0.065 - idx * 0.012,
+        startOffset: offset + idx * 0.07,
+      });
+    });
+  };
+
+  SoulAudioEngine.prototype.isVoicePlaying = function () {
+    if (this.voiceTimerId || this.activeVoiceNode) return true;
+    if (this.activeVoiceEl && !this.activeVoiceEl.paused && !this.activeVoiceEl.ended) {
+      return true;
+    }
+    return false;
+  };
+
+  /** Plays a random non-repeating Viego voice line when the user sits idle on the Sanctum during Ruined King Mode. */
+  SoulAudioEngine.prototype.playViegoIdleVoice = function () {
+    if (this.muted || this.isVoicePlaying()) return false;
+    var src = this.pickViegoVoice();
+    if (!src) return false;
+    this.playVoiceClip(src, 0.05);
+    return true;
   };
 
   SoulAudioEngine.prototype.triggerTiltVoice = function (tiltLevel, ritualId) {
@@ -869,45 +971,80 @@
     });
   };
 
-  SoulAudioEngine.prototype.playRealmOfDeath = function () {
-    var ctx = this.ensureContext();
-    if (!ctx) return;
-
-    // Heavy iron chains + ominous purple arena lock
-    this.playChainRattle(0, 3);
-
-    // Deep metallic gong harmonics
-    var gongFreqs = [73.42, 110.0, 155.56, 233.08, 369.99];
+  SoulAudioEngine.prototype.playSfxClip = function (src, gainMultiplier, fallbackFn) {
+    if (this.muted || this.volume <= 0 || !src) return;
     var self = this;
-    gongFreqs.forEach(function (freq, idx) {
+    var volScale = typeof gainMultiplier === 'number' ? gainMultiplier : 0.72;
+    var ctx = this.ensureContext();
+
+    var playViaElement = function () {
+      try {
+        var el = self.audioElements[src];
+        if (!el) {
+          el = new Audio(src);
+          el.preload = 'auto';
+          self.audioElements[src] = el;
+        }
+        el.currentTime = 0;
+        el.volume = Math.max(0, Math.min(1, volScale * (self.muted ? 0 : self.volume)));
+        var p = el.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(function () {
+            if (fallbackFn) fallbackFn();
+          });
+        }
+      } catch (_err) {
+        if (fallbackFn) fallbackFn();
+      }
+    };
+
+    if (ctx && typeof fetch === 'function' && window.location && window.location.protocol !== 'file:') {
+      var loadBuf = this.decodedBuffers[src]
+        ? Promise.resolve(this.decodedBuffers[src])
+        : fetch(src)
+            .then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.arrayBuffer();
+            })
+            .then(function (ab) {
+              return ctx.decodeAudioData(ab);
+            })
+            .then(function (decoded) {
+              self.decodedBuffers[src] = decoded;
+              return decoded;
+            });
+
+      loadBuf
+        .then(function (buffer) {
+          if (self.muted) return;
+          var source = ctx.createBufferSource();
+          source.buffer = buffer;
+          var gainNode = ctx.createGain();
+          gainNode.gain.setValueAtTime(volScale, ctx.currentTime);
+          source.connect(gainNode);
+          gainNode.connect(self.getMasterOutput(ctx));
+          source.start(ctx.currentTime);
+        })
+        .catch(playViaElement);
+      return;
+    }
+
+    playViaElement();
+  };
+
+  SoulAudioEngine.prototype.playRealmOfDeath = function () {
+    var self = this;
+    this.playSfxClip(MORDE_Q_SFX, 0.78, function () {
+      var ctx = self.ensureContext();
+      if (!ctx) return;
       self.playTone(ctx, {
-        freqStart: freq * 1.03,
-        freqEnd: freq * 0.92,
-        type: idx < 2 ? 'sawtooth' : 'triangle',
-        startOffset: 0.28 + idx * 0.015,
-        duration: 1.65 - idx * 0.14,
-        gain: idx === 0 ? 0.2 : 0.085,
+        freqStart: 120,
+        freqEnd: 28,
+        type: 'sine',
+        startOffset: 0.15,
+        duration: 0.9,
+        gain: 0.28,
       });
-    });
-
-    // Nightfall mace slam sub-bass drop
-    this.playTone(ctx, {
-      freqStart: 120,
-      freqEnd: 28,
-      type: 'sine',
-      startOffset: 0.52,
-      duration: 1.1,
-      gain: 0.34,
-    });
-
-    // Distorted iron-void sweep
-    this.playNoiseSweep({
-      startOffset: 0.48,
-      duration: 0.95,
-      filterStart: 2200,
-      filterEnd: 110,
-      q: 4.2,
-      gain: 0.24,
     });
   };
 
@@ -1026,8 +1163,9 @@
     });
   };
 
-  SoulAudioEngine.prototype.playRitual = function (ritualId, tiltLevel) {
+  SoulAudioEngine.prototype.playRitual = function (ritualId, tiltLevel, opts) {
     if (this.muted) return;
+    var options = opts || {};
     switch (ritualId) {
       case 'lantern':
         this.playLanternCapture();
@@ -1048,6 +1186,18 @@
         break;
       default:
         this.playLanternCapture();
+    }
+
+    if (options.viegoDouble) {
+      this.playViegoEchoChime(0.75);
+    }
+
+    if (options.viegoActive) {
+      var viegoVoice = this.pickViegoVoice();
+      if (viegoVoice) {
+        this.playVoiceClip(viegoVoice, VOICE_DELAY_SEC);
+      }
+      return;
     }
 
     this.triggerTiltVoice(tiltLevel, ritualId);

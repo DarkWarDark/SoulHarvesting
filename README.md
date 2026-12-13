@@ -6,65 +6,82 @@ A pure static HTML, CSS, and JavaScript web app (`soulharvesting.pages.dev`) wit
 
 ```text
 SoulHarvesting/
-├── index.html             # Main Shadow Isles Sanctum page & modals
-├── styles.css             # Dark obsidian theme, 4 ritual animations & responsive layout
+├── index.html                   # Main Shadow Isles Sanctum page & modals
+├── 404.html                     # Shadow Isles 404 fallback page
+├── css/
+│   ├── base.css                 # Layout, top bar, lantern, altar, Mist Feed & typing animation
+│   ├── rituals.css              # Ritual animations, shielded modals, Kalista & Karthus stages
+│   └── modals.css               # Vault, Account, Ledger drawer & Ko-fi Tribute modal styles
+├── audio/
+│   ├── thresh/                  # Thresh voicelines, laughs & lantern poke clips
+│   ├── mordekaiser/             # Mordekaiser Realm of Death voicelines
+│   ├── kalista/                 # Kalista Fate's Call voicelines
+│   ├── karthus/                 # Karthus Requiem voicelines
+│   └── viego/                   # Viego Sovereign's Domination laugh & 14 voicelines
+├── img/
+│   ├── champions/               # kalista-cutout.png, karthus-cutout.png, morde-glimpse.jpg
+│   └── icon*.{svg,png}          # PWA & favicon assets
 ├── functions/
+│   ├── _middleware.js           # Dynamic OpenGraph / Discord embed metadata
 │   └── api/
-│       ├── daily.js       # Cloudflare Pages Function for global daily harvest counter (KV)
-│       └── reaps.js       # Cloudflare Pages Function for "who reaped whom" profile history (KV)
+│       ├── _shared.js           # Shared KV, JSON, sanitization & preset sin helpers
+│       ├── auth.js              # Account Register/Login/Logout (PBKDF2-SHA256 + HttpOnly sessions)
+│       ├── daily.js             # Global daily harvest counter (03:00 UTC reset, KV)
+│       ├── feed.js              # Masked preset-only Whispers from the Mist ticker (KV)
+│       ├── leaderboard.js       # Session-verified Daily Top Harvesters & Top 5 Sins (KV)
+│       ├── reaps.js             # Session-verified My Harvests & anonymous Soul Alerts (KV)
+│       └── souls.js             # Global 1h Soul Ward, 14/hr limit, 2-stage weighted RNG & Viego state (KV)
 ├── js/
-│   ├── data.js            # Ritual definitions, crime pills, tilt tiers, Soul Shield config & reaper ranks
-│   ├── soulStore.js       # Storage/backend adapter (localStorage offline + remote HTTP/Cloudflare/Supabase ready)
-│   ├── soulShield.js      # Riot ID validation, client rate limiting & fixed 20h Soul Shield registry
-│   ├── share.js           # OP.GG profile URL builder & shareable harvest receipt helpers
-│   ├── audio.js           # Procedural Web Audio SFX + 9-10 tilt Thresh chuckle
-│   ├── mistCanvas.js      # Fullscreen spectral mist & ritual burst particle canvas
-│   ├── lantern.js         # Interactive SVG Soul Lantern & orbiting wisps
-│   ├── reapStage.js       # 4 bespoke ritual animations + calm-down exhale screen
-│   ├── ledger.js          # localStorage-backed "My Souls" drawer
-│   ├── profile.js         # Sanctum Profile modal: Riot ID sign-in, Who Reaped Me, Blood Feuds & revenge
-│   └── app.js             # App wiring & event handlers
-├── .vs/launch.vs.json     # Visual Studio 2026 F5 browser preview launcher
-└── Open-VisualStudio.exe  # Double-click to open this folder in Visual Studio 2026
+│   ├── data.js                  # Ritual definitions, preset sins, tilt tiers, rare encounters & ranks
+│   ├── soulStore.js             # Storage/backend adapter (SOUL_KV HTTP + localStorage fallback)
+│   ├── soulShield.js            # Riot ID validation, rate limiting & 1h Soul Shield registry
+│   ├── share.js                 # OP.GG URL builder & shareable harvest receipt helpers
+│   ├── receiptCard.js           # 1200×630 PNG Receipt Card & 9:16 Story Poster exporter
+│   ├── audio.js                 # Procedural Web Audio SFX & shuffled champion voice decks
+│   ├── mistCanvas.js            # Fullscreen spectral mist & ritual burst particle canvas
+│   ├── lantern.js               # Interactive SVG Soul Lantern & orbiting wisps
+│   ├── reapStage.js             # Ritual animations, Kalista/Karthus encounters & calm-down screen
+│   ├── ledger.js                # localStorage-backed "My Souls" drawer
+│   ├── profile.js               # Sanctum Account modal: Register/Login, Soul Alerts & Riot binding
+│   ├── vault.js                 # Sanctum Vault: Daily Leaderboard & Soul Ward cooldown lookup
+│   └── app.js                   # App wiring, Mist Feed & letter-by-letter typing animation
+├── .vs/launch.vs.json           # Visual Studio 2026 F5 browser preview launcher
+└── Open-VisualStudio.exe        # Double-click to open this folder in Visual Studio 2026
 ```
 
 ## Soul Shield & Soul Registry
 
 - Riot IDs are normalized to `gamename#tag` (trimmed, lowercased, whitespace collapsed) and used as lookup keys.
-- Each reap stores `region`, `reapedAt`, `shieldUntil`, `reapCount`, `lastCrime`, and `lastRitual`.
-- Re-reaping a soul inside its standard 20-hour Soul Shield cooldown is blocked with a "Soul Shielded" screen and a live countdown; once it expires, the soul can be reaped again.
-- The Vault has an exact-match Riot ID search showing Shielded/Vulnerable status, server shard, reap count, latest crime, and a **View on OP.GG** link. There's no list or ranking of reaped players.
-- After harvesting, the calm-down screen offers **Copy Receipt** (funny one-liner for Discord/X) and **View on OP.GG**.
-- All reads/writes go through `SoulStoreService` (`getSoulRecord`, `upsertSoulRecord`, `searchSoulRecords`) in `js/soulStore.js`.
-- By default it runs in **Local Sanctum (Offline)** mode using `localStorage` (`soul_harvester_shield_v1`), zero backend required for Cloudflare Pages.
-- To enable shared global cooldowns later (e.g. a Cloudflare Pages Function with KV/D1, Supabase, or Firebase), set `window.SOUL_HARVESTER_BACKEND = { mode: 'remote', endpoint: '/api/souls' }` before the deferred scripts run. If the remote endpoint is unreachable, it degrades cleanly back to `localStorage`.
-- Client-side Riot ID validation, crime sanitization, and sliding-window rate limiting reject malformed or spam submissions cleanly before touching storage.
+- Re-reaping a soul inside its standard **1-hour Soul Shield** cooldown (or **12-hour Kalista Ward**) is blocked with a live countdown; once it expires, the soul can be reaped again.
+- Per-user hourly harvest limit is **14 reaps/hour** (resets every clock hour).
+- **Scalable Two-Stage Rare Encounters**: Stage 1 rolls a fixed total rare encounter chance (**2%** normally, boosted to **5%** during Mordekaiser's `00:00–03:00 UTC` *Black Mist Surge*); Stage 2 picks from a weighted champion pool (**Kalista — *Fate's Call*** 12h ward, **Karthus — *Requiem*** `+3 Souls`, **Viego — *Sovereign's Domination*** persistent Ruined King Mode with 10% `+2 Souls` Ruined Echo & Exclusive Event Lock until `14/14` or hour reset).
+- The Vault offers an exact-match Riot ID lookup showing **Warded / Exposed** cooldown status, last ritual, and realm (no public hall of shame or player crime logs).
+- After harvesting (or a Kalista intervention), the stage offers **Save Card (PNG)** (`1200×630`), **Story Poster (9:16)** (`1080×1920`), **Copy Image**, and **Copy Receipt**.
+- All reads/writes go through `SoulStoreService` in `js/soulStore.js` with Cloudflare Pages Functions (`/api/*`) + `SOUL_KV` in production and automatic `localStorage` fallback when running offline.
 
-## Global Daily Harvest Counter (03:00 UTC Reset)
+## Global Daily Counter, Leaderboard & Mist Feed
 
-- Displays **Today's Reaps** beneath the lantern and inside the **Sanctum Vault**, with a live reset countdown.
-- Resets automatically every day at **03:00 UTC** using a shifted UTC day bucket (`YYYY-MM-DD`).
-- **How to enable Global counting on Cloudflare Pages:**
+- **Today's Harvest** & **Daily Top Reapers** reset automatically every day at **03:00 UTC** (`SOUL_KV`).
+- **Top 10 Harvesters** displays logged-in **Sanctum account usernames** (never Riot IDs), and **Top 5 Sins** + **Whispers from the Mist** are masked and restricted to official preset sin pills so no player names or custom text are broadcast publicly.
+- **How to enable Global persistence on Cloudflare Pages:**
   1. In Cloudflare Dashboard, create a **Workers KV** namespace (e.g. `soul-harvester-kv`).
   2. In your Cloudflare Pages project, open **Settings → Functions → KV namespace bindings** and add variable name `SOUL_KV` pointing to that namespace.
-  3. Redeploy — `functions/api/daily.js` (`/api/daily`) will automatically serve and increment the shared global daily counter across all visitors.
-- When running locally or before `SOUL_KV` is bound, it seamlessly falls back to `localStorage` (`soul_harvester_daily_v1`) with the same `03:00 UTC` daily reset.
+  3. Redeploy — all `/api/*` endpoints automatically switch from local fallback to global KV storage.
 
-## Sanctum Profile & Blood Feuds
+## Sanctum Account & Anonymous Soul Alerts
 
-- Click **Sign In** in the top bar to claim your Riot ID (`GameName#TAG`) and server shard — no password or Riot OAuth needed.
-- Every harvest records who reaped whom locally (`soul_harvester_reap_graph_v1`) and syncs globally via `functions/api/reaps.js` (`/api/reaps`) using the same `SOUL_KV` Cloudflare KV binding.
-- Inside **Sanctum Profile**, view:
-  - **Who Reaped Me** (with a 1-click **Reap Back** revenge button and top-bar incoming badge)
-  - **Souls I Reaped** (with Reaper Rank titles from *Wandering Wisp* to *Lord of the Black Mist*)
-  - **Blood Feuds** (mutual rivalry scorecards whenever two summoners have reaped each other)
-- Signed-in reaper attribution also appears in **Vault Soul Ward** lookups, the **Soul Shielded** screen, **Blood Feud Revenge** callouts on the calm-down screen, and shareable **Harvest Receipts**.
+- Click **Sign In** in the top bar to **Register** or **Sign In** with a Sanctum username & password (`functions/api/auth.js` using PBKDF2-SHA256 salted hashes and SHA-256 hashed `HttpOnly` session cookies).
+- Inside **Sanctum Account**, view:
+  - **My Harvests** (session-verified personal harvest history & Reaper Rank from *Wandering Wisp* to *Lord of the Black Mist*, counting `+3` Karthus bonuses)
+  - **Soul Alerts** (private, strictly anonymous notifications once Riot ID binding via the Riot API is enabled — reapers are never named)
+  - **League Account Binding** (ready for Riot API / RSO summoner verification)
 
 ## Deploying to Cloudflare Pages
 
-1. Connect this repository in **Cloudflare Pages** (or drag-and-drop `index.html`, `styles.css`, and `js/`).
+1. Connect this repository in **Cloudflare Pages**.
 2. Set **Framework preset** to `None`.
 3. Leave **Build command** blank and set **Build output directory** to `/`.
+4. Bind a Workers KV namespace named `SOUL_KV` under **Settings → Functions → KV namespace bindings**.
 
 ## Opening in Visual Studio Enterprise (2026)
 

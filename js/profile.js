@@ -33,6 +33,13 @@
         accent: (ns.KARTHUS_EVENT && ns.KARTHUS_EVENT.accent) || '#16804a',
       };
     }
+    if (ritualId === 'viego_domination') {
+      return {
+        id: 'viego_domination',
+        shortLabel: 'Ruination',
+        accent: (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#138a6b',
+      };
+    }
     return (
       (ns.RITUALS || []).find(function (r) {
         return r.id === ritualId;

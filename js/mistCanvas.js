@@ -318,9 +318,118 @@
         x: cx,
         y: cy,
         radius: 10,
-        targetRadius: Math.max(this.width, this.height) * 0.36,
+        targetRadius: Math.max(w, h) * 0.36,
         alpha: 0.8,
         color: '#86efac',
+      });
+    } else if (ritualId === 'viego_domination') {
+      // Phase 1 (0.0s - 1.85s): Staggered dark Black Mist waves rushing in from ALL sides & corners into center
+      var selfCanvas = this;
+      var spawnViegoMistWave = function (waveIndex) {
+        if (!selfCanvas.canvas) return;
+        var ww = selfCanvas.canvas.width;
+        var hh = selfCanvas.canvas.height;
+        var ccx = ww * 0.5;
+        var ccy = hh * 0.5;
+        var perWave = selfCanvas.reducedMotion ? 12 : 28;
+        for (var k = 0; k < perWave; k++) {
+          var dir = (k + waveIndex) % 8; // 8 directions around screen perimeter
+          var sx, sy;
+          if (dir === 0) { sx = -30 - Math.random() * 60; sy = Math.random() * hh; }
+          else if (dir === 1) { sx = ww + 30 + Math.random() * 60; sy = Math.random() * hh; }
+          else if (dir === 2) { sx = Math.random() * ww; sy = -30 - Math.random() * 60; }
+          else if (dir === 3) { sx = Math.random() * ww; sy = hh + 30 + Math.random() * 60; }
+          else if (dir === 4) { sx = -20; sy = -20; }
+          else if (dir === 5) { sx = ww + 20; sy = -20; }
+          else if (dir === 6) { sx = -20; sy = hh + 20; }
+          else { sx = ww + 20; sy = hh + 20; }
+
+          var dxV = ccx - sx;
+          var dyV = ccy - sy;
+          var distV = Math.max(1, Math.hypot(dxV, dyV));
+          var speedV = (distV / 52) * (0.8 + Math.random() * 0.48);
+          selfCanvas.burstParticles.push({
+            x: sx,
+            y: sy,
+            vx: (dxV / distV) * speedV,
+            vy: (dyV / distV) * speedV,
+            size: 3.2 + Math.random() * 5.4,
+            alpha: 0.92,
+            decay: 0.015 + Math.random() * 0.008,
+            color: k % 6 === 0 ? '#3aa88b' : k % 3 === 0 ? '#0d6b54' : k % 2 === 0 ? '#04241e' : '#030d10',
+            mode: 'vortex',
+            targetX: ccx,
+            targetY: ccy,
+          });
+        }
+      };
+
+      spawnViegoMistWave(0);
+      setTimeout(function () { spawnViegoMistWave(1); }, 360);
+      setTimeout(function () { spawnViegoMistWave(2); }, 740);
+      setTimeout(function () { spawnViegoMistWave(3); }, 1120);
+    } else if (ritualId === 'viego_explosion') {
+      // Phase 2 (1.85s): Asymmetric jagged Ruination Explosion — directional jets & smoky blast plumes (smooth 60fps)
+      var jetCount = 12;
+      var jetAngles = [];
+      for (var j = 0; j < jetCount; j++) {
+        jetAngles.push((Math.PI * 2 * j) / jetCount + (Math.random() - 0.5) * 0.32);
+      }
+      var blastCount = this.reducedMotion ? 36 : 92;
+      for (i = 0; i < blastCount; i++) {
+        var jetAngle = jetAngles[i % jetCount];
+        var isCoreCloud = i % 4 === 0;
+        var spread = isCoreCloud ? (Math.random() - 0.5) * 0.85 : (Math.random() - 0.5) * 0.22;
+        var bAngle = jetAngle + spread;
+        var jetBoost = (i % 3 === 0 ? 1.4 : i % 2 === 0 ? 1.05 : 0.72);
+        var bSpeed = isCoreCloud
+          ? (2.2 + Math.random() * 6.4)
+          : (5.4 + Math.random() * 14) * jetBoost;
+        this.burstParticles.push({
+          x: cx + (Math.random() - 0.5) * 30,
+          y: cy + (Math.random() - 0.5) * 30,
+          vx: Math.cos(bAngle) * bSpeed,
+          vy: Math.sin(bAngle) * bSpeed,
+          size: isCoreCloud ? (5.5 + Math.random() * 8) : (2.4 + Math.random() * 5.2),
+          alpha: isCoreCloud ? 0.76 : 0.98,
+          decay: isCoreCloud ? (0.017 + Math.random() * 0.01) : (0.015 + Math.random() * 0.012),
+          color: i % 7 === 0 ? '#7ef0d0' : i % 3 === 0 ? '#117a60' : i % 2 === 0 ? '#052922' : '#030d10',
+          mode: isCoreCloud ? 'spark' : 'shard',
+        });
+      }
+    } else if (ritualId === 'viego_echo') {
+      // Double-soul Ruined Echo dark viridian-obsidian pulse
+      var echoCount = this.reducedMotion ? 22 : 56;
+      for (i = 0; i < echoCount; i++) {
+        var eAngle = (Math.PI * 2 * i) / echoCount + Math.random() * 0.25;
+        var eSpeed = 2.8 + Math.random() * 7.8;
+        this.burstParticles.push({
+          x: cx + (Math.random() - 0.5) * 28,
+          y: cy + (Math.random() - 0.5) * 28,
+          vx: Math.cos(eAngle) * eSpeed,
+          vy: Math.sin(eAngle) * eSpeed,
+          size: 2.2 + Math.random() * 4.4,
+          alpha: 0.95,
+          decay: 0.014 + Math.random() * 0.01,
+          color: i % 3 === 0 ? '#3aa88b' : i % 2 === 0 ? '#0d6b54' : '#04161a',
+          mode: 'shard',
+        });
+      }
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 18,
+        targetRadius: Math.max(w, h) * 0.44,
+        alpha: 0.84,
+        color: '#0d6b54',
+      });
+      this.shockwaves.push({
+        x: cx,
+        y: cy,
+        radius: 10,
+        targetRadius: Math.max(w, h) * 0.3,
+        alpha: 0.76,
+        color: '#3aa88b',
       });
     } else {
       for (i = 0; i < 42; i++) {
