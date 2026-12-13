@@ -95,17 +95,22 @@
 
   var SPECIAL_CHAMPION_BG = {
     karthus_requiem: {
-      src: './img/karthus-cutout.png',
+      src: './img/champions/karthus-cutout.png',
       accent: '#16804a',
       mode: 'cutout',
     },
     kalista_save: {
-      src: './img/kalista-cutout.png',
+      src: './img/champions/kalista-cutout.png',
       accent: '#17c3d1',
       mode: 'cutout',
     },
+    viego_domination: {
+      src: './img/champions/viego-cutout.png',
+      accent: '#138a6b',
+      mode: 'cutout',
+    },
     realm_of_death: {
-      src: './img/morde-glimpse.jpg',
+      src: './img/champions/morde-glimpse.jpg',
       accent: '#769487',
       mode: 'cover',
     },
@@ -216,11 +221,13 @@
   function getChampionCallout(ritualId) {
     switch (ritualId) {
       case 'karthus_requiem':
-        return 'KARTHUS APPEARED · REQUIEM DETONATED (+3 SOULS)';
+        return 'KARTHUS APPEARED — REQUIEM DETONATED (+3 SOULS)';
+      case 'viego_domination':
+        return 'VIEGO APPEARED — SOVEREIGN\u2019S DOMINATION';
       case 'realm_of_death':
         return 'MORDEKAISER HAMMERED THEM INTO THE DEATH REALM';
       case 'kalista_save':
-        return 'KALISTA INTERVENED · FATE\u2019S CALL (12H WARD)';
+        return 'KALISTA INTERVENED — FATE\u2019S CALL (12H WARD)';
       case 'lantern':
         return 'THRESH SEALED THEIR SOUL IN THE LANTERN';
       default:
@@ -234,6 +241,9 @@
     }
     if (ritualId === 'karthus_requiem') {
       return { main: 'MARKED', sub: 'BY KARTHUS\u2019S REQUIEM' };
+    }
+    if (ritualId === 'viego_domination') {
+      return { main: 'POSSESSED', sub: 'BY THE RUINED KING' };
     }
     if (ritualId === 'realm_of_death') {
       return { main: 'BANISHED', sub: 'BY MORDEKAISER\u2019S NIGHTFALL' };
@@ -398,6 +408,89 @@
     ctx.beginPath();
     ctx.arc(0, 77, 4.2, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawViegoCrownCrest(ctx, cx, cy, scale) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale || 1, scale || 1);
+
+    ctx.shadowColor = 'rgba(19, 138, 107, 0.85)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = 'rgba(19, 138, 107, 0.28)';
+    ctx.strokeStyle = '#42cfa8';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'miter';
+
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(12, 8);
+    ctx.lineTo(44, -12);
+    ctx.lineTo(28, 22);
+    ctx.lineTo(-28, 22);
+    ctx.lineTo(-44, -12);
+    ctx.lineTo(-12, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#a6f4de';
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(5, 2);
+    ctx.lineTo(0, 14);
+    ctx.lineTo(-5, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = '#42cfa8';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-30, 30);
+    ctx.lineTo(30, 30);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawViegoEchoStamp(ctx, cx, cy) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.1);
+
+    var w = 312;
+    var h = 84;
+
+    ctx.shadowColor = 'rgba(19, 138, 107, 0.6)';
+    ctx.shadowBlur = 24;
+
+    roundedRectPath(ctx, -w / 2, -h / 2, w, h, 10);
+    ctx.fillStyle = 'rgba(3, 11, 14, 0.96)';
+    ctx.fill();
+
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#138a6b';
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+
+    roundedRectPath(ctx, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 6);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(66, 207, 168, 0.45)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#c8efe4';
+    ctx.font = '800 18px "Cinzel", Georgia, serif';
+    ctx.fillText('RUINED ECHO  ×2 SOULS', 0, -13);
+
+    ctx.fillStyle = '#42cfa8';
+    ctx.font = 'italic 700 13px "Cinzel", Georgia, serif';
+    ctx.fillText('— Viego, The Ruined King', 0, 15);
 
     ctx.restore();
   }
@@ -576,9 +669,10 @@
     ctx.fillText('SHADOW ISLES BOUNTY RECEIPT', 121, 86);
 
     // Verdict pill (top right)
+    var isSpecialChamp = Boolean(SPECIAL_CHAMPION_BG[ritual.id]);
     var verdictText = String(data.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase();
     ctx.font = '700 13px "JetBrains Mono", monospace';
-    var verdictW = ctx.measureText(verdictText).width + 38;
+    var verdictW = ctx.measureText(verdictText).width + (isSpecialChamp ? 32 : 38);
     var verdictX = CARD_W - 64 - verdictW;
     var verdictY = 62;
 
@@ -589,14 +683,16 @@
     ctx.strokeStyle = hexToRgba(accent, 0.62);
     ctx.stroke();
 
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(verdictX + 16, verdictY + 18, 4, 0, Math.PI * 2);
-    ctx.fill();
+    if (!isSpecialChamp) {
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(verdictX + 16, verdictY + 18, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#eefaf6';
     ctx.textBaseline = 'middle';
-    ctx.fillText(verdictText, verdictX + 27, verdictY + 18);
+    ctx.fillText(verdictText, verdictX + (isSpecialChamp ? 16 : 27), verdictY + 18);
 
     // Header subtle divider
     var divGrad = ctx.createLinearGradient(64, 120, 820, 120);
@@ -656,7 +752,9 @@
 
     // Ritual subtitle line + Champion Cameo Callout
     var isKalistaCard = ritual.id === 'kalista_save';
-    var championNote = getChampionCallout(ritual.id);
+    var championNote = data.viegoDouble
+      ? 'RUINED ECHO (+2 SOULS) — SIGNED BY VIEGO'
+      : getChampionCallout(ritual.id);
     ctx.textBaseline = 'top';
     ctx.fillStyle = accent;
     ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -745,9 +843,12 @@
     var calmText = truncateToWidth(ctx, data.calmQuote || ritual.calmQuote || '', tiltW);
     ctx.fillText(calmText, contentX, barY + 28);
 
-    // 8. Blood Feud Revenge Stamp (if applicable)
+    // 8. Blood Feud Revenge Stamp or Viego Ruined Echo Signature Stamp + Top Crown (ONLY on double reap)
     if (isRevenge) {
       drawRevengeStamp(ctx, 985, 190);
+    } else if (data.viegoDouble) {
+      drawViegoCrownCrest(ctx, CARD_W / 2, 46, 0.92);
+      drawViegoEchoStamp(ctx, 965, 186);
     }
 
     // 9. Footer / Signature Bar
@@ -954,19 +1055,27 @@
     // 4. Centerpiece Lantern Emblem
     drawLanternEmblem(ctx, cx, 610, 2.02, accent);
 
-    // Blood Feud revenge stamp (angled top-right of lantern)
+    // Blood Feud revenge stamp or Viego Ruined Echo signature stamp (angled top-right of lantern)
     if (isRevenge) {
       ctx.save();
       ctx.translate(785, 470);
       ctx.scale(1.12, 1.12);
       drawRevengeStamp(ctx, 0, 0);
       ctx.restore();
+    } else if (data.viegoDouble) {
+      drawViegoCrownCrest(ctx, cx, 78, 1.15);
+      ctx.save();
+      ctx.translate(765, 470);
+      ctx.scale(1.08, 1.08);
+      drawViegoEchoStamp(ctx, 0, 0);
+      ctx.restore();
     }
 
     // 5. Verdict Pill
+    var isSpecialPoster = Boolean(SPECIAL_CHAMPION_BG[ritual.id]);
     var verdictText = String(data.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase();
     ctx.font = '700 20px "JetBrains Mono", monospace';
-    var verdictW = Math.min(860, ctx.measureText(verdictText).width + 64);
+    var verdictW = Math.min(860, ctx.measureText(verdictText).width + (isSpecialPoster ? 52 : 64));
     var verdictX = cx - verdictW / 2;
     var verdictY = 890;
 
@@ -977,15 +1086,21 @@
     ctx.strokeStyle = hexToRgba(accent, 0.68);
     ctx.stroke();
 
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(verdictX + 24, verdictY + 26, 5.5, 0, Math.PI * 2);
-    ctx.fill();
+    if (!isSpecialPoster) {
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.arc(verdictX + 24, verdictY + 26, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.fillStyle = '#eefaf6';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(truncateToWidth(ctx, verdictText, verdictW - 56), cx + 8, verdictY + 26);
+    ctx.fillText(
+      truncateToWidth(ctx, verdictText, verdictW - (isSpecialPoster ? 40 : 56)),
+      cx + (isSpecialPoster ? 0 : 8),
+      verdictY + 26
+    );
 
     // 6. Harvested Summoner Target Block
     ctx.textBaseline = 'top';
@@ -1208,7 +1323,9 @@
 
   /** Render the 1200x630 Soul Receipt card onto an offscreen canvas. */
   function renderReceiptCard(reapData, skipChampionBg) {
-    var ritualId = reapData && reapData.ritual && reapData.ritual.id;
+    var ritualId = (reapData && reapData.viegoDouble)
+      ? 'viego_domination'
+      : (reapData && reapData.ritual && reapData.ritual.id);
     return Promise.all([
       waitForFonts(),
       skipChampionBg ? Promise.resolve(null) : loadChampionBgImage(ritualId),
@@ -1224,7 +1341,9 @@
 
   /** Render the 1080x1920 vertical 9:16 Wanted Story Poster onto an offscreen canvas. */
   function renderStoryPoster(reapData, skipChampionBg) {
-    var ritualId = reapData && reapData.ritual && reapData.ritual.id;
+    var ritualId = (reapData && reapData.viegoDouble)
+      ? 'viego_domination'
+      : (reapData && reapData.ritual && reapData.ritual.id);
     return Promise.all([
       waitForFonts(),
       skipChampionBg ? Promise.resolve(null) : loadChampionBgImage(ritualId),

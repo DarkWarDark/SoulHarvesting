@@ -80,6 +80,14 @@
     });
     if (data.ritual && data.ritual.id === 'karthus_requiem') {
       line = line.replace(/\b1x soul\b/i, '3x souls (+3 Karthus Requiem)');
+    } else if (data.viegoDouble) {
+      line = line.replace(/\b1x soul\b/i, '2x souls');
+      var viegoSig = ' [RUINED ECHO \u00D72 \u2014 Signed by Viego, The Ruined King]';
+      if (line.indexOf(ns.SITE_URL) >= 0) {
+        line = line.replace(ns.SITE_URL, viegoSig.trim() + ' ' + ns.SITE_URL);
+      } else {
+        line += viegoSig;
+      }
     }
     if (data.reaperRiotId) {
       var prefix = data.isRevenge ? ' [BLOOD FEUD REVENGE]' : '';

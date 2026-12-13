@@ -6,6 +6,7 @@
  */
 
 import { enforceWriteGuards } from './daily.js';
+import { jsonResponse, getKv, sanitizeText, resolvePublicSin } from './_shared.js';
 
 const FEED_KEY = 'feed:recent';
 const MAX_FEED_ITEMS = 15;
@@ -18,58 +19,21 @@ const VALID_RITUALS = new Set([
   'realm_of_death',
   'kalista_save',
   'karthus_requiem',
+  'viego_domination',
+  'viego_echo',
 ]);
 
-const ALLOWED_PUBLIC_SINS = new Map([
-  ['0/10 powerspike', '0/10 Powerspike'],
-  ['pings ? 20x', 'Pings ? 20x'],
-  ['never rotates', 'Never Rotates'],
-  ['stole cannon', 'Stole Cannon'],
-  ['ff@15 merchant', 'FF@15 Merchant'],
-  ['blames jungler', 'Blames Jungler'],
-  ['first-time ranked', 'First-Time Ranked'],
-  ['afk under tower', 'AFK Under Tower'],
-]);
 const KALISTA_PUBLIC_MSG = 'Saved by Kalista (12h Ward)';
 const KARTHUS_PUBLIC_MSG = 'Marked by Requiem (+3)';
-
-const URL_PATTERN = /(https?:\/\/|www\.|\.[a-z]{2,}\/)/i;
-const HTML_PATTERN = /<[^>]*>/g;
-const CONTROL_CHARS = /[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g;
-
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
-}
-
-function getKv(env) {
-  if (!env) return null;
-  return env.SOUL_KV || env.SOULS_KV || null;
-}
-
-function sanitizeText(raw, maxLen, fallback = '') {
-  if (!raw || typeof raw !== 'string') return fallback;
-  const cleaned = raw
-    .normalize('NFKC')
-    .replace(CONTROL_CHARS, '')
-    .replace(HTML_PATTERN, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (!cleaned || URL_PATTERN.test(cleaned)) return fallback;
-  return cleaned.slice(0, maxLen).trim() || fallback;
-}
+const VIEGO_PUBLIC_MSG = 'Possessed by the Ruined King';
+const VIEGO_ECHO_PUBLIC_MSG = 'Ruined Echo (+2)';
 
 function sanitizePublicSin(raw, ritualId) {
   if (ritualId === 'kalista_save') return KALISTA_PUBLIC_MSG;
   if (ritualId === 'karthus_requiem') return KARTHUS_PUBLIC_MSG;
-  const cleaned = sanitizeText(raw, 60, '').toLowerCase();
-  if (!cleaned) return '';
-  return ALLOWED_PUBLIC_SINS.get(cleaned) || '';
+  if (ritualId === 'viego_domination') return VIEGO_PUBLIC_MSG;
+  if (ritualId === 'viego_echo') return VIEGO_ECHO_PUBLIC_MSG;
+  return resolvePublicSin(raw);
 }
 
 function maskFeedEntry(ev) {
@@ -77,7 +41,7 @@ function maskFeedEntry(ev) {
   const ritualId = VALID_RITUALS.has(ev.ritualId) ? ev.ritualId : 'lantern';
   return {
     id: ev.id || `${ev.timestamp || Date.now()}`,
-    region: sanitizeText(ev.region, 8, 'NA').toUpperCase(),
+    region: sanitizeText(ev.region, 8, 'NA', true).toUpperCase(),
     ritualId,
     crime: sanitizePublicSin(ev.crime, ritualId),
     timestamp: typeof ev.timestamp === 'number' ? ev.timestamp : Date.now(),

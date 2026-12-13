@@ -392,9 +392,13 @@
           shielded && (rec.shieldType === 'kalista' || rec.protectedBy === 'kalista')
         );
         var ritualMeta =
-          ns.RITUALS.find(function (r) {
-            return r.id === rec.lastRitual;
-          }) || null;
+          rec.lastRitual === 'karthus_requiem'
+            ? { shortLabel: 'Requiem' }
+            : rec.lastRitual === 'viego_domination'
+              ? { shortLabel: 'Ruination' }
+              : ns.RITUALS.find(function (r) {
+                  return r.id === rec.lastRitual;
+                }) || null;
         var recRegion = ns.getRegion(rec.region);
         var lastClaimedLabel =
           isKalistaWard && (!rec.reapCount || rec.reapCount === 0)

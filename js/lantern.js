@@ -140,17 +140,19 @@
   LanternController.prototype.update = function (opts) {
     var soulCount = opts.soulCount || 0;
     var tiltLevel = opts.tiltLevel || 5;
-    var accent = opts.accent || '#2de2b3';
+    var viegoActive = Boolean(opts.viegoActive);
+    var accent = viegoActive ? ((ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#138a6b') : (opts.accent || '#2de2b3');
     var isReaping = Boolean(opts.isReaping);
-    var brightTint = mixWithWhite(accent, 0.72);
-    var wispTint = mixWithWhite(accent, 0.45);
-    var darkGlass = mixWithDark(accent, 0.88);
+    var brightTint = mixWithWhite(accent, viegoActive ? 0.52 : 0.72);
+    var wispTint = mixWithWhite(accent, viegoActive ? 0.34 : 0.45);
+    var darkGlass = mixWithDark(accent, viegoActive ? 0.94 : 0.88);
 
     if (this.wrap) {
       var pulseDuration = Math.max(0.85, 3.2 - tiltLevel * 0.22).toFixed(2) + 's';
       this.wrap.style.setProperty('--lantern-accent', accent);
       this.wrap.style.setProperty('--pulse-duration', pulseDuration);
       this.wrap.classList.toggle('lantern-reaping', isReaping);
+      this.wrap.classList.toggle('viego-possessed', viegoActive);
     }
 
     if (this.svg) {

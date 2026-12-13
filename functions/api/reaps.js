@@ -11,39 +11,15 @@
  */
 
 import { enforceWriteGuards } from './daily.js';
+import { getAuthenticatedUser } from './auth.js';
+import { jsonResponse, getKv, sanitizeText } from './_shared.js';
 
 const KV_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days
 const MAX_EVENTS_PER_BUCKET = 50;
 
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-    },
-  });
-}
-
-function getKv(env) {
-  if (!env) return null;
-  return env.SOUL_KV || env.SOULS_KV || null;
-}
-
 function normalizeKey(raw) {
   if (!raw || typeof raw !== 'string') return '';
   return raw.normalize('NFKC').replace(/[\u0000-\u001F\u007F]/g, '').trim().toLowerCase().slice(0, 64);
-}
-
-function sanitizeText(raw, maxLen) {
-  if (!raw || typeof raw !== 'string') return '';
-  return raw
-    .normalize('NFKC')
-    .replace(/[\u0000-\u001F\u007F]/g, '')
-    .replace(/<[^>]*>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, maxLen);
 }
 
 async function readList(kv, kvKey) {
@@ -74,20 +50,17 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({ error: 'kv_not_bound', scope: 'offline' }, 503);
   }
 
-  const url = new URL(request.url);
-  const key = normalizeKey(url.searchParams.get('key'));
-  const accountKey = normalizeKey(url.searchParams.get('account'));
-  if (!key && !accountKey) {
-    return jsonResponse({ error: 'missing_key' }, 400);
+  const user = await getAuthenticatedUser(request, kv);
+  if (!user) {
+    return jsonResponse({ error: 'unauthorized', incoming: [], outgoing: [], scope: 'global' }, 401);
   }
 
+  const boundKey = normalizeKey(user.boundKey);
+  const accountKey = normalizeKey(user.usernameKey);
+
   const [rawIncoming, outgoing] = await Promise.all([
-    key ? readList(kv, `reaps:in:${key}`) : Promise.resolve([]),
-    accountKey
-      ? readList(kv, `reaps:out:acct:${accountKey}`)
-      : key
-        ? readList(kv, `reaps:out:${key}`)
-        : Promise.resolve([]),
+    boundKey ? readList(kv, `reaps:in:${boundKey}`) : Promise.resolve([]),
+    accountKey ? readList(kv, `reaps:out:acct:${accountKey}`) : Promise.resolve([]),
   ]);
 
   // Privacy: never reveal who reaped a player's soul in incoming alerts
@@ -101,7 +74,7 @@ export async function onRequestGet({ request, env }) {
   }));
 
   return jsonResponse({
-    key: key || accountKey,
+    key: boundKey || accountKey,
     incoming,
     outgoing,
     scope: 'global',
@@ -130,7 +103,9 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'missing_target' }, 400);
   }
 
-  const accountKey = normalizeKey(body && body.accountKey);
+  // Derive account ownership strictly from the verified HttpOnly session cookie
+  const authUser = await getAuthenticatedUser(request, kv);
+  const accountKey = authUser ? normalizeKey(authUser.usernameKey) : '';
   const ts =
     typeof body.timestamp === 'number' && Number.isFinite(body.timestamp)
       ? body.timestamp

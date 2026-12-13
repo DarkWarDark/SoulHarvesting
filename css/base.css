@@ -71,8 +71,9 @@ input {
   transition: opacity 0.4s ease;
 }
 
-/* Elevate full-viewport mist particles above the modal backdrop during Kalista's Fate's Call */
-body.kalista-intervening .mist-canvas {
+/* Elevate full-viewport mist particles above the modal backdrop during rare interventions */
+body.kalista-intervening .mist-canvas,
+body.viego-intervening .mist-canvas {
   z-index: 44;
   mix-blend-mode: screen;
 }
@@ -435,14 +436,6 @@ body.kalista-intervening .mist-canvas {
   font-family: var(--font-mono);
 }
 
-.counter-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--lantern-accent, var(--accent-teal));
-  box-shadow: 0 0 10px var(--lantern-accent, var(--accent-teal));
-}
-
 .daily-counter-pill {
   margin-top: 8px;
   display: inline-flex;
@@ -457,16 +450,8 @@ body.kalista-intervening .mist-canvas {
 }
 
 .daily-counter-pill strong {
-  color: var(--text-primary);
+  color: var(--ritual-accent);
   font-family: var(--font-mono);
-}
-
-.daily-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-gold);
-  box-shadow: 0 0 8px rgba(250, 204, 21, 0.65);
 }
 
 .daily-scope-tag {
@@ -614,12 +599,31 @@ body.kalista-intervening .mist-canvas {
 }
 
 .tilt-ticks {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 15px;
   margin-top: 6px;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--text-muted);
+}
+
+.tilt-ticks span {
+  position: absolute;
+  top: 0;
+  line-height: 1;
+}
+
+.tilt-tick-start {
+  left: 0;
+}
+
+.tilt-tick-mid {
+  left: calc(10px + (100% - 20px) * 0.4444);
+  transform: translateX(-50%);
+}
+
+.tilt-tick-end {
+  right: 0;
 }
 
 .tilt-hint {
@@ -1323,12 +1327,14 @@ body.kalista-intervening .mist-canvas {
   box-shadow: 0 0 14px rgba(0, 229, 195, 0.16);
 }
 
-.mist-feed-accent-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--feed-accent, var(--ritual-accent));
-  box-shadow: 0 0 8px var(--feed-accent, var(--ritual-accent));
+.mist-feed-item.is-viego {
+  background: linear-gradient(90deg, rgba(19, 138, 107, 0.2), rgba(4, 18, 20, 0.72) 60%, rgba(2, 6, 9, 0.96));
+  border-color: rgba(19, 138, 107, 0.56);
+  box-shadow: 0 0 14px rgba(19, 138, 107, 0.16);
+}
+
+.mist-feed-item.is-viego .mist-feed-ritual {
+  color: #42cfa8;
 }
 
 .mist-feed-target {
@@ -1379,37 +1385,98 @@ body.kalista-intervening .mist-canvas {
   }
 }
 
-/* Mordekaiser Event Active: Background Silhouette Glimpse + Green-Gray Iron Mist */
+/* Mordekaiser Event Active: Exact Official Splash Cutout Looming Behind Lantern (Head Clear Right of Chain) */
 .morde-bg-glimpse {
+  --morde-h: clamp(660px, 92vh, 920px);
+  --morde-w: calc(var(--morde-h) * 1.59127);
   position: fixed;
-  inset: 0;
-  z-index: 1;
+  top: clamp(32px, 4.5vh, 56px);
+  /* Positions Mordekaiser's head (49% across 1203x756) slightly right of the Lantern chain & clear of the Altar card */
+  left: calc(max(24px, 50vw - 620px) + 275px - var(--morde-w) * 0.49);
+  width: var(--morde-w);
+  height: var(--morde-h);
+  z-index: 2;
   pointer-events: none;
   opacity: 0;
-  background-image: url('../img/morde-glimpse.jpg');
-  background-size: auto 108%;
-  background-position: -14% 6%;
-  background-repeat: no-repeat;
-  mix-blend-mode: lighten;
-  filter: grayscale(48%) contrast(1.18) brightness(0.72);
-  -webkit-mask-image: radial-gradient(ellipse 46% 68% at 24% 38%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 44%, transparent 78%);
-  mask-image: radial-gradient(ellipse 46% 68% at 24% 38%, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 44%, transparent 78%);
-  transition: opacity 1.4s ease;
+  transform-origin: 49% 85%;
+  transition: opacity 1.3s ease;
 }
 
 body.morde-event-active .morde-bg-glimpse {
-  opacity: 0.36;
-  animation: mordeGlimpseLoom 16s ease-in-out infinite alternate;
+  opacity: 0.66;
+  will-change: transform;
+  animation: mordePresenceHover 34s ease-in-out infinite;
 }
 
-@keyframes mordeGlimpseLoom {
-  0% {
-    transform: scale(1.01) translateY(0);
-    opacity: 0.3;
-  }
+.morde-presence-motion {
+  width: 100%;
+  height: 100%;
+  transform-origin: 49% 82%;
+}
+
+body.morde-event-active .morde-presence-motion {
+  will-change: transform, filter;
+  animation: mordePresenceBreathe 24s ease-in-out infinite;
+}
+
+.morde-presence-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  image-rendering: high-quality;
+  filter:
+    brightness(0.76)
+    contrast(1.22)
+    saturate(0.84)
+    drop-shadow(0 0 28px rgba(72, 114, 98, 0.34))
+    drop-shadow(0 0 76px rgba(1, 4, 6, 0.96));
+  -webkit-mask-image:
+    linear-gradient(0deg, transparent 0%, rgba(0, 0, 0, 0.55) 14%, #000 32%, #000 100%),
+    linear-gradient(90deg, transparent 0%, #000 10%, #000 88%, rgba(0, 0, 0, 0.45) 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(0deg, transparent 0%, rgba(0, 0, 0, 0.55) 14%, #000 32%, #000 100%),
+    linear-gradient(90deg, transparent 0%, #000 10%, #000 88%, rgba(0, 0, 0, 0.45) 100%);
+  mask-composite: intersect;
+}
+
+/* Ultra-slow, heavy colossal looming drift (much slower than Viego) */
+@keyframes mordePresenceHover {
+  0%,
   100% {
-    transform: scale(1.05) translateY(-1%);
-    opacity: 0.4;
+    transform: translate3d(0px, 0px, 0) rotate(-0.4deg);
+  }
+  33% {
+    transform: translate3d(6px, -10px, 0) rotate(0.45deg);
+  }
+  66% {
+    transform: translate3d(-4px, -5px, 0) rotate(-0.25deg);
+  }
+}
+
+/* Ultra-slow deep iron-revenant breathing rise & furnace glow */
+@keyframes mordePresenceBreathe {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1, 1);
+    filter: brightness(0.95) drop-shadow(0 0 14px rgba(78, 118, 102, 0.26));
+  }
+  50% {
+    transform: translate3d(0px, -6px, 0) scale(1.014, 1.02);
+    filter: brightness(1.06) drop-shadow(0 0 28px rgba(114, 168, 144, 0.46));
+  }
+}
+
+@media (max-width: 980px) {
+  .morde-bg-glimpse {
+    --morde-h: clamp(460px, 68vh, 660px);
+    left: calc(50vw - var(--morde-w) * 0.49);
+    top: 48px;
+  }
+
+  body.morde-event-active .morde-bg-glimpse {
+    opacity: 0.48;
   }
 }
 
@@ -1701,20 +1768,23 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
 }
 
 .typed-char.char-enter {
-  animation: spectralCharIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: spectralCharIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes spectralCharIn {
   0% {
     opacity: 0;
-    transform: translateY(5px) scale(1.22);
+    transform: translateY(-10px) scale(1.48);
     color: var(--ritual-accent, #2de2b3);
-    text-shadow: 0 0 12px var(--ritual-accent, #2de2b3);
+    text-shadow:
+      0 0 14px var(--ritual-accent, #2de2b3),
+      0 0 26px color-mix(in srgb, var(--ritual-accent, #2de2b3) 75%, #ffffff 25%);
   }
   55% {
     opacity: 1;
+    transform: translateY(1px) scale(1.06);
     color: color-mix(in srgb, var(--ritual-accent, #2de2b3) 55%, #ffffff 45%);
-    text-shadow: 0 0 8px color-mix(in srgb, var(--ritual-accent, #2de2b3) 65%, transparent);
+    text-shadow: 0 0 10px color-mix(in srgb, var(--ritual-accent, #2de2b3) 65%, transparent);
   }
   100% {
     opacity: 1;
@@ -1729,29 +1799,416 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
   transition: filter 0.18s ease;
 }
 
+/* Black Mist Surge Indicator (00:00–03:00 UTC Mordekaiser Rare Boost) */
+.black-mist-surge-banner {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(138, 168, 154, 0.45);
+  background: linear-gradient(90deg, rgba(38, 52, 46, 0.72), rgba(16, 23, 20, 0.85));
+  box-shadow: 0 0 18px rgba(118, 148, 135, 0.2);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.black-mist-surge-banner .surge-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #dcebe4;
+}
+
+.black-mist-surge-banner .surge-detail {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: #9ec0b1;
+}
+
+/* ================================================================
+ * Viego — Sovereign's Domination: Persistent Ruined King Mode
+ * Crisp dark obsidian Sanctum, animated edge-only Black Mist & living left-side Viego
+ * ================================================================ */
+body.viego-active {
+  background: #04070a;
+}
+
+body.viego-active .vignette-overlay {
+  background:
+    radial-gradient(ellipse at 52% 45%, transparent 56%, rgba(1, 3, 5, 0.72) 100%),
+    linear-gradient(90deg, rgba(1, 5, 7, 0.72) 0%, transparent 18%, transparent 82%, rgba(1, 5, 7, 0.72) 100%);
+}
+
+body.viego-active .altar-card,
+body.viego-active .tilt-meter-card,
+body.viego-active .mist-feed-card {
+  background: rgba(6, 10, 14, 0.88);
+  border-color: rgba(24, 128, 102, 0.34);
+}
+
+body.viego-active .reap-cta-btn {
+  border-color: rgba(47, 168, 137, 0.62);
+  background: linear-gradient(135deg, #0b3c31 0%, #051c18 55%, #020c0b 100%);
+  color: #cff7ec;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(13, 107, 84, 0.32),
+    inset 0 1px 0 rgba(92, 214, 181, 0.28);
+}
+
+body.viego-active .reap-cta-btn:hover {
+  filter: brightness(1.16);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.78),
+    0 0 32px rgba(19, 138, 107, 0.5),
+    inset 0 1px 0 rgba(120, 232, 200, 0.42);
+}
+
+/* Far-left placement: aspect-locked to 1086x843 cutout so Viego stands large & imposing
+ * to the LEFT of the Lantern while his blade sweeps subtly behind it */
+.viego-sanctum-presence {
+  position: fixed;
+  left: clamp(-168px, -9.2vw, -82px);
+  bottom: -3vh;
+  width: clamp(720px, 58vw, 1060px);
+  aspect-ratio: 1086 / 843;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 26% 90%;
+  transition: opacity 0.85s ease;
+}
+
+body.viego-active .viego-sanctum-presence {
+  opacity: 0.92;
+  will-change: transform;
+  animation: viegoPresenceHover 12.5s ease-in-out infinite;
+}
+
+/* Keep background presence hidden until the arrival explosion & walk-in finishes */
+body.viego-intervening .viego-sanctum-presence {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+.viego-presence-motion {
+  width: 100%;
+  height: 100%;
+  transform-origin: 28% 88%;
+}
+
+body.viego-active .viego-presence-motion {
+  will-change: transform, filter;
+  animation: viegoPresenceBreathe 7.8s ease-in-out infinite;
+}
+
+.viego-presence-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  /* Pure symmetric flip centered at 50% 50% so layout coordinates never shift */
+  transform-origin: 50% 50%;
+  transform: scaleX(-1);
+  filter:
+    brightness(0.84)
+    contrast(1.16)
+    saturate(0.95)
+    drop-shadow(0 0 22px rgba(13, 107, 84, 0.46))
+    drop-shadow(0 0 68px rgba(1, 5, 7, 0.96));
+  transition: filter 0.7s ease;
+  -webkit-mask-image: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.65) 0%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.65) 0%,
+    rgba(0, 0, 0, 1) 14%,
+    rgba(0, 0, 0, 1) 100%
+  );
+}
+
+.viego-sanctum-presence.viego-speaking .viego-presence-img {
+  filter:
+    brightness(0.96)
+    contrast(1.2)
+    saturate(1.06)
+    drop-shadow(0 0 34px rgba(58, 198, 160, 0.72))
+    drop-shadow(0 0 76px rgba(1, 8, 10, 0.96));
+}
+
+/* When Mordekaiser's event is active, Mordekaiser holds the left side and Viego flanks from the RIGHT */
+body.morde-event-active .viego-sanctum-presence {
+  left: auto;
+  right: clamp(-168px, -9.2vw, -82px);
+  transform-origin: 74% 90%;
+}
+
+body.morde-event-active .viego-presence-motion {
+  transform-origin: 72% 88%;
+}
+
+body.morde-event-active .viego-presence-img {
+  /* Unflipped natural orientation places Viego's body & crown on the far right with his blade pointing inward left */
+  transform: scaleX(1);
+}
+
+.viego-presence-sigil {
+  position: absolute;
+  left: 6%;
+  bottom: 10%;
+  width: min(360px, 68vw);
+  opacity: 0.85;
+  filter: drop-shadow(0 0 28px rgba(13, 107, 84, 0.42));
+}
+
+.viego-presence-sigil svg {
+  width: 100%;
+  height: auto;
+}
+
+/* Slow, regal hovering & subtle stalking sway while Viego watches the Sanctum */
+@keyframes viegoPresenceHover {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) rotate(-0.9deg);
+  }
+  25% {
+    transform: translate3d(10px, -15px, 0) rotate(0.85deg);
+  }
+  50% {
+    transform: translate3d(-6px, -7px, 0) rotate(1.2deg);
+  }
+  75% {
+    transform: translate3d(7px, -18px, 0) rotate(-0.5deg);
+  }
+}
+
+/* Slow layered breathing, gentle lean & dark-emerald rim shimmer */
+@keyframes viegoPresenceBreathe {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0) scale(1, 1) skewX(0deg);
+    filter: brightness(0.96) drop-shadow(0 0 14px rgba(13, 107, 84, 0.26));
+  }
+  50% {
+    transform: translate3d(2px, -8px, 0) scale(1.018, 1.028) skewX(-0.9deg);
+    filter: brightness(1.06) drop-shadow(0 0 28px rgba(47, 168, 137, 0.48));
+  }
+}
+
+/* Edge-only animated dark Black Mist shrouding the left & right sides (keeps center crisp & clear) */
+.viego-sanctum-mist {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: clamp(130px, 19vw, 290px);
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity 1s ease;
+}
+
+body.viego-active .viego-sanctum-mist {
+  opacity: 1;
+}
+
+.viego-mist-left {
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(1, 3, 5, 0.96) 0%,
+    rgba(3, 14, 15, 0.72) 34%,
+    rgba(8, 52, 43, 0.16) 68%,
+    transparent 100%
+  );
+  border-left: 2px solid rgba(20, 122, 96, 0.52);
+  box-shadow: inset 18px 0 42px rgba(3, 24, 21, 0.58);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 36%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 36%, transparent 100%);
+}
+
+.viego-mist-right {
+  right: 0;
+  background: linear-gradient(
+    270deg,
+    rgba(1, 3, 5, 0.96) 0%,
+    rgba(3, 14, 15, 0.72) 34%,
+    rgba(8, 52, 43, 0.16) 68%,
+    transparent 100%
+  );
+  border-right: 2px solid rgba(20, 122, 96, 0.52);
+  box-shadow: inset -18px 0 42px rgba(3, 24, 21, 0.58);
+  -webkit-mask-image: linear-gradient(270deg, #000 0%, #000 36%, transparent 100%);
+  mask-image: linear-gradient(270deg, #000 0%, #000 36%, transparent 100%);
+}
+
+.viego-sanctum-mist::before,
+.viego-sanctum-mist::after {
+  content: '';
+  position: absolute;
+  inset: -22% -16%;
+  pointer-events: none;
+}
+
+.viego-mist-left::before {
+  background:
+    radial-gradient(ellipse 92% 36% at 0% 18%, rgba(12, 86, 68, 0.42), transparent 72%),
+    radial-gradient(ellipse 88% 42% at 0% 78%, rgba(2, 16, 17, 0.88), transparent 74%);
+  animation: viegoEdgeMistDrift 10s ease-in-out infinite alternate;
+}
+
+.viego-mist-right::before {
+  background:
+    radial-gradient(ellipse 92% 36% at 100% 24%, rgba(12, 86, 68, 0.42), transparent 72%),
+    radial-gradient(ellipse 88% 42% at 100% 80%, rgba(2, 16, 17, 0.88), transparent 74%);
+  animation: viegoEdgeMistDrift 11.5s ease-in-out infinite alternate-reverse;
+}
+
+.viego-mist-left::after {
+  background:
+    radial-gradient(ellipse 72% 28% at 6% 48%, rgba(36, 150, 120, 0.24), transparent 70%),
+    radial-gradient(ellipse 68% 24% at 4% 92%, rgba(14, 96, 76, 0.3), transparent 72%);
+  animation: viegoEdgeMistPulse 5.6s ease-in-out infinite;
+}
+
+.viego-mist-right::after {
+  background:
+    radial-gradient(ellipse 72% 28% at 94% 52%, rgba(36, 150, 120, 0.24), transparent 70%),
+    radial-gradient(ellipse 68% 24% at 96% 88%, rgba(14, 96, 76, 0.3), transparent 72%);
+  animation: viegoEdgeMistPulse 6.2s ease-in-out infinite reverse;
+}
+
+@keyframes viegoEdgeMistDrift {
+  0% {
+    transform: translateY(5%) scaleX(0.94);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(-7%) scaleX(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes viegoEdgeMistPulse {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scaleY(0.94);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scaleY(1.08);
+  }
+}
+
+.viego-lantern-crown {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translate(-50%, 6px) scale(0.82);
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(13, 107, 84, 0.78));
+  transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lantern-wrap.viego-possessed .viego-lantern-crown {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  animation: viegoCrownHover 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes viegoCrownHover {
+  0% {
+    transform: translate(-50%, 0) scale(1);
+    filter: drop-shadow(0 0 12px rgba(13, 107, 84, 0.65));
+  }
+  100% {
+    transform: translate(-50%, -6px) scale(1.05);
+    filter: drop-shadow(0 0 22px rgba(47, 168, 137, 0.88));
+  }
+}
+
+.viego-mode-banner {
+  margin-top: 8px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(13, 107, 84, 0.56);
+  background: linear-gradient(145deg, rgba(3, 12, 14, 0.97), rgba(1, 3, 5, 0.99));
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.85),
+    0 0 20px rgba(13, 107, 84, 0.22);
+  text-align: center;
+  max-width: 280px;
+}
+
+.viego-mode-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #3bbf9c;
+}
+
+.viego-mode-meta {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #77c2ad;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  .viego-sanctum-mist {
+    width: 64px;
+  }
+
+  .viego-sanctum-presence {
+    left: -18vw;
+    width: 96vw;
+    opacity: 0;
+  }
+
+  body.viego-active .viego-sanctum-presence {
+    opacity: 0.45;
+  }
+
+  body.morde-event-active .viego-sanctum-presence {
+    left: auto;
+    right: -18vw;
+  }
+}
+
 /* Reduced Motion Accessibility Polish */
 @media (prefers-reduced-motion: reduce) {
   .lantern-wrap,
   .lantern-halo,
   .lantern-core-pulse,
-  .morde-bg-glimpse,
   .morde-realm-mist::before,
   .morde-realm-mist::after,
   .tribute-fab-icon,
   .input-wrap.typing-pulse,
   .secondary-input.typing-pulse,
-  .typing-spark,
-  .typed-char.char-enter {
+  .typing-spark {
     animation: none !important;
   }
 
-  .typing-spark,
-  .typing-mirror {
+  .typing-spark {
     display: none !important;
-  }
-
-  input.typing-mirror-active {
-    color: var(--text-primary) !important;
   }
 
   *,

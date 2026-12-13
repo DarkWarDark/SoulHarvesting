@@ -72,7 +72,7 @@
         name: 'Requiem',
         shortLabel: 'Requiem',
         accent: kCfg.accent || '#16804a',
-        verdict: kCfg.verdict || 'REQUIEM DETONATED \u00B7 +3 SOULS',
+        verdict: kCfg.verdict || 'REQUIEM DETONATED +3 SOULS',
         calmQuote:
           (kCfg.calmQuotes && kCfg.calmQuotes[0]) ||
           'The Deathsinger answered your tilt with a triple harvest (+3 Souls).',
@@ -89,6 +89,19 @@
         calmQuote:
           (kalCfg.quips && kalCfg.quips[0]) ||
           'Kalista pulled this Oathsworn soul beyond your reach for 12 hours.',
+      };
+    }
+    if (ritualId === 'viego_domination') {
+      var vCfg = ns.VIEGO_EVENT || {};
+      return {
+        id: 'viego_domination',
+        name: 'Sovereign\u2019s Domination',
+        shortLabel: 'Ruination',
+        accent: vCfg.accent || '#138a6b',
+        verdict: vCfg.verdict || 'POSSESSED BY THE RUINED KING',
+        calmQuote:
+          (vCfg.calmQuotes && vCfg.calmQuotes[0]) ||
+          'The Ruined King claimed your Sanctum until 14/14 or the hour resets.',
       };
     }
     return (
@@ -303,10 +316,6 @@
           '    </button>' +
           cardBtnHtml +
           posterBtnHtml +
-          '    <button type="button" class="mini-btn" data-action="release" data-id="' + ns.escapeHtml(entry.id) + '" title="Forgive and release soul">' +
-          '      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>' +
-          '      <span>Release</span>' +
-          '    </button>' +
           opggHtml +
           '  </div>' +
           '</div>'
