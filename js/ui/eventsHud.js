@@ -122,7 +122,7 @@
     if (!this.isViegoModeActive() || !document.body) return false;
     if (!document.body.classList.contains('viego-active') || document.body.classList.contains('viego-intervening')) return false;
     if (document.hidden || this.getState().isReaping) return false;
-    return !document.querySelector('.reap-overlay:not(.hidden), .drawer-backdrop:not(.hidden), .modal-backdrop:not(.hidden)');
+    return !document.querySelector('.reap-overlay:not(.hidden), .modal-backdrop:not(.hidden)');
   };
 
   EventsHudController.prototype.scheduleViegoIdleVoice = function (isSubsequent) {

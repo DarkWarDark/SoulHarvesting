@@ -323,15 +323,6 @@ select {
   }
 }
 
-@keyframes slideLeft {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 /* Reduced Motion Accessibility — calm pacing & softened shakes/flashes without disabling FX */
 @media (prefers-reduced-motion: reduce) {
   .lantern-wrap { animation-duration: 11s !important; }
