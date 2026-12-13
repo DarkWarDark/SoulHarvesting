@@ -1,6 +1,6 @@
 /**
  * Cloudflare Pages Function: /api/leaderboard
- * Daily Top Harvesters (Top 10) & Top Sins (Top 5) backed by `SOUL_KV`, resetting at 03:00 UTC.
+ * Daily Top Harvesters (Top 10) & Top Sins (Top 5) backed by `SOUL_KV`, resetting at 00:00 UTC.
  */
 
 import {

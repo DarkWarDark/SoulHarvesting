@@ -123,6 +123,90 @@
       </div>
       <div class="kindred-gaze-mist left" aria-hidden="true"></div>
       <div class="kindred-gaze-mist right" aria-hidden="true"></div>
+      <div class="fiddle-ambush-stage hidden" id="fiddle-ambush-stage" aria-live="polite">
+        <div class="fiddle-vignette" aria-hidden="true"></div>
+        <div class="fiddle-dark-void" aria-hidden="true">
+          <div class="fiddle-void-eyes eyes-1"><span></span><span></span></div>
+          <div class="fiddle-void-eyes eyes-2"><span></span><span></span></div>
+          <div class="fiddle-void-eyes eyes-3"><span></span><span></span></div>
+          <div class="fiddle-void-eyes eyes-4"><span></span><span></span></div>
+          <div class="fiddle-void-eyes eyes-5"><span></span><span></span></div>
+          <div class="fiddle-void-eyes eyes-6"><span></span><span></span></div>
+        </div>
+        <div class="fiddle-blackout-blink" aria-hidden="true"></div>
+        <div class="fiddle-vortex-layer" id="fiddle-vortex-layer" aria-hidden="true">
+          <div class="fiddle-vortex-strobe"></div>
+          <div class="fiddle-vortex-ring ring-outer"></div>
+          <div class="fiddle-vortex-ring ring-mid"></div>
+          <div class="fiddle-vortex-ring ring-inner"></div>
+          <div class="fiddle-vortex-core"></div>
+        </div>
+        <div class="fiddle-slash-fx" id="fiddle-slash-fx" aria-hidden="true">
+          <div class="fiddle-terror-flash"></div>
+          <svg class="fiddle-slash-svg" viewBox="0 0 1000 600" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fiddleSlashGrad" x1="0%" y1="10%" x2="100%" y2="90%">
+                <stop offset="0%" stop-color="#450a0a" stop-opacity="0" />
+                <stop offset="32%" stop-color="#dc2626" stop-opacity="0.96" />
+                <stop offset="62%" stop-color="#fecaca" stop-opacity="1" />
+                <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path class="fiddle-slash-arc arc-main" d="M 60 55 Q 490 225 945 525 Q 525 275 50 108 Z" fill="url(#fiddleSlashGrad)" />
+            <path class="fiddle-slash-arc arc-sub1" d="M 130 20 Q 535 178 965 445 Q 560 218 115 58 Z" fill="url(#fiddleSlashGrad)" />
+            <path class="fiddle-slash-arc arc-sub2" d="M 30 135 Q 445 290 875 568 Q 470 332 22 175 Z" fill="url(#fiddleSlashGrad)" />
+          </svg>
+        </div>
+        <button
+          type="button"
+          id="fiddle-scarecrow-btn"
+          class="fiddle-scarecrow-btn"
+          title="Banish Fiddlesticks (click 3 times)"
+          aria-label="Fiddlesticks Crowstorm Ambush — click 3 times to banish"
+        >
+          <span class="fiddle-rig" aria-hidden="true">
+            <span class="fiddle-shadow-aura"></span>
+            <img
+              id="fiddle-leg-back-img"
+              class="fiddle-layer fiddle-leg-back"
+              data-src="./img/champions/fiddlesticks-leg-back.png?v=20261213v5"
+              alt=""
+            />
+            <img
+              id="fiddle-leg-front-img"
+              class="fiddle-layer fiddle-leg-front"
+              data-src="./img/champions/fiddlesticks-leg-front.png?v=20261213v5"
+              alt=""
+            />
+            <span class="fiddle-arm-wrap fiddle-arm-right-wrap">
+              <img
+                id="fiddle-arm-right-img"
+                class="fiddle-layer fiddle-arm-right"
+                data-src="./img/champions/fiddlesticks-arm-right.png?v=20261213v5"
+                alt=""
+              />
+            </span>
+            <img
+              id="fiddle-scarecrow-img"
+              class="fiddle-layer fiddle-body"
+              data-src="./img/champions/fiddlesticks-body.png?v=20261213v5"
+              alt=""
+            />
+            <span class="fiddle-arm-wrap fiddle-arm-left-wrap">
+              <img
+                id="fiddle-arm-left-img"
+                class="fiddle-layer fiddle-arm-left"
+                data-src="./img/champions/fiddlesticks-arm-left.png?v=20261213v5"
+                alt=""
+              />
+            </span>
+            <span class="fiddle-eye-flare" aria-hidden="true"></span>
+            <span class="fiddle-cage-flare" aria-hidden="true"></span>
+          </span>
+          <span id="fiddle-scarecrow-hint" class="fiddle-scarecrow-hint">03:33 &middot; Click 3x to banish</span>
+        </button>
+        <div class="fiddle-crows-layer" id="fiddle-crows-layer" aria-hidden="true"></div>
+      </div>
       <div class="viego-sanctum-presence" id="viego-sanctum-presence" aria-hidden="true">
         <div class="viego-presence-motion">
           <img
@@ -365,7 +449,7 @@
             <div class="lantern-counter-pill">
               <span id="lantern-counter-text"><strong>0</strong> Souls Sealed</span>
             </div>
-            <div class="daily-counter-pill" id="daily-counter-pill" title="Resets daily at 03:00 UTC">
+            <div class="daily-counter-pill" id="daily-counter-pill" title="Resets daily at 00:00 UTC">
               <span id="daily-counter-text"><strong>0</strong> Reaped Today</span>
             </div>
             <div id="viego-mode-banner" class="viego-mode-banner hidden" role="status" aria-live="polite">
@@ -861,7 +945,7 @@
           </button>
         </div>
 
-        <!-- Daily Global Harvest Counter (resets 03:00 UTC) -->
+        <!-- Daily Global Harvest Counter (resets 00:00 UTC) -->
         <section class="daily-banner" aria-label="Today's Harvest Counter">
           <div class="daily-banner-main">
             <span class="daily-eyebrow">TODAY&rsquo;S HARVEST</span>
@@ -871,7 +955,7 @@
             </div>
           </div>
           <div class="daily-reset-meta">
-            <span class="daily-reset-label">Resets at 03:00 UTC</span>
+            <span class="daily-reset-label">Resets at 00:00 UTC</span>
             <strong id="vault-daily-reset" class="daily-reset-timer">&mdash;</strong>
           </div>
         </section>
@@ -907,7 +991,7 @@
               <div class="registry-title-row">
                 <h4 id="leaderboard-title">Daily Top Reapers</h4>
               </div>
-              <p id="leaderboard-subtitle">Top 10 Harvesters &amp; Top 5 Sins today &middot; resets at 03:00 UTC.</p>
+              <p id="leaderboard-subtitle">Top 10 Harvesters &amp; Top 5 Sins today &middot; resets at 00:00 UTC.</p>
             </div>
           </div>
 
@@ -1138,6 +1222,7 @@
     <script defer src="./js/ui/vault.js?v=20261213v2"></script>
     <script defer src="./js/ui/mistFeed.js?v=20261213v2"></script>
     <script defer src="./js/ui/eventsHud.js?v=20261213v2"></script>
+    <script defer src="./js/ui/fiddlesticks.js?v=20261213v2"></script>
     <script defer src="./js/ui/devPreview.js?v=20261213v2"></script>
     <script defer src="./js/ui/app.js?v=20261213v2"></script>
   </body>

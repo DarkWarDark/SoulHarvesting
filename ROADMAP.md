@@ -25,6 +25,7 @@ Blueprint for upcoming sessions on the static HTML/CSS/JS + Cloudflare Pages Fun
 - [x] **Discord-Only Passwordless OAuth2 & Account Security Hardening** — Replaced legacy username/password auth with one-click Discord OAuth2 (`identify` scope) via `functions/api/auth/discord.js` & `callback.js` (HttpOnly CSRF state cookie + KV nonce), added `sessionVersion`-based **Sign Out All Devices** (`revoke_sessions`) and `Sec-Fetch-Site` CSRF guards in `functions/api/auth.js`, and removed all legacy password code.
 - [x] **11-Achievement Progression System, Stacked Passive Buffs & Iron-Clad Receipt Accent** — Added 11 server-authoritative achievements (Bronze / Silver / Gold / Mythic, with Secret `?????` masking and rarity-tiered Web Audio unlock chimes) via `functions/api/_shared.js`, `functions/api/achievements.js`, and `functions/api/souls.js`: max stacked buffs of `+0.5%` rare encounter chance (`2.5%` base / `5.5%` Surge), `-10m` Soul Shield (`60m → 50m`), `+3` Hourly Reap Cap (`14 → 17/hr`), `+2%` Viego Ruined Echo (`10% → 12%`), `1%` Twin Harvest (2x all souls), plus the forged **Iron-Clad Receipt Accent** (PNG Card, Story Poster & text receipt) unlocked by *Iron Revenant*.
 - [x] **Top-Bar 5-Champion Shadow Isles Compendium, Reduced-Motion Fixes & My Souls Cleanup** — Replaced the top-bar *My Souls* button & retired the unused `ledger.js` drawer in favor of a dedicated top-bar **Compendium** modal showcasing all 5 champions (Thresh with `img/champions/thresh-cutout.jpg`, Mordekaiser, Kalista, Karthus, Viego), fixed `prefers-reduced-motion` so Viego/Mordekaiser idle & Iron IV animations stay alive at calmer pacing, added dynamic Surge odds (`2.x% → 5.x%`) and Vault shield duration badges, and added local DevTools testing helpers (`previewAchievement`, `getActiveRates`, `resetAchievements`).
+- [x] **Kindred — *Lamb's Respite* Wildcard Intervention, Kindred's Gaze Easter Egg & 6-Champion Compendium** — Added 3-frame pixel-aligned Lamb & Wolf bow-draw/release cutouts (`img/champions/kindred-ready.png`, `kindred-cutout.png`, `kindred-shot.png`, `1131×850`) with opposite-side entrance, bow-tip spectral white (`#f8fafc`) + electric-blue (`#38bdf8`) arrow shot, in-place rival dissolve, and `clip-path` card assimilation; wired a **separate, independent Kindred wildcard roll** in `functions/api/souls.js` & `js/core/soulShield.js` (`0.5%` normal reap, `8%` boss hijack on Karthus/Kalista/Viego, `1%` active Viego bypass → `~0.65%` base / `~0.88%` Surge) that denies the harvest (`+0 Souls`, leaves target unwarded, cancels Karthus `+3`, shatters Kalista 12h ward, ends Viego Ruined King Mode) while still spending `+1` hourly quota; structured `audio/kindred/{champions,encounters,easteregg}/` with Karthus-only line, 6 cycled encounter lines, smooth rival voice fade-out (`fadeOutVoiceLine`), 3 Gaze arrival lines, and 6-click lantern clip; added the rare **Kindred's Gaze** background Easter egg (`img/champions/kindred-gaze.jpg`, SVG `#kindredSharpen`, natural eye-only bloom, temporary frost-blue theme for 2–3 min, excluded during Mordekaiser & Viego); added spectral-white Kindred `1200×630` Receipt Cards, `9:16` Story Posters, per-champion rotating denial messages, 6th Compendium slot (`kindredWitnessed`, no passive bonuses), and DevTools helpers (`previewKindred`, `previewKindredGaze`, `clearKindredGaze`).
 
 ---
 
@@ -34,16 +35,10 @@ Blueprint for upcoming sessions on the static HTML/CSS/JS + Cloudflare Pages Fun
 - Build a lightweight Discord bot / interaction endpoint (`/harvest <riotId>`) that posts rich embeds linking straight to `soulharvesting.pages.dev/?target=...` to drive organic traffic from LoL friend servers.
 - Optionally convert `audio/viego/*.ogg` → `.mp3` for iOS Safari compatibility and add a Profile toggle for unlocked receipt themes (e.g. **Iron-Clad** vs. default Sanctum).
 
-### 2. Kindred — *Lamb's Respite* (Future Ultra-Rare / Wildcard Intervention)
-- **Theme Color:** Luminous spectral **white (`#f8fafc`)**.
-- **Ultimate Troll / Lore-Accurate Denial:** Kindred can **bypass Viego's exclusive event lock** and appear on *any* encounter — cancelling **Viego** (ends Ruined King Mode), **Karthus** (denies `+3 Souls`), **Kalista** (cancels her 12h Oathsworn protection, leaving the target unwarded), or a **standard reap**. The current target's soul is **not harvested** (`+0` souls added to My Souls, Account, Daily Counter, or Leaderboard), while the attempt **still counts as `+1` toward your `14/hr` hourly reap limit** (unlike Kalista, who refunds your hourly reap).
-- **Fake-Out Interruption Cinematic:** If another champion was triggered first (Karthus, Kalista, or Viego), that first champion **begins appearing as normal** — then Kindred steps in mid-ritual, casts *Lamb's Respite*, **cancels the first champion's animation**, and **transitions the entire stage color scheme from the first champion's accent to Kindred's white (`#f8fafc`)**.
-- **Visual & Audio Direction:** Luminous white *Lamb's Respite* ground sigil and Lamb & Wolf apparition (`img/champions/kindred-cutout.png`, `audio/kindred/`).
-
-### 3. Verified Riot ID Binding (Riot API / RSO Prototype)
+### 2. Verified Riot ID Binding (Riot API / RSO Prototype)
 Wire up the Riot ID binding flow inside **Sanctum Account** (Summoner Icon verification via `account-v1` + `summoner-v4` or Riot Sign-On) using a server-side Cloudflare Secret, test with a Development API key, add `/riot.txt`, and submit the Production API Key application.
 
-### 4. Custom Domain + Dynamic OG Card Image
+### 3. Custom Domain + Dynamic OG Card Image
 Connect a custom domain to Cloudflare Pages (stronger branding + dedicated Search Console quota) and optionally render dynamic Discord embed images.
 
 ---
@@ -59,9 +54,9 @@ If Riot approves a Developer Portal product later:
 - `index.html` — Page shell, SEO/JSON-LD, PWA manifest links, modals, and altar form.
 - `css/tokens.css` — Design tokens, z-index layer scale, shared controls, focus, and reduced-motion rules.
 - `css/sanctum.css` — Sanctum layout, top bar, volume pill, lantern, altar card, Mist Feed, and typing FX.
-- `css/presences.css` — Ambient Mordekaiser & Viego presences, edge mist curtains, and Ruined King Mode theme.
+- `css/presences.css` — Ambient Mordekaiser, Viego & Kindred's Gaze presences, edge mist curtains, and temporary site themes.
 - `css/rituals.css` — Reap stage shell, 5 standard ritual FX, calm-down screen, self-reap popup, and shield countdown.
-- `css/encounters.css` — Rare boss encounters (Kalista, Karthus, Viego) and Ruined Echo signature seal.
+- `css/encounters.css` — Rare boss encounters (Kalista, Karthus, Viego, Kindred 3-frame bow & card assimilation) and Ruined Echo signature seal.
 - `css/modals.css` — Sanctum Vault, Compendium, Profile Account, Achievement Toasts, and Ko-fi Tribute modal styles.
 - `js/core/` — `utils.js`, `data.js`, `soulStore.js`, `soulShield.js`, `share.js`.
 - `js/fx/` — `audio.js`, `mistCanvas.js`, `lantern.js`, `receiptCard.js`, `typingFx.js`.

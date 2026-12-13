@@ -8,7 +8,7 @@ export const HTML_PATTERN = /<[^>]*>/g;
 export const CONTROL_CHARS = /[\u0000-\u001F\u007F\u200B-\u200D\uFEFF]/g;
 
 export const HOUR_MS = 60 * 60 * 1000;
-export const RESET_HOUR_UTC = 3;
+export const RESET_HOUR_UTC = 0;
 export const DAILY_TTL_SECONDS = 48 * 60 * 60;
 const RATE_LIMIT_TTL_SECONDS = 65 * 60;
 
@@ -202,9 +202,11 @@ export const ACHIEVEMENT_IDS = Object.freeze({
   SOVEREIGNS_DOMINION: 'sovereigns_dominion',
   RELENTLESS_HARVESTER: 'relentless_harvester',
   TWIN_HARVEST: 'twin_harvest',
+  LAMBS_DENIAL: 'lambs_denial',
   TWICE_BOUND: 'twice_bound',
   ENCORE_DEATHSINGER: 'encore_deathsinger',
   DARK_SOVEREIGNS_CHOSEN: 'dark_sovereigns_chosen',
+  HARBINGER_0333: 'harbinger_0333',
 });
 
 export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
@@ -250,17 +252,28 @@ export function computeAchievementBonuses(achievements, stats) {
   const hasSovereign = Boolean(map[ACHIEVEMENT_IDS.SOVEREIGNS_DOMINION]);
   const hasRelentless = Boolean(map[ACHIEVEMENT_IDS.RELENTLESS_HARVESTER]);
   const hasTwin = Boolean(map[ACHIEVEMENT_IDS.TWIN_HARVEST]);
+  const hasLambsDenial = Boolean(map[ACHIEVEMENT_IDS.LAMBS_DENIAL]);
   const hasTwiceBound = Boolean(map[ACHIEVEMENT_IDS.TWICE_BOUND]);
   const hasEncore = Boolean(map[ACHIEVEMENT_IDS.ENCORE_DEATHSINGER]);
   const hasDarkSovereign = Boolean(map[ACHIEVEMENT_IDS.DARK_SOVEREIGNS_CHOSEN]);
+  const hasHarbinger = Boolean(map[ACHIEVEMENT_IDS.HARBINGER_0333]);
 
   const rareChanceBonus = Number(
-    ((hasWhisper ? 0.001 : 0) + (hasEncore ? 0.002 : 0) + (hasDarkSovereign ? 0.002 : 0)).toFixed(4)
+    (
+      (hasWhisper ? 0.001 : 0) +
+      (hasEncore ? 0.002 : 0) +
+      (hasDarkSovereign ? 0.002 : 0) +
+      (hasHarbinger ? 0.001 : 0)
+    ).toFixed(4)
   );
   const shieldReductionMs =
     (hasOathsworn ? 5 * 60 * 1000 : 0) + (hasTwiceBound ? 5 * 60 * 1000 : 0);
   const hourlyLimitBonus =
-    (hasChorus ? 1 : 0) + (hasRelentless ? 1 : 0) + (hasDarkSovereign ? 1 : 0);
+    (hasChorus ? 1 : 0) +
+    (hasRelentless ? 1 : 0) +
+    (hasDarkSovereign ? 1 : 0) +
+    (hasLambsDenial ? 2 : 0) +
+    (hasHarbinger ? 1 : 0);
   const viegoEchoBonus = hasSovereign ? 0.02 : 0;
   const twinHarvestChance = hasTwin ? 0.01 : 0;
 
@@ -277,7 +290,8 @@ export function computeAchievementBonuses(achievements, stats) {
       kalista: hasOathsworn,
       karthus: hasChorus,
       viego: hasSovereign || st.viegoWitnessed,
-      kindred: st.kindredWitnessed,
+      kindred: hasLambsDenial || st.kindredWitnessed,
+      fiddlesticks: hasHarbinger,
     },
   };
 }

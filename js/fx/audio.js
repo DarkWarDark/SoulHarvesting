@@ -106,6 +106,22 @@
     quote: 'Peacefully they go... Hungry we follow.',
   };
 
+  var FIDDLESTICKS_VOICES = [
+    './audio/fiddlesticks/fiddle-voice-screech.mp3',
+    './audio/fiddlesticks/fiddle-voice-cant-see.mp3',
+    './audio/fiddlesticks/fiddle-voice-scarecrow.mp3',
+    './audio/fiddlesticks/fiddle-voice-growl.mp3',
+    './audio/fiddlesticks/fiddle-voice-monster.mp3',
+    './audio/fiddlesticks/fiddle-voice-cant-get-out.mp3',
+    './audio/fiddlesticks/fiddle-voice-its-alive.mp3',
+    './audio/fiddlesticks/fiddle-voice-demon.mp3',
+    './audio/fiddlesticks/fiddle-voice-help-me.mp3',
+  ];
+  var FIDDLESTICKS_MUSIC_SRC = './audio/fiddlesticks/fiddle-ambush-music.mp3';
+  var FIDDLESTICKS_SCYTHE_SFX = './audio/fiddlesticks/fiddle-scythe-swing.mp3';
+  var FIDDLESTICKS_SCYTHE_OFFSET_SEC = 0.74;
+  var FIDDLE_MUSIC_VOLUME = 0.48;
+
   var TILT_TRIGGER_CHANCES = [0, 0.08, 0.1, 0.12, 0.15, 0.18, 0.22, 0.27, 0.34];
 
   // Declarative procedural SFX recipes: { kind: 'tone'|'noise'|'chord'|'rattle', ... }
@@ -221,6 +237,21 @@
       { kind: 'tone', type: 'sine', f0: 130.81, f1: 55, dur: 0.52, gain: 0.14, at: 0.16 },
       { kind: 'chord', freqs: [523.25, 783.99, 1046.5], types: ['sine'], bend: 1.002, dur: 0.85, gains: [0.036, 0.028, 0.02], at: 0.18, step: 0.035 },
     ],
+    fiddleCrowstorm: [
+      { kind: 'noise', at: 0, dur: 0.65, f0: 420, f1: 2400, q: 2.2, gain: 0.14 },
+      { kind: 'tone', type: 'sawtooth', f0: 98, f1: 52, dur: 1.15, gain: 0.11, at: 0.02 },
+      { kind: 'tone', type: 'sawtooth', f0: 840, f1: 480, dur: 0.22, gain: 0.065, at: 0.08 },
+      { kind: 'tone', type: 'sawtooth', f0: 760, f1: 410, dur: 0.2, gain: 0.055, at: 0.36 },
+      { kind: 'noise', at: 0.45, dur: 0.55, f0: 1600, f1: 380, q: 1.8, gain: 0.1 },
+    ],
+    fiddleCrowScatter: [
+      { kind: 'noise', at: 0, dur: 0.18, f0: 1100, f1: 340, q: 2.0, gain: 0.09 },
+      { kind: 'tone', type: 'sawtooth', f0: 920, f1: 520, dur: 0.14, gain: 0.05, at: 0.01 },
+    ],
+    fiddleBanish: [
+      { kind: 'noise', at: 0, dur: 0.55, f0: 2100, f1: 260, q: 1.7, gain: 0.13 },
+      { kind: 'tone', type: 'triangle', f0: 260, f1: 72, dur: 0.65, gain: 0.11, at: 0.04 },
+    ],
   };
 
   function SoulAudioEngine() {
@@ -247,7 +278,12 @@
       karthus: ns.utils.createShuffledDeck(KARTHUS_VOICES),
       kindred: ns.utils.createShuffledDeck(KINDRED_ENCOUNTER_VOICES),
       kindredGaze: ns.utils.createShuffledDeck(KINDRED_GAZE_ARRIVAL_VOICES),
+      fiddlesticks: ns.utils.createShuffledDeck(FIDDLESTICKS_VOICES),
     };
+    this.lastFiddleVoiceSrc = null;
+    this.fiddleMusicEl = null;
+    this.fiddleMusicFadeId = null;
+    this.fiddleMusicFadeLevel = 0;
     this.viegoDeckHour = -1;
     this.viegoDeck = null;
   }
@@ -284,6 +320,16 @@
     if (this.activeVoiceEl) {
       try {
         this.activeVoiceEl.volume = Math.max(0, Math.min(1, VOICE_VOLUME * effective));
+      } catch (_err) {
+        // ignore
+      }
+    }
+    if (this.fiddleMusicEl) {
+      try {
+        this.fiddleMusicEl.volume = Math.max(
+          0,
+          Math.min(1, FIDDLE_MUSIC_VOLUME * this.fiddleMusicFadeLevel * effective)
+        );
       } catch (_err) {
         // ignore
       }
@@ -412,7 +458,9 @@
     var isVoice = Boolean(opts.isVoice);
     var gainScale = typeof opts.gain === 'number' ? opts.gain : VOICE_VOLUME;
     var delay = typeof opts.delaySec === 'number' ? opts.delaySec : 0;
+    var offsetSec = typeof opts.offsetSec === 'number' && opts.offsetSec > 0 ? opts.offsetSec : 0;
     var fallbackFn = opts.fallbackFn;
+    var onEnded = typeof opts.onEnded === 'function' ? opts.onEnded : null;
 
     var token = this.voicePlayToken;
     if (isVoice) {
@@ -434,19 +482,31 @@
             el.preload = 'auto';
             self.audioElements[src] = el;
           }
-          el.currentTime = 0;
           el.volume = Math.max(0, Math.min(1, gainScale * self.volume));
           if (isVoice) {
             self.activeVoiceEl = el;
             el.onended = function () {
               if (self.activeVoiceEl === el) self.activeVoiceEl = null;
+              if (onEnded && !isCancelled()) onEnded();
             };
           }
-          var p = el.play();
-          if (p && typeof p.catch === 'function') {
-            p.catch(function () {
-              if (!isCancelled() && fallbackFn) fallbackFn();
+          var startElPlay = function () {
+            try { el.currentTime = offsetSec; } catch (_e) {}
+            var p = el.play();
+            if (p && typeof p.catch === 'function') {
+              p.catch(function () {
+                if (!isCancelled() && fallbackFn) fallbackFn();
+              });
+            }
+          };
+          if (offsetSec > 0 && el.readyState < 1) {
+            el.addEventListener('loadedmetadata', function onMeta() {
+              el.removeEventListener('loadedmetadata', onMeta);
+              if (!isCancelled()) startElPlay();
             });
+            el.load();
+          } else {
+            startElPlay();
           }
         } catch (_err) {
           if (!isCancelled() && fallbackFn) fallbackFn();
@@ -470,7 +530,13 @@
       var source = ctx.createBufferSource();
       source.buffer = buffer;
       var gainNode = ctx.createGain();
-      gainNode.gain.setValueAtTime(gainScale, ctx.currentTime);
+      var startAt = ctx.currentTime + Math.max(0, startDelay);
+      if (offsetSec > 0) {
+        gainNode.gain.setValueAtTime(0.0001, startAt);
+        gainNode.gain.linearRampToValueAtTime(gainScale, startAt + 0.015);
+      } else {
+        gainNode.gain.setValueAtTime(gainScale, startAt);
+      }
       source.connect(gainNode);
       gainNode.connect(self.getMasterOutput(ctx));
       if (isVoice) {
@@ -479,11 +545,13 @@
             self.activeVoiceNode = null;
             self.activeVoiceGain = null;
           }
+          if (onEnded && !isCancelled()) onEnded();
         };
         self.activeVoiceNode = source;
         self.activeVoiceGain = gainNode;
       }
-      source.start(ctx.currentTime + Math.max(0, startDelay));
+      var safeOffset = offsetSec > 0 ? Math.min(offsetSec, Math.max(0, buffer.duration - 0.1)) : 0;
+      source.start(startAt, safeOffset);
     };
 
     if (ctx && this.decodedBuffers[src]) {
@@ -512,13 +580,14 @@
     playViaElement(delay);
   };
 
-  SoulAudioEngine.prototype.playVoiceClip = function (src, delaySec, fallbackFn) {
+  SoulAudioEngine.prototype.playVoiceClip = function (src, delaySec, fallbackFn, onEnded) {
     this.playAudioAsset({
       src: src,
       isVoice: true,
       gain: VOICE_VOLUME,
       delaySec: delaySec !== undefined ? delaySec : VOICE_DELAY_SEC,
       fallbackFn: fallbackFn,
+      onEnded: onEnded,
     });
   };
 
@@ -922,6 +991,250 @@
     if (this.muted || this.volume <= 0) return;
     var key = ACHIEVEMENT_TIER_TO_RECIPE[String(tier || 'bronze').toLowerCase()] || 'achievementBronze';
     this.playRecipe(key);
+  };
+
+  SoulAudioEngine.prototype.pickFiddleVoice = function (excludeSrc) {
+    var pick = this.decks.fiddlesticks.next(FIDDLESTICKS_VOICES[0]);
+    if (excludeSrc && pick === excludeSrc && FIDDLESTICKS_VOICES.length > 1) {
+      pick = this.decks.fiddlesticks.next(FIDDLESTICKS_VOICES[1]);
+    }
+    this.lastFiddleVoiceSrc = pick;
+    return pick;
+  };
+
+  SoulAudioEngine.prototype.playCrowCaw = function (opts) {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var o = opts || {};
+    var startOffset = Math.max(0, Number(o.startOffset) || 0);
+    var t0 = ctx.currentTime + startOffset;
+    var dur = o.duration || (0.24 + Math.random() * 0.16);
+    var pitch = o.pitch || (440 + Math.random() * 190);
+    var gainScale = typeof o.gain === 'number' ? o.gain : 0.13;
+    var master = this.getMasterOutput(ctx);
+
+    // Sawtooth + slightly detuned square give the harsh nasal crow vocal cords
+    var oscA = ctx.createOscillator();
+    var oscB = ctx.createOscillator();
+    oscA.type = 'sawtooth';
+    oscB.type = 'square';
+    oscA.frequency.setValueAtTime(pitch * 0.92, t0);
+    oscA.frequency.linearRampToValueAtTime(pitch * 1.14, t0 + dur * 0.22);
+    oscA.frequency.exponentialRampToValueAtTime(pitch * 0.72, t0 + dur);
+    oscB.frequency.setValueAtTime(pitch * 1.49, t0);
+    oscB.frequency.exponentialRampToValueAtTime(pitch * 1.05, t0 + dur);
+
+    // Fast AM rasp LFO (~32Hz) produces the unmistakable gravelly "krrraaaaw" croak
+    var lfo = ctx.createOscillator();
+    var lfoGain = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(28 + Math.random() * 12, t0);
+    lfoGain.gain.setValueAtTime(gainScale * 0.42, t0);
+
+    // Dual vocal-tract formant filters (crow beak/throat resonance)
+    var f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(1180 + Math.random() * 220, t0);
+    f1.frequency.exponentialRampToValueAtTime(840, t0 + dur);
+    f1.Q.setValueAtTime(3.2, t0);
+
+    var f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.setValueAtTime(2350 + Math.random() * 350, t0);
+    f2.frequency.exponentialRampToValueAtTime(1750, t0 + dur);
+    f2.Q.setValueAtTime(4.0, t0);
+
+    var env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(gainScale, t0 + 0.025);
+    env.gain.setValueAtTime(gainScale * 0.88, t0 + dur * 0.58);
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(env.gain);
+
+    var mixB = ctx.createGain();
+    mixB.gain.setValueAtTime(0.28, t0);
+    oscA.connect(f1);
+    oscA.connect(f2);
+    oscB.connect(mixB);
+    mixB.connect(f1);
+    f1.connect(env);
+    f2.connect(env);
+
+    // Breathy scratchy crow air noise
+    var noise = ctx.createBufferSource();
+    noise.buffer = this.createNoiseBuffer(ctx, dur + 0.05);
+    var nFilter = ctx.createBiquadFilter();
+    nFilter.type = 'bandpass';
+    nFilter.frequency.setValueAtTime(1550, t0);
+    nFilter.Q.setValueAtTime(2.4, t0);
+    var nEnv = ctx.createGain();
+    nEnv.gain.setValueAtTime(0.0001, t0);
+    nEnv.gain.linearRampToValueAtTime(gainScale * 0.45, t0 + 0.02);
+    nEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    noise.connect(nFilter);
+    nFilter.connect(nEnv);
+    nEnv.connect(master);
+
+    env.connect(master);
+    oscA.start(t0);
+    oscB.start(t0);
+    lfo.start(t0);
+    noise.start(t0);
+    oscA.stop(t0 + dur + 0.03);
+    oscB.stop(t0 + dur + 0.03);
+    lfo.stop(t0 + dur + 0.03);
+    noise.stop(t0 + dur + 0.03);
+  };
+
+  SoulAudioEngine.prototype.playCrowWingFlaps = function (count, startOffset, gain) {
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var beats = Math.max(1, count || 3);
+    var base = startOffset || 0;
+    var g = typeof gain === 'number' ? gain : 0.11;
+    for (var i = 0; i < beats; i++) {
+      this.playNoiseSweep({
+        startOffset: base + i * 0.115,
+        duration: 0.1,
+        freqStart: 480 + Math.random() * 140,
+        freqEnd: 140,
+        q: 1.4,
+        gain: g * (1 - i * 0.12),
+      });
+    }
+  };
+
+  SoulAudioEngine.prototype.playCrowMurderChorus = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.playRecipe('fiddleCrowstorm');
+    this.playCrowWingFlaps(6, 0.04, 0.13);
+    this.playCrowCaw({ startOffset: 0.06, pitch: 540, duration: 0.34, gain: 0.13 });
+    this.playCrowCaw({ startOffset: 0.24, pitch: 470, duration: 0.28, gain: 0.11 });
+    this.playCrowCaw({ startOffset: 0.46, pitch: 610, duration: 0.32, gain: 0.12 });
+    this.playCrowCaw({ startOffset: 0.72, pitch: 510, duration: 0.36, gain: 0.11 });
+    this.playCrowCaw({ startOffset: 1.05, pitch: 455, duration: 0.3, gain: 0.1 });
+  };
+
+  SoulAudioEngine.prototype.playFiddlesticksAppear = function (onEnded) {
+    if (this.muted || this.volume <= 0) return null;
+    this.playCrowMurderChorus();
+    var src = this.pickFiddleVoice(null);
+    if (src) this.playVoiceClip(src, 0.95, null, onEnded);
+    return src;
+  };
+
+  SoulAudioEngine.prototype.playFiddlesticksLeave = function (excludeSrc) {
+    if (this.muted || this.volume <= 0) return null;
+    this.playRecipe('fiddleBanish');
+    this.playCrowWingFlaps(4, 0.02, 0.12);
+    this.playCrowCaw({ startOffset: 0.05, pitch: 580, duration: 0.26, gain: 0.11 });
+    this.playCrowCaw({ startOffset: 0.28, pitch: 480, duration: 0.3, gain: 0.09 });
+    var src = this.pickFiddleVoice(excludeSrc || this.lastFiddleVoiceSrc);
+    if (src) this.playVoiceClip(src, 0.14);
+    return src;
+  };
+
+  SoulAudioEngine.prototype.playFiddlesticksSpeak = function (onEnded) {
+    if (this.muted || this.volume <= 0) return null;
+    var src = this.pickFiddleVoice(this.lastFiddleVoiceSrc);
+    if (src) this.playVoiceClip(src, 0.1, null, onEnded);
+    return src;
+  };
+
+  SoulAudioEngine.prototype.playCrowScatter = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.playCrowCaw({ startOffset: 0, pitch: 560 + Math.random() * 140, duration: 0.2, gain: 0.11 });
+    this.playCrowWingFlaps(3, 0.03, 0.1);
+  };
+
+  SoulAudioEngine.prototype.playFiddlesticksSlash = function () {
+    if (this.muted || this.volume <= 0) return;
+    var self = this;
+    this.playAudioAsset({
+      src: FIDDLESTICKS_SCYTHE_SFX,
+      isVoice: false,
+      gain: 0.78,
+      delaySec: 0,
+      offsetSec: FIDDLESTICKS_SCYTHE_OFFSET_SEC,
+      fallbackFn: function () {
+        self.playNoiseSweep({ startOffset: 0, duration: 0.36, freqStart: 320, freqEnd: 2900, q: 1.8, gain: 0.22 });
+      },
+    });
+    var ctx = this.ensureContext();
+    if (ctx) {
+      // Subtle low dread sub-thump layered beneath the real scythe swing
+      this.playTone(ctx, { freqStart: 95, freqEnd: 32, type: 'sine', startOffset: 0.06, duration: 0.45, gain: 0.18 });
+    }
+  };
+
+  SoulAudioEngine.prototype.startFiddlesticksMusic = function (fadeInMs) {
+    if (typeof Audio === 'undefined') return;
+    var self = this;
+    var dur = typeof fadeInMs === 'number' && fadeInMs > 0 ? fadeInMs : 2200;
+    if (this.fiddleMusicFadeId) {
+      clearInterval(this.fiddleMusicFadeId);
+      this.fiddleMusicFadeId = null;
+    }
+    if (!this.fiddleMusicEl) {
+      this.fiddleMusicEl = new Audio(FIDDLESTICKS_MUSIC_SRC);
+      this.fiddleMusicEl.preload = 'auto';
+      this.fiddleMusicEl.loop = true;
+    }
+    var el = this.fiddleMusicEl;
+    el.loop = true;
+    try { el.currentTime = 0; } catch (_err) {}
+    this.fiddleMusicFadeLevel = 0;
+    el.volume = 0;
+    var playPromise = el.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(function () {});
+    }
+
+    var startedAt = Date.now();
+    this.fiddleMusicFadeId = setInterval(function () {
+      var progress = Math.min(1, (Date.now() - startedAt) / dur);
+      self.fiddleMusicFadeLevel = progress;
+      var effective = self.muted ? 0 : self.volume;
+      try {
+        el.volume = Math.max(0, Math.min(1, FIDDLE_MUSIC_VOLUME * progress * effective));
+      } catch (_err) {}
+      if (progress >= 1) {
+        clearInterval(self.fiddleMusicFadeId);
+        self.fiddleMusicFadeId = null;
+      }
+    }, 45);
+  };
+
+  SoulAudioEngine.prototype.stopFiddlesticksMusic = function (fadeOutMs) {
+    var self = this;
+    var el = this.fiddleMusicEl;
+    if (!el) return;
+    var dur = typeof fadeOutMs === 'number' && fadeOutMs > 0 ? fadeOutMs : 1600;
+    if (this.fiddleMusicFadeId) {
+      clearInterval(this.fiddleMusicFadeId);
+      this.fiddleMusicFadeId = null;
+    }
+    var startLevel = this.fiddleMusicFadeLevel || 1;
+    var startedAt = Date.now();
+    this.fiddleMusicFadeId = setInterval(function () {
+      var progress = Math.min(1, (Date.now() - startedAt) / dur);
+      var level = startLevel * (1 - progress);
+      self.fiddleMusicFadeLevel = Math.max(0, level);
+      var effective = self.muted ? 0 : self.volume;
+      try {
+        el.volume = Math.max(0, Math.min(1, FIDDLE_MUSIC_VOLUME * self.fiddleMusicFadeLevel * effective));
+      } catch (_err) {}
+      if (progress >= 1) {
+        clearInterval(self.fiddleMusicFadeId);
+        self.fiddleMusicFadeId = null;
+        try {
+          el.pause();
+          el.currentTime = 0;
+        } catch (_err) {}
+      }
+    }, 45);
   };
 
   ns.audio = new SoulAudioEngine();

@@ -159,7 +159,12 @@
       });
       if (ns.isLocalDevHost && ns.isLocalDevHost() && ctx.profile && ctx.profile.getProfile()) {
         var kp = ctx.profile.getProfile();
-        ctx.profile.handleUnlockedAchievements([], null, Object.assign({}, kp.stats || {}, { kindredWitnessed: true }));
+        var kAch = mode === 'karthus' || mode === 'kalista' || mode === 'viego' ? ['lambs_denial'] : [];
+        ctx.profile.handleUnlockedAchievements(
+          kAch,
+          null,
+          Object.assign({}, kp.stats || {}, { kindredWitnessed: true })
+        );
       }
       if (mode === 'karthus') {
         ns.audio.playKarthusRequiem();
@@ -181,6 +186,13 @@
     ns.clearMorde = function () { ctx.eventsHud.setMordePreview(false); };
     ns.previewKindredGaze = function (durationMs) { ctx.eventsHud.triggerKindredGaze(durationMs); };
     ns.clearKindredGaze = function () { ctx.eventsHud.clearKindredGaze(); };
+    ns.previewFiddlesticks = function (durationMs) {
+      if (!ctx.fiddlesticks) return false;
+      return ctx.fiddlesticks.triggerAmbush({ preview: true, durationMs: durationMs });
+    };
+    ns.clearFiddlesticks = function () {
+      if (ctx.fiddlesticks) ctx.fiddlesticks.endAmbush('preview_clear');
+    };
 
     if (ns.isLocalDevHost && ns.isLocalDevHost()) {
       ns.devSignIn = function (username) {

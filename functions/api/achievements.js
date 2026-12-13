@@ -16,7 +16,10 @@ import {
 } from './_shared.js';
 import { getAuthenticatedUserRecord, toPublicUser } from './auth.js';
 
-const CLIENT_CLAIMABLE_ACHIEVEMENTS = new Set([ACHIEVEMENT_IDS.WHISPER_LANTERN]);
+const CLIENT_CLAIMABLE_ACHIEVEMENTS = new Set([
+  ACHIEVEMENT_IDS.WHISPER_LANTERN,
+  ACHIEVEMENT_IDS.HARBINGER_0333,
+]);
 
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
