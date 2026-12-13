@@ -14,7 +14,7 @@ SoulHarvesting/
 │   ├── presences.css            # Ambient Mordekaiser & Viego presences, edge mist & Ruined King theme
 │   ├── rituals.css              # Reap stage shell, 5 standard ritual FX, calm screen, self-reap & shield
 │   ├── encounters.css           # Rare boss encounters (Kalista, Karthus, Viego) & Ruined Echo seal
-│   └── modals.css               # Ledger drawer, Sanctum Vault, Account Profile & Ko-fi Tribute modal
+│   └── modals.css               # Sanctum Vault, Compendium, Account Profile & Ko-fi Tribute modals
 ├── audio/
 │   ├── thresh/                  # Thresh voicelines, laughs & lantern poke clips
 │   ├── mordekaiser/             # Mordekaiser Realm of Death voicelines & Nightfall Q slam SFX
@@ -22,18 +22,23 @@ SoulHarvesting/
 │   ├── karthus/                 # Karthus Requiem voicelines
 │   └── viego/                   # Viego Sovereign's Domination laugh & 14 voicelines
 ├── img/
-│   ├── champions/               # kalista-cutout.png, karthus-cutout.png, morde-cutout.png, viego-cutout.png
+│   ├── champions/               # thresh-cutout.jpg, morde-cutout.png, kalista-cutout.png, karthus-cutout.png, viego-cutout.png
 │   └── icon*.{svg,png}          # PWA & favicon assets
 ├── functions/
-│   ├── _middleware.js           # Dynamic OpenGraph / Discord embed metadata
+│   ├── _middleware.js           # Dynamic OpenGraph / Discord embed metadata for bounty links
 │   └── api/
-│       ├── _shared.js           # Shared KV, JSON, sanitization, write guards & public record helpers
-│       ├── auth.js              # Account Register/Login/Logout (PBKDF2-SHA256 + HttpOnly sessions)
+│       ├── _shared.js           # Shared KV, JSON, sanitization, write guards, achievement bonuses & public records
+│       ├── achievements.js      # Server-authoritative achievement grants (e.g. lantern Easter egg)
+│       ├── auth.js              # Discord-only session verify, logout & revoke_sessions (sessionVersion)
+│       ├── auth/
+│       │   ├── discord.js       # Discord OAuth2 redirect + HttpOnly CSRF state cookie & KV nonce
+│       │   └── discord/callback.js # OAuth2 token exchange, Discord user lookup & session creation
 │       ├── daily.js             # Global daily harvest counter (03:00 UTC reset, KV)
 │       ├── feed.js              # Masked preset-only Whispers from the Mist ticker (KV)
 │       ├── leaderboard.js       # Session-verified Daily Top Harvesters & Top 5 Sins (KV)
-│       ├── reaps.js             # Session-verified My Harvests & anonymous Soul Alerts (KV)
-│       └── souls.js             # Global 1h Soul Ward, 14/hr limit, 2-stage weighted RNG & Viego state (KV)
+│       ├── reaps.js             # Session-verified Harvests & anonymous Soul Alerts (KV)
+│       ├── souls.js             # Global Soul Ward, hourly cap, 2-stage weighted RNG, Viego & achievements (KV)
+│       └── souls/[key].js       # Exact-key Soul Ward lookup & reap endpoint (KV)
 ├── js/
 │   ├── core/
 │   │   ├── utils.js             # Shared escaping, storage, HTTP fetch timeout, decks, color & modal helpers
@@ -49,12 +54,11 @@ SoulHarvesting/
 │   │   └── typingFx.js          # Letter-by-letter spectral typing mirror & keystroke sparks
 │   └── ui/
 │       ├── reapStage.js         # Ritual playback, Kalista/Karthus/Viego encounters & calm-down screen
-│       ├── ledger.js            # localStorage-backed "My Souls" drawer
-│       ├── profile.js           # Sanctum Account modal: Register/Login, Soul Alerts & Riot binding
+│       ├── profile.js           # Sanctum Account modal, 11-achievement tracker & top-bar Compendium modal
 │       ├── vault.js             # Sanctum Vault: Daily Leaderboard & Soul Ward cooldown lookup
 │       ├── mistFeed.js          # Collapsible "Whispers from the Mist" live ticker
-│       ├── eventsHud.js         # Mordekaiser timed event, Viego Ruined King HUD & 1s ticker
-│       ├── devPreview.js        # DevTools preview commands (SoulHarvester.preview*)
+│       ├── eventsHud.js         # Mordekaiser timed event, dynamic Surge odds, Viego HUD & 1s ticker
+│       ├── devPreview.js        # DevTools preview & testing helpers (SoulHarvester.preview*)
 │       └── app.js               # Main Sanctum wiring, form handlers, URL params & audio controls
 ├── scripts/
 │   └── verify.mjs               # Zero-dependency syntax, asset, CSS, frontend & API test runner
@@ -65,11 +69,11 @@ SoulHarvesting/
 ## Soul Shield & Soul Registry
 
 - Riot IDs are normalized to `gamename#tag` (trimmed, lowercased, whitespace collapsed) and used as lookup keys.
-- Re-reaping a soul inside its standard **1-hour Soul Shield** cooldown (or **12-hour Kalista Ward**) is blocked with a live countdown; once it expires, the soul can be reaped again.
-- Per-user hourly harvest limit is **14 reaps/hour** (resets every clock hour).
-- **Scalable Two-Stage Rare Encounters**: Stage 1 rolls a fixed total rare encounter chance (**2%** normally, boosted to **5%** during Mordekaiser's `00:00–03:00 UTC` *Black Mist Surge*); Stage 2 picks from a weighted champion pool (**Kalista — *Fate's Call*** 12h ward, **Karthus — *Requiem*** `+3 Souls`, **Viego — *Sovereign's Domination*** persistent Ruined King Mode with 10% `+2 Souls` Ruined Echo & Exclusive Event Lock until `14/14` or hour reset).
+- Re-reaping a soul inside its standard **1-hour Soul Shield** cooldown (reducible down to **50m** via Kalista achievements, or **12-hour Kalista Ward**) is blocked with a live countdown; once it expires, the soul can be reaped again.
+- Per-user hourly harvest limit is **14 reaps/hour** (upgradable up to **17/hr** via achievements; resets every clock hour).
+- **Scalable Two-Stage Rare Encounters**: Stage 1 rolls a fixed total rare encounter chance (**2%** normally, boosted to **5%** during Mordekaiser's `00:00–03:00 UTC` *Black Mist Surge*, upgradable by up to **+0.5%** via achievements); Stage 2 picks from a weighted champion pool (**Kalista — *Fate's Call*** 12h ward, **Karthus — *Requiem*** `+3 Souls`, **Viego — *Sovereign's Domination*** persistent Ruined King Mode with **10%** → **12%** `+2 Souls` Ruined Echo & Exclusive Event Lock until cap or hour reset).
 - The Vault offers an exact-match Riot ID lookup showing **Warded / Exposed** cooldown status, last ritual, and realm (no public hall of shame or player crime logs).
-- After harvesting (or a Kalista intervention), the stage offers **Save Card (PNG)** (`1200×630`), **Story Poster (9:16)** (`1080×1920`), **Copy Image**, and **Copy Receipt**.
+- After harvesting (or a Kalista intervention), the stage offers **Save Card (PNG)** (`1200×630`), **Story Poster (9:16)** (`1080×1920`), **Copy Image**, and **Copy Receipt** (with the forged **Iron-Clad Receipt Accent** once *Iron Revenant* is unlocked).
 - All reads/writes go through `SoulStoreService` in `js/core/soulStore.js` with Cloudflare Pages Functions (`/api/*`) + `SOUL_KV` in production and automatic `localStorage` fallback when running offline.
 
 ## Global Daily Counter, Leaderboard & Mist Feed
@@ -81,13 +85,17 @@ SoulHarvesting/
   2. In your Cloudflare Pages project, open **Settings → Functions → KV namespace bindings** and add variable name `SOUL_KV` pointing to that namespace.
   3. Redeploy — all `/api/*` endpoints automatically switch from local fallback to global KV storage.
 
-## Sanctum Account & Anonymous Soul Alerts
+## Sanctum Account, Achievements & Shadow Isles Compendium
 
-- Click **Sign In** in the top bar to **Register** or **Sign In** with a Sanctum username & password (`functions/api/auth.js` using PBKDF2-SHA256 salted hashes and SHA-256 hashed `HttpOnly` session cookies).
+- Click **Sign In** in the top bar for one-click passwordless **Discord OAuth2** sign-in (`identify` scope only — no passwords, no email, no server list). Sessions use SHA-256 hashed `HttpOnly` cookies with CSRF `Sec-Fetch-Site` guards and `sessionVersion`-based **Sign Out All Devices** revocation (`functions/api/auth.js`, `functions/api/auth/discord.js`, `functions/api/auth/discord/callback.js`).
+- **11 Server-Authoritative Achievements** (Bronze, Silver, Gold, Mythic — with Secret `?????` masking until unlocked and tier-specific Web Audio unlock chimes) grant permanent, stackable account upgrades enforced in `SOUL_KV`:
+  - **Max stacked buffs:** `+0.5%` Stage 1 rare encounter chance (`2.5%` base / `5.5%` Surge), `-10m` Soul Shield cooldown (`60m → 50m`), `+3` Hourly Reap Cap (`14 → 17/hr`), `+2%` Viego Ruined Echo chance (`10% → 12%`), `1%` **Twin Harvest** chance to double all souls on any reap (`1→2`, `2→4`, `3→6`), plus the **Iron-Clad Receipt Accent** (forged frame, rivets & `IRON REVENANT` stamp on PNG Cards/Story Posters and `[IRON STANDS ETERNAL]` on text receipts).
+- **Shadow Isles Compendium**: Click **Compendium** in the top bar to view all 5 Shadow Isles champions (**Thresh**, **Mordekaiser**, **Kalista**, **Karthus**, **Viego**) with portraits, lore, and encounter mechanics unlocked as you witness them.
 - Inside **Sanctum Account**, view:
-  - **My Harvests** (session-verified personal harvest history & Reaper Rank from *Wandering Wisp* to *Lord of the Black Mist*, counting `+3` Karthus bonuses)
-  - **Soul Alerts** (private, strictly anonymous notifications once Riot ID binding via the Riot API is enabled — reapers are never named)
-  - **League Account Binding** (ready for Riot API / RSO summoner verification)
+  - **Alerts** (private, strictly anonymous notifications once Riot ID binding via the Riot API is enabled — reapers are never named)
+  - **Harvests** (session-verified personal harvest history & Reaper Rank from *Wandering Wisp* to *Lord of the Black Mist*, counting Karthus/Viego/Twin Harvest bonus souls)
+  - **Achievements** (live perk summary & progress toward all 11 achievements)
+  - **Security** (verified Discord identity & one-click Sign Out All Devices)
 
 ## Verification & Automated Tests
 
@@ -104,7 +112,8 @@ It validates frontend/backend syntax, HTML/CSS/JS asset links (including orphan 
 1. Connect this repository in **Cloudflare Pages**.
 2. Set **Framework preset** to `None`.
 3. Leave **Build command** blank and set **Build output directory** to `/`.
-4. Bind a Workers KV namespace named `SOUL_KV` under **Settings → Functions → KV namespace bindings**.
+4. Bind a Workers KV namespace named `SOUL_KV` under **Settings → Functions → KV namespace bindings** (for both Production and Preview if using a `testing` branch).
+5. Add `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` as encrypted secrets under **Settings → Variables and secrets**, and register `https://<your-domain>/api/auth/discord/callback` in the Discord Developer Portal OAuth2 Redirects.
 
 ## Opening in Visual Studio Enterprise (2026)
 

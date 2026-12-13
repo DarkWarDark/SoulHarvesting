@@ -241,6 +241,14 @@
       }
       this.emitShockwave(cx, cy, 26, maxDim * 0.52, 0.92, '#17c3d1');
       this.emitShockwave(cx, cy, 14, maxDim * 0.34, 0.8, '#a5f3fc');
+    } else if (ritualId === 'kindred_respite') {
+      this.emitRadial(cx, cy, {
+        count: 72, posJitter: 44, speedMin: 3.4, speedSpread: 11, sizeMin: 2.4, sizeSpread: 5.2,
+        alpha: 0.98, decayMin: 0.011, decaySpread: 0.01, mode: 'spark',
+        pickColor: function (idx) { return idx % 3 === 0 ? '#ffffff' : idx % 2 === 0 ? '#7dd3fc' : '#38bdf8'; },
+      });
+      this.emitShockwave(cx, cy, 22, maxDim * 0.55, 0.94, '#f8fafc');
+      this.emitShockwave(cx, cy, 12, maxDim * 0.38, 0.88, '#38bdf8');
     } else if (ritualId === 'karthus_requiem') {
       var pillarCount = this.reducedMotion ? 26 : 64;
       for (i = 0; i < pillarCount; i++) {

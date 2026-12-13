@@ -17,6 +17,7 @@
     karthus_requiem: { src: './img/champions/karthus-cutout.png', accent: '#16804a', mode: 'cutout' },
     kalista_save: { src: './img/champions/kalista-cutout.png', accent: '#17c3d1', mode: 'cutout' },
     viego_domination: { src: './img/champions/viego-cutout.png', accent: '#0d6b54', mode: 'cutout' },
+    kindred_respite: { src: './img/champions/kindred-cutout.png', accent: '#f8fafc', mode: 'cutout' },
     realm_of_death: { src: './img/champions/morde-glimpse.jpg', accent: '#769487', mode: 'cover' },
   };
 
@@ -25,6 +26,7 @@
     viego_domination: 'VIEGO APPEARED \u2014 SOVEREIGN\u2019S DOMINATION',
     realm_of_death: 'MORDEKAISER HAMMERED THEM INTO THE DEATH REALM',
     kalista_save: 'KALISTA INTERVENED \u2014 FATE\u2019S CALL (12H WARD)',
+    kindred_respite: 'KINDRED INTERVENED \u2014 LAMB\u2019S RESPITE (+0 SOULS)',
     lantern: 'THRESH SEALED THEIR SOUL IN THE LANTERN',
   };
 
@@ -32,6 +34,7 @@
     kalista_save: { main: 'SAVED', sub: 'BY KALISTA\u2019S FATE\u2019S CALL' },
     karthus_requiem: { main: 'MARKED', sub: 'BY KARTHUS\u2019S REQUIEM' },
     viego_domination: { main: 'POSSESSED', sub: 'BY THE RUINED KING' },
+    kindred_respite: { main: 'SPARED', sub: 'BY KINDRED\u2019S LAMB\u2019S RESPITE' },
     realm_of_death: { main: 'BANISHED', sub: 'BY MORDEKAISER\u2019S NIGHTFALL' },
   };
 
@@ -137,6 +140,7 @@
       reaperRiotId: d.reaperRiotId ? String(d.reaperRiotId) : '',
       cooldownHours: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 1,
       isKalista: ritual.id === 'kalista_save',
+      isKindred: ritual.id === 'kindred_respite',
       isSpecialChamp: Boolean(SPECIAL_CHAMPION_BG[ritual.id]),
       viegoDouble: Boolean(d.viegoDouble),
       ironCladReceipt: Boolean(d.ironCladReceipt),
@@ -164,7 +168,9 @@
         resolve(img);
       };
       var img = new Image();
-      img.crossOrigin = 'anonymous';
+      if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
+        img.crossOrigin = 'anonymous';
+      }
       img.onload = function () { done(img.naturalWidth > 0 ? img : null); };
       img.onerror = function () { done(null); };
       timerId = setTimeout(function () { done(null); }, 1800);
@@ -189,13 +195,14 @@
     } else if (isPoster) {
       var targetW = w * 1.08;
       var dhP = img.naturalHeight * (targetW / img.naturalWidth);
-      ctx.globalAlpha = 0.46;
+      ctx.globalAlpha = bgRitualId === 'kindred_respite' ? 0.62 : 0.46;
       ctx.drawImage(img, (w - targetW) / 2, 400, targetW, dhP);
     } else {
-      var targetH = h * 1.06;
+      var targetH = h * (bgRitualId === 'kindred_respite' ? 0.96 : 1.06);
       var dwL = img.naturalWidth * (targetH / img.naturalHeight);
-      ctx.globalAlpha = 0.52;
-      ctx.drawImage(img, w - dwL * 0.88, h - targetH + 18, dwL, targetH);
+      ctx.globalAlpha = bgRitualId === 'kindred_respite' ? 0.68 : 0.52;
+      var drawX = bgRitualId === 'kindred_respite' ? w - dwL * 0.96 : w - dwL * 0.88;
+      ctx.drawImage(img, drawX, h - targetH + 18, dwL, targetH);
     }
 
     var veil = isPoster ? ctx.createLinearGradient(0, 0, 0, h) : ctx.createLinearGradient(0, 0, w, 0);
@@ -550,7 +557,7 @@
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#7f9d98';
     ctx.font = '700 12px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('HARVESTED SUMMONER', contentX, 142);
+    ctx.fillText(m.isKindred ? 'SPARED SUMMONER' : 'HARVESTED SUMMONER', contentX, 142);
 
     var nameMaxW = m.regionLabel ? 650 : 760;
     var nameSize = fitFontSize(ctx, m.targetName, nameMaxW, 50, 28, '700 {size}px "JetBrains Mono", monospace');
@@ -585,7 +592,15 @@
     var ritualW = Math.min(560, ctx.measureText(ritualLabel).width);
     ctx.fillStyle = '#6f8b86';
     ctx.font = '500 15px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(m.isKalista ? '  \u00B7  12h Oathsworn Ward' : '  \u00B7  ' + m.cooldownHours + 'h Soul Ward Sealed', contentX + ritualW, 232);
+    ctx.fillText(
+      m.isKindred
+        ? '  \u00B7  Soul Unwarded (+0 Souls)'
+        : m.isKalista
+          ? '  \u00B7  12h Oathsworn Ward'
+          : '  \u00B7  ' + m.cooldownHours + 'h Soul Ward Sealed',
+      contentX + ritualW,
+      232
+    );
 
     roundedRectPath(ctx, contentX, 272, 768, 122, 14);
     ctx.fillStyle = 'rgba(6, 17, 22, 0.88)'; ctx.fill();
@@ -595,7 +610,11 @@
 
     ctx.fillStyle = '#7f9d98';
     ctx.font = '700 11px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(m.isKalista ? 'ATTEMPTED CRIME (PREVENTED)' : 'CRIME AGAINST LP', contentX + 24, 290);
+    ctx.fillText(
+      m.isKindred ? 'ATTEMPTED CRIME (DENIED)' : m.isKalista ? 'ATTEMPTED CRIME (PREVENTED)' : 'CRIME AGAINST LP',
+      contentX + 24,
+      290
+    );
     ctx.fillStyle = '#e6f7f2';
     ctx.font = '600 23px "Plus Jakarta Sans", system-ui, sans-serif';
     var quoteLines = wrapLines(ctx, '\u201C' + m.crimeText + '\u201D', 720, 2);
@@ -634,8 +653,9 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#7f9d98';
     ctx.font = '600 15px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('Claimed by ', 64, 560);
-    var prefixW = ctx.measureText('Claimed by ').width;
+    var footerPrefix = m.isKindred ? 'Denied for ' : 'Claimed by ';
+    ctx.fillText(footerPrefix, 64, 560);
+    var prefixW = ctx.measureText(footerPrefix).width;
     ctx.fillStyle = m.reaperRiotId ? '#eefaf6' : '#9bb5b0';
     ctx.font = m.reaperRiotId ? '700 17px "JetBrains Mono", monospace' : 'italic 600 15px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText(truncateToWidth(ctx, m.reaperRiotId || 'Anonymous Reaper', 420), 64 + prefixW, 560);
@@ -746,7 +766,7 @@
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#7f9d98';
     ctx.font = '700 17px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('HARVESTED SUMMONER', cx, 982);
+    ctx.fillText(m.isKindred ? 'SPARED SUMMONER' : 'HARVESTED SUMMONER', cx, 982);
 
     var nameSize = fitFontSize(ctx, m.targetName, 880, 68, 36, '700 {size}px "JetBrains Mono", monospace');
     ctx.save();
@@ -761,7 +781,10 @@
     var pills = [];
     if (m.regionLabel) pills.push({ text: m.regionLabel, accent: true });
     pills.push({ text: m.ritual.name, accent: false });
-    pills.push({ text: m.isKalista ? '12h Oathsworn Ward' : m.cooldownHours + 'h Soul Ward', accent: false });
+    pills.push({
+      text: m.isKindred ? 'Soul Unwarded (+0)' : m.isKalista ? '12h Oathsworn Ward' : m.cooldownHours + 'h Soul Ward',
+      accent: false,
+    });
 
     ctx.font = '700 18px "JetBrains Mono", monospace';
     var widths = pills.map(function (p) { return ctx.measureText(p.text).width + 34; });
@@ -790,7 +813,11 @@
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#7f9d98';
     ctx.font = '700 16px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(m.isKalista ? 'ATTEMPTED CRIME (PREVENTED)' : 'CRIME AGAINST LP', cx, 1222);
+    ctx.fillText(
+      m.isKindred ? 'ATTEMPTED CRIME (DENIED)' : m.isKalista ? 'ATTEMPTED CRIME (PREVENTED)' : 'CRIME AGAINST LP',
+      cx,
+      1222
+    );
 
     ctx.fillStyle = '#e8f9f4';
     ctx.font = '600 32px "Plus Jakarta Sans", system-ui, sans-serif';
@@ -808,7 +835,7 @@
     drawDiamondDivider(ctx, cx, 1650, 380, m.accent);
     ctx.fillStyle = '#7f9d98';
     ctx.font = '600 19px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('Claimed by', cx, 1678);
+    ctx.fillText(m.isKindred ? 'Denied for' : 'Claimed by', cx, 1678);
     ctx.fillStyle = m.reaperRiotId ? '#eefaf6' : '#a8c2bc';
     ctx.font = m.reaperRiotId ? '700 24px "JetBrains Mono", monospace' : 'italic 600 22px "Plus Jakarta Sans", system-ui, sans-serif';
     ctx.fillText(truncateToWidth(ctx, m.reaperRiotId || 'Anonymous Reaper', 760), cx, 1708);

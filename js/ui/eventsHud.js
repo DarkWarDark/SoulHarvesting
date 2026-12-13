@@ -28,11 +28,16 @@
     this.viegoPresenceImg = document.getElementById('viego-presence-img');
     this.viegoPresenceSigil = document.getElementById('viego-presence-sigil');
     this.mordePresenceImg = document.getElementById('morde-presence-img');
+    this.kindredGazeImg = document.getElementById('kindred-gaze-img');
+    this.kindredGazeBloom = document.getElementById('kindred-gaze-bloom');
     this.blackMistSurgeBanner = document.getElementById('black-mist-surge-banner');
     this.blackMistSurgeDetail = document.getElementById('black-mist-surge-detail');
     this.vaultShieldBadge = document.getElementById('vault-shield-duration');
 
     this.mordePreviewActive = false;
+    this.kindredGazeActive = false;
+    this.kindredGazeEndTimerId = null;
+    this.kindredGazeRollCounter = 0;
     this.viegoIdleTimerId = null;
     this.viegoSpeakGlowTimerId = null;
     this.tickId = null;
@@ -94,7 +99,10 @@
     var mordeActive = this.mordePreviewActive || mordeUnlocked;
     var surgeActive = Boolean(ns.isBlackMistSurgeActive && ns.isBlackMistSurgeActive());
 
-    if (mordeActive) hydrateLazyImg(this.mordePresenceImg);
+    if (mordeActive) {
+      hydrateLazyImg(this.mordePresenceImg);
+      if (this.kindredGazeActive) this.clearKindredGaze();
+    }
     if (document.body) document.body.classList.toggle('morde-event-active', mordeActive);
     if (this.blackMistSurgeBanner) {
       this.blackMistSurgeBanner.classList.toggle('hidden', !(surgeActive || mordeActive));
@@ -156,7 +164,10 @@
 
     var vState = this.shield && this.shield.getViegoState ? this.shield.getViegoState() : { active: false };
     var active = Boolean(vState && vState.active);
-    if (active) hydrateLazyImg(this.viegoPresenceImg);
+    if (active) {
+      hydrateLazyImg(this.viegoPresenceImg);
+      if (this.kindredGazeActive) this.clearKindredGaze();
+    }
 
     var prevActive = Boolean(document.body && document.body.classList.contains('viego-active'));
     if (document.body) document.body.classList.toggle('viego-active', active);
@@ -200,17 +211,82 @@
     this.hourlyQuotaCard.title = q.used + ' of ' + q.limit + ' souls reaped this hour \u00B7 resets in ' + resetStr;
   };
 
+  EventsHudController.prototype.isKindredGazeActive = function () {
+    return Boolean(this.kindredGazeActive);
+  };
+
+  EventsHudController.prototype.isMordeEventActive = function () {
+    var morde = (ns.RITUALS || []).find(function (r) { return r.id === 'realm_of_death'; });
+    var mordeUnlocked = Boolean(morde && ns.getRitualWindowState && ns.getRitualWindowState(morde).unlocked);
+    return Boolean(
+      this.mordePreviewActive ||
+      mordeUnlocked ||
+      (document.body && document.body.classList.contains('morde-event-active'))
+    );
+  };
+
+  EventsHudController.prototype.triggerKindredGaze = function (durationMs) {
+    var self = this;
+    if (this.isMordeEventActive()) return false;
+    if (this.kindredGazeEndTimerId) {
+      clearTimeout(this.kindredGazeEndTimerId);
+      this.kindredGazeEndTimerId = null;
+    }
+    hydrateLazyImg(this.kindredGazeImg);
+    hydrateLazyImg(this.kindredGazeBloom);
+    this.kindredGazeActive = true;
+    if (document.body) document.body.classList.add('kindred-gaze-active');
+    this.onSyncLantern();
+    if (ns.audio && typeof ns.audio.playKindredGazeArrival === 'function') {
+      ns.audio.playKindredGazeArrival();
+    }
+
+    var ms = typeof durationMs === 'number' && durationMs > 0
+      ? durationMs
+      : Math.round(120000 + Math.random() * 60000); // 2 to 3 minutes
+    this.kindredGazeEndTimerId = setTimeout(function () {
+      self.clearKindredGaze();
+    }, ms);
+    return true;
+  };
+
+  EventsHudController.prototype.clearKindredGaze = function () {
+    if (this.kindredGazeEndTimerId) {
+      clearTimeout(this.kindredGazeEndTimerId);
+      this.kindredGazeEndTimerId = null;
+    }
+    if (!this.kindredGazeActive) return;
+    this.kindredGazeActive = false;
+    if (document.body) document.body.classList.remove('kindred-gaze-active');
+    this.onSyncLantern();
+  };
+
+  EventsHudController.prototype.maybeRollKindredGaze = function (chance) {
+    if (this.kindredGazeActive || this.isViegoModeActive()) return;
+    if (document.body && document.body.classList.contains('morde-event-active')) return;
+    if (Math.random() < chance) this.triggerKindredGaze();
+  };
+
   EventsHudController.prototype.tickAll = function () {
     if (this.vault) this.vault.tickDaily(Date.now());
     this.renderHourlyQuota();
     this.syncMordeAura();
     this.onSyncTimedRituals();
     this.syncViegoPresence();
+    this.kindredGazeRollCounter += 1;
+    if (this.kindredGazeRollCounter >= 60) {
+      this.kindredGazeRollCounter = 0;
+      this.maybeRollKindredGaze(0.008);
+    }
   };
 
   EventsHudController.prototype.startTicker = function () {
     var self = this;
     if (this.tickId) clearInterval(this.tickId);
+    // Very rare initial roll on load (~1.2%)
+    setTimeout(function () {
+      if (!document.hidden) self.maybeRollKindredGaze(0.012);
+    }, 3500);
     this.tickId = setInterval(function () {
       if (!document.hidden) self.tickAll();
     }, 1000);

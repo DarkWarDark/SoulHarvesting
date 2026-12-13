@@ -85,6 +85,27 @@
     './audio/viego/viego-voice-stop-me.ogg',
   ];
 
+  var KINDRED_CHAMPION_VOICES = {
+    karthus: './audio/kindred/champions/kindred-voice-karthus.mp3',
+  };
+  var KINDRED_ENCOUNTER_VOICES = [
+    './audio/kindred/encounters/kindred-voice-sharper-blade.mp3',
+    './audio/kindred/encounters/kindred-voice-all-things.mp3',
+    './audio/kindred/encounters/kindred-voice-closing-act.mp3',
+    './audio/kindred/encounters/kindred-voice-fate-hunts.mp3',
+    './audio/kindred/encounters/kindred-voice-life-ours.mp3',
+    './audio/kindred/encounters/kindred-voice-denial.mp3',
+  ];
+  var KINDRED_GAZE_ARRIVAL_VOICES = [
+    './audio/kindred/easteregg/kindred-gaze-shadow.mp3',
+    './audio/kindred/easteregg/kindred-gaze-steal.mp3',
+    './audio/kindred/easteregg/kindred-gaze-ends.mp3',
+  ];
+  var KINDRED_GAZE_LANTERN_VOICE = {
+    src: './audio/kindred/easteregg/kindred-gaze-lantern.mp3',
+    quote: 'Peacefully they go... Hungry we follow.',
+  };
+
   var TILT_TRIGGER_CHANCES = [0, 0.08, 0.1, 0.12, 0.15, 0.18, 0.22, 0.27, 0.34];
 
   // Declarative procedural SFX recipes: { kind: 'tone'|'noise'|'chord'|'rattle', ... }
@@ -189,6 +210,17 @@
     calmExhale: [
       { kind: 'chord', freqs: [261.63, 392, 523.25], types: ['sine'], bend: 1, dur: 1.4, gain: 0.045, at: 0, step: 0.08 },
     ],
+    kindredDraw: [
+      { kind: 'noise', at: 0, dur: 0.32, f0: 850, f1: 2100, q: 3.4, gain: 0.055 },
+      { kind: 'tone', type: 'sine', f0: 329.63, f1: 493.88, dur: 0.36, gain: 0.04, at: 0.02 },
+    ],
+    kindredRespite: [
+      { kind: 'noise', at: 0, dur: 0.28, f0: 1800, f1: 4600, q: 2.6, gain: 0.13 },
+      { kind: 'tone', type: 'triangle', f0: 1174.66, f1: 587.33, dur: 0.18, gain: 0.08, at: 0.01 },
+      { kind: 'noise', at: 0.16, dur: 0.32, f0: 2800, f1: 420, q: 1.5, gain: 0.12 },
+      { kind: 'tone', type: 'sine', f0: 130.81, f1: 55, dur: 0.52, gain: 0.14, at: 0.16 },
+      { kind: 'chord', freqs: [523.25, 783.99, 1046.5], types: ['sine'], bend: 1.002, dur: 0.85, gains: [0.036, 0.028, 0.02], at: 0.18, step: 0.035 },
+    ],
   };
 
   function SoulAudioEngine() {
@@ -199,8 +231,10 @@
     this.decodedBuffers = {};
     this.audioElements = {};
     this.activeVoiceNode = null;
+    this.activeVoiceGain = null;
     this.activeVoiceEl = null;
     this.voiceTimerId = null;
+    this.kindredVoiceTimerId = null;
     this.voicePlayToken = 0;
     this.mordeLanternCooldown = 0;
     this.lastHighTiltQuote = null;
@@ -211,6 +245,8 @@
       mordekaiser: ns.utils.createShuffledDeck(MORDE_CYCLE_TILT_VOICES),
       kalista: ns.utils.createShuffledDeck(KALISTA_VOICES),
       karthus: ns.utils.createShuffledDeck(KARTHUS_VOICES),
+      kindred: ns.utils.createShuffledDeck(KINDRED_ENCOUNTER_VOICES),
+      kindredGaze: ns.utils.createShuffledDeck(KINDRED_GAZE_ARRIVAL_VOICES),
     };
     this.viegoDeckHour = -1;
     this.viegoDeck = null;
@@ -277,16 +313,65 @@
       clearTimeout(this.voiceTimerId);
       this.voiceTimerId = null;
     }
+    if (this.kindredVoiceTimerId) {
+      clearTimeout(this.kindredVoiceTimerId);
+      this.kindredVoiceTimerId = null;
+    }
     if (this.activeVoiceNode) {
       try { this.activeVoiceNode.stop(); } catch (_err) {}
       this.activeVoiceNode = null;
     }
+    this.activeVoiceGain = null;
     if (this.activeVoiceEl) {
       try {
         this.activeVoiceEl.pause();
         this.activeVoiceEl.currentTime = 0;
       } catch (_err) {}
       this.activeVoiceEl = null;
+    }
+  };
+
+  SoulAudioEngine.prototype.fadeOutVoiceLine = function (fadeSec) {
+    var dur = Math.max(0.05, Number(fadeSec) || 0.22);
+    if (this.voiceTimerId) {
+      clearTimeout(this.voiceTimerId);
+      this.voiceTimerId = null;
+    }
+    if (this.activeVoiceNode && this.activeVoiceGain && this.ctx) {
+      var node = this.activeVoiceNode;
+      var gain = this.activeVoiceGain;
+      var now = this.ctx.currentTime;
+      this.activeVoiceNode = null;
+      this.activeVoiceGain = null;
+      try {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        node.stop(now + dur + 0.03);
+      } catch (_err) {
+        try { node.stop(); } catch (_e) {}
+      }
+    }
+    if (this.activeVoiceEl) {
+      var el = this.activeVoiceEl;
+      this.activeVoiceEl = null;
+      var startVol = el.volume;
+      var steps = 8;
+      var stepMs = Math.max(16, Math.round((dur * 1000) / steps));
+      var idx = 0;
+      var tick = setInterval(function () {
+        idx += 1;
+        try {
+          el.volume = Math.max(0, startVol * (1 - idx / steps));
+          if (idx >= steps) {
+            clearInterval(tick);
+            el.pause();
+            el.currentTime = 0;
+          }
+        } catch (_err) {
+          clearInterval(tick);
+        }
+      }, stepMs);
     }
   };
 
@@ -390,9 +475,13 @@
       gainNode.connect(self.getMasterOutput(ctx));
       if (isVoice) {
         source.onended = function () {
-          if (self.activeVoiceNode === source) self.activeVoiceNode = null;
+          if (self.activeVoiceNode === source) {
+            self.activeVoiceNode = null;
+            self.activeVoiceGain = null;
+          }
         };
         self.activeVoiceNode = source;
+        self.activeVoiceGain = gainNode;
       }
       source.start(ctx.currentTime + Math.max(0, startDelay));
     };
@@ -586,6 +675,42 @@
     if (!src) return false;
     this.playVoiceClip(src, 0.05);
     return true;
+  };
+
+  SoulAudioEngine.prototype.playKindredDraw = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.playRecipe('kindredDraw');
+  };
+
+  SoulAudioEngine.prototype.playKindredRespite = function (interrupted) {
+    if (this.muted || this.volume <= 0) return;
+    var self = this;
+    if (this.kindredVoiceTimerId) {
+      clearTimeout(this.kindredVoiceTimerId);
+      this.kindredVoiceTimerId = null;
+    }
+    this.fadeOutVoiceLine(0.24);
+    this.playRecipe('kindredRespite');
+    var src = KINDRED_CHAMPION_VOICES[interrupted] || this.decks.kindred.next(null);
+    if (src) {
+      this.kindredVoiceTimerId = setTimeout(function () {
+        self.kindredVoiceTimerId = null;
+        if (!self.muted && self.volume > 0) self.playVoiceClip(src, 0);
+      }, 360);
+    }
+  };
+
+  SoulAudioEngine.prototype.playKindredGazeArrival = function () {
+    if (this.muted || this.volume <= 0) return;
+    var src = this.decks.kindredGaze.next(null);
+    if (src) this.playVoiceClip(src, 0.35);
+  };
+
+  SoulAudioEngine.prototype.playKindredGazeLantern = function () {
+    if (!this.muted && this.volume > 0) {
+      this.playVoiceClip(KINDRED_GAZE_LANTERN_VOICE.src, 0.08);
+    }
+    return KINDRED_GAZE_LANTERN_VOICE.quote;
   };
 
   SoulAudioEngine.prototype.playLanternPoke = function () {

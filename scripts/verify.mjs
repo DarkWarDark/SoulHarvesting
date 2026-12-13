@@ -341,26 +341,32 @@ await test('soulShield.js: ward protection, zero quota/limiter burn on shield/Ka
   const store = new ns.SoulStoreService({ preferRemote: false });
   const shield = new ns.SoulShieldRegistry({ store });
 
-  const r1 = await shield.tryReap('YasuoMain#EUW', 'lantern', '0/10 Powerspike', 'euw');
-  assert.equal(r1.ok, true);
-  assert.equal(shield.getHourlyQuotaStatus().used, 1);
+  const origRandom = Math.random;
+  Math.random = () => 0.99;
+  try {
+    const r1 = await shield.tryReap('YasuoMain#EUW', 'lantern', '0/10 Powerspike', 'euw');
+    assert.equal(r1.ok, true);
+    assert.equal(shield.getHourlyQuotaStatus().used, 1);
 
-  // Simulate minGapMs elapsing, then re-reap warded soul -> must NOT consume quota or limiter
-  shield.reapLimiter.timestamps = [];
-  const r2 = await shield.tryReap('yasuomain#euw', 'shatter', '', 'euw');
-  assert.equal(r2.ok, false);
-  assert.equal(r2.reason, 'shielded');
-  assert.equal(shield.getHourlyQuotaStatus().used, 1);
-  assert.equal(shield.reapLimiter.timestamps.length, 0);
+    // Simulate minGapMs elapsing, then re-reap warded soul -> must NOT consume quota or limiter
+    shield.reapLimiter.timestamps = [];
+    const r2 = await shield.tryReap('yasuomain#euw', 'shatter', '', 'euw');
+    assert.equal(r2.ok, false);
+    assert.equal(r2.reason, 'shielded');
+    assert.equal(shield.getHourlyQuotaStatus().used, 1);
+    assert.equal(shield.reapLimiter.timestamps.length, 0);
 
-  // Immediately force Kalista save on new soul -> must NOT consume quota or limiter
-  ns._forceNextKalista = true;
-  const r3 = await shield.tryReap('VayneTop#NA1', 'lantern', '', 'na');
-  assert.equal(r3.ok, false);
-  assert.equal(r3.reason, 'kalista_saved');
-  assert.equal(shield.getHourlyQuotaStatus().used, 1);
-  assert.equal(shield.reapLimiter.timestamps.length, 0);
-  assert.equal(r3.status.record.shieldType, 'kalista');
+    // Immediately force Kalista save on new soul -> must NOT consume quota or limiter
+    ns._forceNextKalista = true;
+    const r3 = await shield.tryReap('VayneTop#NA1', 'lantern', '', 'na');
+    assert.equal(r3.ok, false);
+    assert.equal(r3.reason, 'kalista_saved');
+    assert.equal(shield.getHourlyQuotaStatus().used, 1);
+    assert.equal(shield.reapLimiter.timestamps.length, 0);
+    assert.equal(r3.status.record.shieldType, 'kalista');
+  } finally {
+    Math.random = origRandom;
+  }
 
   // Non-destructive Viego preview
   assert.equal(shield.getViegoState().active, false);
@@ -955,8 +961,8 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     const hourBucket = Math.floor(surgeNow / (60 * 60 * 1000));
     await kv.delete(`viego:hour:${hourBucket}:ip:203.0.113.10`);
 
-    // Roll: stage1 < 0.05 (0.001), stage2 Karthus (0.5), twinHarvest < 0.01 (0.001)
-    seq = [0.001, 0.5, 0.001];
+    // Roll: stage1 < 0.05 (0.001), stage2 Karthus (0.5), kindred miss (0.99), twinHarvest < 0.01 (0.001)
+    seq = [0.001, 0.5, 0.99, 0.001];
     const twinKar = await (await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/twinkar%23euw', { method: 'PUT', cookie, body: { riotId: 'TwinKar#EUW', region: 'euw', lastRitual: 'shatter' } }),
       env,
@@ -985,6 +991,67 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.ok(mordeRes.newlyUnlocked.includes('iron_revenant'), 'Expected iron_revenant at 10 Realm of Death window souls');
     assert.equal(mordeRes.bonuses.ironCladReceipt, true);
     assert.equal(mordeRes.bonuses.compendium.mordekaiser, true);
+
+    // 6. Verify separate Kindred wildcard roll: hijacks Karthus, awards +0 souls, burns +1 hourly quota, leaves target unwarded
+    const usedBeforeKindred = mordeRes.hourly.used;
+    seq = [0.001, 0.5, 0.01]; // stage1 hit -> Karthus -> separate Kindred hijack (< 0.08)
+    const kinRes = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kindredvictim%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'KindredVictim#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: 'kindredvictim%23euw' },
+    })).json();
+    assert.equal(kinRes.kindredDenied, true, 'Expected Kindred wildcard denial');
+    assert.equal(kinRes.kindredInterrupted, 'karthus', 'Expected Kindred to report hijacked Karthus');
+    assert.equal(kinRes.bonusSouls, 0, 'Expected +0 souls on Kindred denial');
+    assert.equal(kinRes.bonuses.compendium.kindred, true, 'Expected first Kindred encounter to unlock Kindred Compendium');
+    assert.equal(kinRes.hourly.used, usedBeforeKindred + 1, 'Expected Kindred denial to still spend +1 hourly quota');
+    assert.equal(await kv.get('soul:kindredvictim#euw'), null, 'Expected denied target to remain unwarded');
+
+    // 7. Kindred hijacks Kalista -> cancels 12h Oathsworn ward (target stays unwarded) & spends +1 hourly quota
+    seq = [0.001, 0.1, 0.01]; // stage1 hit -> Kalista -> separate Kindred hijack (< 0.08)
+    const kinKal = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kindredkal%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'KindredKal#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: 'kindredkal%23euw' },
+    })).json();
+    assert.equal(kinKal.kindredDenied, true);
+    assert.equal(kinKal.kindredInterrupted, 'kalista');
+    assert.equal(await kv.get('soul:kindredkal#euw'), null, 'Expected Kalista 12h ward to be cancelled');
+
+    // 8. Kindred bypasses active Viego Ruined King Mode -> deletes viego KV key & ends Ruined King Mode
+    const viegoKvKey = `viego:hour:${hourBucket}:ip:203.0.113.10`;
+    await kv.put(viegoKvKey, JSON.stringify({
+      active: true,
+      hourBucket,
+      resetAt: (hourBucket + 1) * 3600000,
+      triggeredAt: surgeNow,
+      triggeredTarget: 'Seed#EUW',
+      doubleProcs: 0,
+      reapsUnderViego: 1,
+      remainingReaps: 4,
+    }));
+    seq = [0.005]; // < 0.01 separate Kindred roll during active Viego
+    const kinViego = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/kindredviego%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'KindredViego#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: 'kindredviego%23euw' },
+    })).json();
+    assert.equal(kinViego.kindredDenied, true);
+    assert.equal(kinViego.kindredInterrupted, 'viego');
+    assert.equal(kinViego.viego.active, false, 'Expected Kindred to end active Viego Ruined King Mode');
+    assert.equal(await kv.get(viegoKvKey), null, 'Expected viego KV key to be deleted');
   } finally {
     Math.random = origRandom;
     Date.now = origNow;
