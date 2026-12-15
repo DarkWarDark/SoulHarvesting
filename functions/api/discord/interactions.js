@@ -1,5 +1,5 @@
 // functions/api/discord/interactions.js
-import { onRequestPost as postSoul } from '../souls.js';
+import * as soulsModule from '../souls.js';
 
 const RESET_HOUR_UTC = 3;
 const DEFAULT_SITE_URL = 'https://soulharvesting.pages.dev';
@@ -153,6 +153,7 @@ async function handleReap(context, origin, interaction, options = []) {
             }),
         });
 
+        const postSoul = soulsModule.onRequestPost || soulsModule.onRequest;
         const res = await postSoul({ ...context, request: internalReq });
         const data = await res.json().catch(() => ({}));
 
