@@ -1,15 +1,20 @@
 // functions/api/discord/interactions.js
-import * as soulsModule from '../souls.js';
+import { handleSoulGet, handleSoulPut } from '../souls.js';
+import { onRequestGet as dailyGet, onRequestPost as dailyPost } from '../daily.js';
+import { onRequestGet as boardGet, onRequestPost as boardPost } from '../leaderboard.js';
+import { onRequestPost as feedPost } from '../feed.js';
+import { RESET_HOUR_UTC, getHarvestDayKey } from '../_shared.js';
 
-const RESET_HOUR_UTC = 3;
 const DEFAULT_SITE_URL = 'https://soulharvesting.pages.dev';
 
 const RITUAL_META = {
     lantern: { label: 'Banish to Lantern', color: 0x2de2b3 },
-    shatter: { label: 'Soul Shatter', color: 0x38bdf8 },
-    iron_curse: { label: 'Iron IV Curse', color: 0x94a3b8 },
-    perma_mute: { label: 'Perma-Mute Seal', color: 0xf43f5e },
-    realm_of_death: { label: 'Realm of Death', color: 0x10b981 },
+    shatter: { label: 'Soul Shatter', color: 0xef4444 },
+    iron_curse: { label: 'Iron IV Curse', color: 0xc86d3b },
+    perma_mute: { label: 'Perma-Mute Seal', color: 0x38bdf8 },
+    realm_of_death: { label: 'Realm of Death', color: 0x769487 },
+    karthus_requiem: { label: 'Karthus Requiem', color: 0x38bdf8 },
+    viego_domination: { label: 'Ruined King Mode', color: 0x10b981 },
 };
 
 function hexToUint8Array(hex) {
@@ -41,14 +46,6 @@ async function verifyDiscordSignature(request, rawBody, publicKeyHex) {
     return crypto.subtle.verify(algorithm, cryptoKey, signature, message);
 }
 
-function getHarvestDayKey(nowMs) {
-    const shifted = new Date(nowMs - RESET_HOUR_UTC * 60 * 60 * 1000);
-    const y = shifted.getUTCFullYear();
-    const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(shifted.getUTCDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
 function json(data, status = 200) {
     return new Response(JSON.stringify(data), {
         status,
@@ -67,22 +64,22 @@ function buildBountyUrl(origin, { target, region, ritual, crime }) {
     return `${origin}/?${params.toString()}`;
 }
 
-function formatList(raw, kind) {
-    if (!raw) return '';
-    const limit = kind === 'harvesters' ? 5 : 3;
-    const rows = Array.isArray(raw)
-        ? raw.map((x) => [x.wardenName || x.name || x.crime || x.sin || 'Unknown', x.count ?? x.total ?? 0])
-        : Object.entries(raw).sort((a, b) => b[1] - a[1]);
-
-    return rows
-        .slice(0, limit)
-        .map(([label, count], i) =>
-            kind === 'harvesters' ? `**${i + 1}.** ${label} — \`${count}\`` : `• ${label} (\`${count}\`)`
-        )
-        .join('\n');
+function makeInternalReq(origin, path, method, discordUserId, bodyObj) {
+    const init = {
+        method,
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            Origin: origin,
+            Referer: `${origin}/`,
+            'CF-Connecting-IP': `discord:${discordUserId}`,
+        },
+    };
+    if (bodyObj !== undefined) init.body = JSON.stringify(bodyObj);
+    return new Request(`${origin}${path}`, init);
 }
 
-async function handleReap(context, origin, interaction, options = []) {
+async function handleReap(env, origin, interaction, options = []) {
     const getOpt = (name) => options.find((o) => o.name === name)?.value;
     const cleanTarget = String(getOpt('target') || '').trim();
 
@@ -90,71 +87,44 @@ async function handleReap(context, origin, interaction, options = []) {
         return json({ type: 4, data: { flags: 64, content: 'Enter a valid Riot ID like `Yasuo#010`.' } });
     }
 
-    const crime = String(getOpt('crime') || '0/10 Powerspike').trim().slice(0, 48);
+    const crime = String(getOpt('crime') || '0/10 Powerspike').trim().slice(0, 60);
     const region = String(getOpt('region') || 'euw').trim().toLowerCase();
     const ritual = String(getOpt('ritual') || 'lantern').trim().toLowerCase();
     const wardenName = getWardenName(interaction);
     const discordUserId = interaction.member?.user?.id || interaction.user?.id || 'anonymous';
-    const [rawName, rawTag] = cleanTarget.split('#');
-    const now = new Date();
     const bountyUrl = buildBountyUrl(origin, { target: cleanTarget, region, ritual, crime });
 
     try {
-        const internalReq = new Request(`${origin}/api/souls`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                Origin: origin,
-                Referer: `${origin}/`,
-                'CF-Connecting-IP': `discord:${discordUserId}`,
-            },
-            body: JSON.stringify({
-                riotId: cleanTarget,
-                target: cleanTarget,
-                name: (rawName || '').trim(),
-                tag: (rawTag || '').trim(),
-                region,
-                crime,
-                sin: crime,
-                ritual,
-                reaperAlias: wardenName,
-                wardenName,
-                localDayKey: now.toISOString().slice(0, 10),
-                localHour: now.getUTCHours(),
-            }),
+        const putReq = makeInternalReq(origin, '/api/souls', 'PUT', discordUserId, {
+            riotId: cleanTarget,
+            region,
+            lastCrime: crime,
+            lastRitual: ritual,
+            lastReaperKey: `discord:${discordUserId}`,
+            lastReaperRiotId: wardenName,
+            lastReaperRegion: region,
         });
 
-        const handler =
-            soulsModule.onRequestPost ||
-            soulsModule.onRequest ||
-            soulsModule.default?.onRequestPost ||
-            soulsModule.default?.onRequest ||
-            (typeof soulsModule.default === 'function' ? soulsModule.default : null);
+        const res = await handleSoulPut(putReq, env, null);
+        const data = await res.json().catch(() => ({}));
 
-        const res = handler
-            ? await handler({ ...context, request: internalReq })
-            : typeof soulsModule.default?.fetch === 'function'
-                ? await soulsModule.default.fetch(internalReq, context.env, context)
-                : await fetch(internalReq);
-
-        const rawText = await res.text();
-        let data = {};
-        try {
-            data = rawText ? JSON.parse(rawText) : {};
-        } catch { }
-
-        if (res.status === 429 || data.rateLimited) {
+        if (res.status === 429 || data.error === 'hourly_limit') {
+            const used = data.used ?? data.limit ?? 14;
+            const limit = data.limit ?? 14;
+            const mins = Math.max(1, Math.ceil((data.retryAfterMs || 60000) / 60000));
             return json({
                 type: 4,
-                data: { flags: 64, content: data.error || data.message || 'Your Lantern is full for this hour.' },
+                data: {
+                    flags: 64,
+                    content: `Your Lantern is full (**${used}/${limit}** this hour). Recharges in **${mins}m**.`,
+                },
             });
         }
 
-        if (res.status === 409 || data.shielded) {
-            const record = data.record || data;
-            const ms = typeof record.remainingMs === 'number' ? record.remainingMs : (record.shieldUntil || 0) - Date.now();
-            const mins = Math.max(1, Math.ceil(ms / 60000));
+        if (res.status === 409 || data.error === 'shielded') {
+            const record = data.record || {};
+            const mins = Math.max(1, Math.ceil((data.remainingMs || 60000) / 60000));
+            const shieldLabel = record.shieldType === 'kalista' ? 'Kalista 12h Ward' : 'Soul Shield';
             return json({
                 type: 4,
                 data: {
@@ -162,10 +132,10 @@ async function handleReap(context, origin, interaction, options = []) {
                         title: `Soul Protected: ${record.riotId || cleanTarget}`,
                         url: bountyUrl,
                         color: 0x6366f1,
-                        description: `Already bound in the lantern for another **${mins}m**.`,
+                        description: `Protected by **${shieldLabel}** for another **${mins}m**.`,
                         fields: [
-                            { name: 'Active Sin', value: record.crime || record.lastCrime || 'Unknown Sin', inline: true },
-                            { name: 'Total Reaps', value: String(record.reapCount ?? record.count ?? 1), inline: true },
+                            { name: 'Region', value: (record.region || region).toUpperCase(), inline: true },
+                            { name: 'Last Ritual', value: RITUAL_META[record.lastRitual]?.label || record.lastRitual || 'Lantern', inline: true },
                         ],
                         footer: { text: 'soulharvesting.pages.dev • Soul Shield Active' },
                     }],
@@ -173,49 +143,94 @@ async function handleReap(context, origin, interaction, options = []) {
             });
         }
 
-        if (data.kindredDenied || data.encounter?.id === 'kindred') {
+        if (data.kindredDenied) {
             return json({
                 type: 4,
                 data: {
                     embeds: [{
                         title: `Lamb’s Respite: ${cleanTarget} Spared!`,
                         url: bountyUrl,
-                        color: 0xe2e8f0,
-                        description: '**Kindred** intervened—the harvest was denied and the target gained a Soul Shield.',
+                        color: 0xf8fafc,
+                        description: '**Kindred** intervened at the last second—the harvest was denied (+0 souls).',
                         footer: { text: `Harvester: ${wardenName} • soulharvesting.pages.dev` },
                     }],
                 },
             });
         }
 
-        if (!res.ok || data.error || data.ok === false) {
-            const reason = data.error || data.message || data.reason || rawText.slice(0, 180) || `HTTP ${res.status}`;
-            return json({ type: 4, data: { flags: 64, content: `Ritual rejected (${res.status}): ${reason}` } });
+        if (data.kalistaSaved) {
+            await feedPost({
+                request: makeInternalReq(origin, '/api/feed', 'POST', discordUserId, {
+                    region,
+                    ritualId: 'kalista_save',
+                    crime,
+                }),
+                env,
+            }).catch(() => { });
+
+            return json({
+                type: 4,
+                data: {
+                    embeds: [{
+                        title: `Oathsworn Denial: ${cleanTarget} Saved!`,
+                        url: bountyUrl,
+                        color: 0x2dd4bf,
+                        description: '**Kalista** bound this soul with a **12-hour Oathsworn Ward** (0 hourly charges spent).',
+                        footer: { text: `Harvester: ${wardenName} • soulharvesting.pages.dev` },
+                    }],
+                },
+            });
         }
 
-        const record = data.record || data;
+        if (!res.ok || !data.ok) {
+            return json({
+                type: 4,
+                data: { flags: 64, content: `Ritual rejected (${res.status}): ${data.message || data.error || 'Unknown error'}` },
+            });
+        }
+
+        const bonusSouls = Number(data.bonusSouls) || 1;
+        const feedRitual = data.karthusRequiem
+            ? 'karthus_requiem'
+            : data.viegoTriggered
+                ? 'viego_domination'
+                : data.viegoDouble
+                    ? 'viego_echo'
+                    : ritual;
+
+        await Promise.allSettled([
+            dailyPost({ request: makeInternalReq(origin, '/api/daily', 'POST', discordUserId, { amount: bonusSouls }), env }),
+            boardPost({ request: makeInternalReq(origin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }), env }),
+            feedPost({ request: makeInternalReq(origin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
+        ]);
+
+        const record = data.record || {};
         const ritualInfo = RITUAL_META[ritual] || RITUAL_META.lantern;
-        const soulsGained = Number(data.soulsGained ?? data.gained ?? 1) || 1;
-        const totalReaps = record.reapCount ?? record.count ?? 1;
-        const encounterName = data.encounter?.name || data.championEncounter || '';
+        const hourly = data.hourly ? `${data.hourly.used}/${data.hourly.limit}` : '1/14';
+
+        const encounterNotes = [];
+        if (data.karthusRequiem) encounterNotes.push('**Karthus — Requiem (+3 Souls)**');
+        if (data.viegoTriggered) encounterNotes.push('**Viego — Ruined King Mode Activated!**');
+        if (data.viegoDouble) encounterNotes.push('**Viego — Ruined Echo (+2 Souls)**');
+        if (data.twinHarvest) encounterNotes.push('**Twin Harvest (2x Souls)**');
 
         const fields = [
             { name: 'Crime', value: crime, inline: true },
             { name: 'Ritual', value: ritualInfo.label, inline: true },
-            { name: 'Region', value: region.toUpperCase(), inline: true },
+            { name: 'Region', value: (record.region || region).toUpperCase(), inline: true },
             { name: 'Harvester', value: wardenName, inline: true },
-            { name: 'Total Reaps', value: String(totalReaps), inline: true },
-            { name: 'Souls Claimed', value: `+${soulsGained}`, inline: true },
+            { name: 'Souls Claimed', value: `+${bonusSouls}`, inline: true },
+            { name: 'Hourly Charges', value: hourly, inline: true },
         ];
-        if (encounterName) {
-            fields.push({ name: 'Shadow Isles Encounter', value: `**${encounterName}** answered the ritual!`, inline: false });
+        if (encounterNotes.length) {
+            fields.push({ name: 'Shadow Isles Encounter', value: encounterNotes.join('\n'), inline: false });
         }
 
         return json({
             type: 4,
             data: {
                 embeds: [{
-                    title: `Soul Sealed: ${record.riotId || cleanTarget} [${region.toUpperCase()}]`,
+                    title: `Soul Sealed: ${record.riotId || cleanTarget} [${(record.region || region).toUpperCase()}]`,
                     url: bountyUrl,
                     color: ritualInfo.color,
                     description: `Bound to the lantern by **${wardenName}**. [Open Bounty Dossier](${bountyUrl})`,
@@ -229,16 +244,25 @@ async function handleReap(context, origin, interaction, options = []) {
     }
 }
 
-async function handleDaily(origin) {
+async function handleDaily(env, origin) {
     try {
-        const [dailyRes, boardRes] = await Promise.all([
-            fetch(`${origin}/api/daily`, { headers: { Accept: 'application/json' } }),
-            fetch(`${origin}/api/leaderboard`, { headers: { Accept: 'application/json' } }),
-        ]);
+        const [dailyRes, boardRes] = await Promise.all([dailyGet({ env }), boardGet({ env })]);
         const daily = dailyRes.ok ? await dailyRes.json() : {};
         const board = boardRes.ok ? await boardRes.json() : {};
-        const totalToday = Math.max(0, Number(daily.count ?? daily.dailyCount ?? daily.total ?? 0) || 0);
+
+        const totalToday = Math.max(0, Number(daily.count) || 0);
         const dayKey = daily.dayKey || board.dayKey || getHarvestDayKey(Date.now());
+        const resetLabel = `${String(RESET_HOUR_UTC).padStart(2, '0')}:00 UTC`;
+
+        const topHarvesters = (board.harvesters || [])
+            .slice(0, 5)
+            .map((h, i) => `**${i + 1}.** ${h.name} — \`${h.count}\``)
+            .join('\n') || '_None yet._';
+
+        const topSins = (board.sins || [])
+            .slice(0, 3)
+            .map((s) => `• ${s.name} (\`${s.count}\`)`)
+            .join('\n') || '_None yet._';
 
         return json({
             type: 4,
@@ -247,10 +271,10 @@ async function handleDaily(origin) {
                     title: 'Soul Harvest — Daily Board',
                     url: origin,
                     color: 0x2de2b3,
-                    description: `**${totalToday}** souls sealed since the \`03:00 UTC\` reset.`,
+                    description: `**${totalToday}** souls sealed since the \`${resetLabel}\` reset.`,
                     fields: [
-                        { name: 'Top Harvesters', value: formatList(board.harvesters || board.topHarvesters, 'harvesters') || '_None yet._', inline: true },
-                        { name: 'Most Wanted Sins', value: formatList(board.sins || board.topSins, 'sins') || '_None yet._', inline: true },
+                        { name: 'Top Harvesters', value: topHarvesters, inline: true },
+                        { name: 'Most Wanted Sins', value: topSins, inline: true },
                     ],
                     footer: { text: `soulharvesting.pages.dev • ${dayKey}` },
                 }],
@@ -261,18 +285,17 @@ async function handleDaily(origin) {
     }
 }
 
-async function handleVault(origin, targetInput) {
+async function handleVault(env, origin, targetInput) {
     const clean = (targetInput || '').trim();
     if (!clean.includes('#')) {
         return json({ type: 4, data: { flags: 64, content: 'Enter a valid Riot ID like `Yasuo#010`.' } });
     }
 
     try {
-        const res = await fetch(`${origin}/api/souls?q=${encodeURIComponent(clean)}`, {
-            headers: { Accept: 'application/json' },
-        });
+        const req = new Request(`${origin}/api/souls?q=${encodeURIComponent(clean)}`);
+        const res = await handleSoulGet(req, env, null);
         const data = res.ok ? await res.json() : {};
-        const record = data.record || (data.found ? data : null);
+        const record = data.record || null;
 
         if (!record) {
             return json({
@@ -289,12 +312,10 @@ async function handleVault(origin, targetInput) {
             });
         }
 
-        const reapCount = record.reapCount ?? record.count ?? 1;
-        const lastSin = record.crime || record.lastCrime || 'Unknown Sin';
-        const ms = typeof record.remainingMs === 'number'
-            ? record.remainingMs
-            : (record.shieldUntil || (record.reapedAt ? record.reapedAt + 3600000 : 0)) - Date.now();
-        const mins = Math.ceil(ms / 60000);
+        const mins = Math.ceil(((record.shieldUntil || 0) - Date.now()) / 60000);
+        const shieldText = mins > 0
+            ? `${record.shieldType === 'kalista' ? 'Kalista Ward' : 'Shielded'} (${mins}m left)`
+            : 'Vulnerable';
 
         return json({
             type: 4,
@@ -304,9 +325,9 @@ async function handleVault(origin, targetInput) {
                     url: origin,
                     color: mins > 0 ? 0x6366f1 : 0x2de2b3,
                     fields: [
-                        { name: 'Status', value: mins > 0 ? `Shielded (${mins}m left)` : 'Vulnerable', inline: true },
-                        { name: 'Total Reaps', value: String(reapCount), inline: true },
-                        { name: 'Latest Sin', value: lastSin, inline: false },
+                        { name: 'Status', value: shieldText, inline: true },
+                        { name: 'Region', value: (record.region || 'N/A').toUpperCase(), inline: true },
+                        { name: 'Last Ritual', value: RITUAL_META[record.lastRitual]?.label || record.lastRitual || 'Lantern', inline: true },
                     ],
                     footer: { text: 'soulharvesting.pages.dev' },
                 }],
@@ -329,9 +350,9 @@ export async function onRequestPost(context) {
     if (interaction.type === 2) {
         const origin = new URL(request.url).origin || DEFAULT_SITE_URL;
         const { name, options } = interaction.data;
-        if (name === 'reap') return handleReap(context, origin, interaction, options);
-        if (name === 'daily') return handleDaily(origin);
-        if (name === 'vault') return handleVault(origin, options?.find((o) => o.name === 'target')?.value || '');
+        if (name === 'reap') return handleReap(env, origin, interaction, options);
+        if (name === 'daily') return handleDaily(env, origin);
+        if (name === 'vault') return handleVault(env, origin, options?.find((o) => o.name === 'target')?.value || '');
     }
 
     return json({ type: 4, data: { content: 'Unknown command.' } });
