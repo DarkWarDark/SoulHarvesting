@@ -173,9 +173,18 @@
     if (this.glass) this.glass.setAttribute('fill', darkGlass);
     if (this.gem) this.gem.setAttribute('fill', accent);
 
-    if (this.counterText) {
-      this.counterText.innerHTML = '<strong>' + soulCount + '</strong> ' + (soulCount === 1 ? 'Soul' : 'Souls') + ' Sealed';
-    }
+      if (this.counterText) {
+          // Build the nodes once, then only change their text afterwards
+          if (!this.counterNum) {
+              this.counterNum = document.createElement('strong');
+              this.counterLabel = document.createTextNode('');
+              this.counterText.textContent = '';
+              this.counterText.appendChild(this.counterNum);
+              this.counterText.appendChild(this.counterLabel);
+          }
+          this.counterNum.textContent = soulCount;
+          this.counterLabel.nodeValue = ' ' + (soulCount === 1 ? 'Soul' : 'Souls') + ' Sealed';
+      }
 
     // Update wisps in place unless wisp count changed so slider drags never jitter orbit animations
     if (this.wispsGroup) {

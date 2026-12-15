@@ -568,7 +568,7 @@
   height: 100%;
   transform-origin: 50% 50%;
   transform: scaleX(-1);
-  background-image: url('../img/champions/viego-cutout.png?v=20261213v2');
+  background-image: url('../img/champions/viego-cutout.webp?v=20261214v1');
   background-size: contain;
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -1635,4 +1635,82 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
   0% { opacity: 0; transform: translateX(-50%) scale(0.84); }
   40% { opacity: 1; transform: translateX(-50%) scale(1.04); }
   100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+
+/* ===== Viego entrance performance pass ===== */
+
+/* 1. Walk-in: cheap color filter only; glow becomes an aura behind him */
+.viego-apparition-art {
+    filter: brightness(0.86) contrast(1.18) saturate(0.96);
+    -webkit-mask-image: none;
+    mask-image: none;
+    transition: none;
+}
+
+.viego-apparition::before {
+    content: '';
+    position: absolute;
+    inset: 4% 14% 0 14%;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 52% 58% at 50% 56%, rgba(19, 138, 107, 0.5) 0%, rgba(13, 107, 84, 0.2) 45%, transparent 75%);
+}
+
+/* 2. Full-screen and card blurs: the backgrounds are already almost opaque */
+.reap-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(2, 6, 9, 0.9);
+}
+
+.reap-stage-card.stage-impact-viego {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+/* 3. Swirl lines: no blur filter on the animated group */
+.viego-swirl-group {
+    filter: none;
+}
+
+/* 4. Explosion flash: no blend mode (same look on a dark background) */
+.viego-explosion-flash {
+    mix-blend-mode: normal;
+    background: radial-gradient(ellipse 64% 48% at 50% 50%, rgba(162, 245, 222, 0.78) 0%, rgba(19, 138, 107, 0.56) 24%, rgba(19, 138, 107, 0) 62%, transparent 86%);
+}
+
+body.viego-intervening .mist-canvas {
+    mix-blend-mode: normal;
+}
+
+/* 5. Small ones */
+.viego-card-thread {
+    filter: none;
+}
+
+@keyframes viegoMergeSingularity {
+    0% {
+        opacity: 0;
+        transform: scale(0.12) rotate(0deg);
+    }
+
+    40% {
+        opacity: 0.82;
+        transform: scale(0.88) rotate(55deg);
+    }
+
+    76% {
+        opacity: 0.98;
+        transform: scale(1.28) rotate(135deg);
+    }
+
+    90% {
+        opacity: 1;
+        transform: scale(0.26) rotate(190deg);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(3.1) rotate(220deg);
+    }
 }

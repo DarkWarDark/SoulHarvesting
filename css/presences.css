@@ -1290,3 +1290,55 @@ body.viego-active .viego-mist-left::after {
 body.viego-active .viego-mist-right::after {
     animation: edgeMistPulse 6.2s ease-in-out infinite reverse;
 }
+
+/* ===== Viego performance pass ===== */
+
+/* 1. Presence: cheap color filter only, no blur shadows, no mask, no filter transition */
+.viego-presence-img {
+    filter: brightness(0.84) contrast(1.16) saturate(0.95);
+    -webkit-mask-image: none;
+    mask-image: none;
+    transition: none;
+}
+
+.viego-sanctum-presence.viego-speaking .viego-presence-img {
+    filter: brightness(0.96) contrast(1.2) saturate(1.06);
+}
+
+/* Glow rebuilt as a soft aura behind him: only its opacity changes */
+.viego-presence-motion {
+    position: relative;
+}
+
+    .viego-presence-motion::before {
+        content: '';
+        position: absolute;
+        z-index: -1;
+        inset: 4% 14% 0 14%;
+        pointer-events: none;
+        background: radial-gradient(ellipse 52% 58% at 50% 56%, rgba(19, 138, 107, 0.42) 0%, rgba(13, 107, 84, 0.16) 45%, transparent 75%);
+        opacity: 0.55;
+        transition: opacity 0.7s ease;
+    }
+
+.viego-sanctum-presence.viego-speaking .viego-presence-motion::before {
+    opacity: 1;
+}
+
+/* 2. Mist columns: drop the mask (gradients already fade out) */
+.viego-mist-left,
+.viego-mist-right {
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+/* 3. Lantern crown: animate transform only (the glow filter stays static) */
+@keyframes viegoCrownHover {
+    0% {
+        transform: translate(-50%, 0) scale(1);
+    }
+
+    100% {
+        transform: translate(-50%, -6px) scale(1.05);
+    }
+}
