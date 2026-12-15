@@ -68,11 +68,12 @@ function rollTwoStageEncounter(nowMs, opts = {}) {
   return eligible[eligible.length - 1].id;
 }
 
-function getActorKey(request, reaperKey) {
-  const ip = getClientIp(request);
-  if (ip) return `ip:${ip}`;
-  if (reaperKey) return `reaper:${reaperKey.slice(0, 64)}`;
-  return 'anon';
+function getActorKey(request, authUserKey, fallbackReaperKey = null) {
+    if (authUserKey) return `acct:${authUserKey.slice(0, 64)}`;
+    const ip = getClientIp(request);
+    if (ip) return `ip:${ip}`;
+    if (fallbackReaperKey) return `reaper:${fallbackReaperKey.slice(0, 64)}`;
+    return 'anon';
 }
 
 function getRecordShieldUntil(rec) {
@@ -141,10 +142,11 @@ export async function handleSoulGet(request, env, keyParam) {
     const activeUser = await getAuthenticatedUserRecord(request, kv);
     const bonuses = computeAchievementBonuses(activeUser && activeUser.achievements, activeUser && activeUser.stats);
     const hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
-    const actorKey = getActorKey(
-      request,
-      (activeUser && activeUser.usernameKey) || normalizeSoulKey(url.searchParams.get('reaper')) || null
-    );
+      const actorKey = getActorKey(
+          request,
+          activeUser && activeUser.usernameKey,
+          normalizeSoulKey(url.searchParams.get('reaper')) || null
+      );
     const usedThisHour = Math.max(
       0,
       parseInt((await kv.get(`rate:hour:${hourBucket}:${actorKey}`)) || '0', 10) || 0
@@ -224,10 +226,11 @@ export async function handleSoulPut(request, env, keyParam) {
   let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
   const effectiveCooldownMs = Math.max(5 * 60 * 1000, COOLDOWN_MS - bonuses.shieldReductionMs);
 
-  const reaperKey = (activeUser && activeUser.usernameKey) || normalizeSoulKey(body.lastReaperKey) || null;
+  const authUserKey = activeUser && activeUser.usernameKey ? activeUser.usernameKey : null;
+  const reaperKey = authUserKey || normalizeSoulKey(body.lastReaperKey) || null;
   const hourBucket = Math.floor(now / HOUR_MS);
   const resetAt = (hourBucket + 1) * HOUR_MS;
-  const actorKey = getActorKey(request, reaperKey);
+  const actorKey = getActorKey(request, authUserKey, reaperKey);
   const rateKey = `rate:hour:${hourBucket}:${actorKey}`;
   const viegoKey = `viego:hour:${hourBucket}:${actorKey}`;
 

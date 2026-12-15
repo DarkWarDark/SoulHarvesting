@@ -3,6 +3,7 @@ import { handleSoulGet, handleSoulPut } from '../souls.js';
 import { onRequestGet as dailyGet, onRequestPost as dailyPost } from '../daily.js';
 import { onRequestGet as boardGet, onRequestPost as boardPost } from '../leaderboard.js';
 import { onRequestPost as feedPost } from '../feed.js';
+import { onRequestPost as reapsPost } from '../reaps.js';
 import { attachInternalAuthUser, findUserRecordByDiscordId } from '../auth.js';
 import { RESET_HOUR_UTC, getHarvestDayKey, getKv } from '../_shared.js';
 
@@ -202,6 +203,7 @@ async function handleReap(env, origin, interaction, options = []) {
             });
         }
 
+        const record = data.record || {};
         const bonusSouls = Number(data.bonusSouls) || 1;
         const feedRitual = data.karthusRequiem
             ? 'karthus_requiem'
@@ -215,9 +217,26 @@ async function handleReap(env, origin, interaction, options = []) {
             dailyPost({ request: makeInternalReq(origin, '/api/daily', 'POST', discordUserId, { amount: bonusSouls }), env }),
             boardPost({ request: makeInternalReq(origin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }, linkedUser), env }),
             feedPost({ request: makeInternalReq(origin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
+            reapsPost({
+                request: makeInternalReq(
+                    origin,
+                    '/api/reaps',
+                    'POST',
+                    discordUserId,
+                    {
+                        targetKey: record.key || cleanTarget,
+                        targetRiotId: record.riotId || cleanTarget,
+                        targetRegion: (record.region || region).toUpperCase(),
+                        ritualId: feedRitual,
+                        crime,
+                        bonusSouls,
+                    },
+                    linkedUser
+                ),
+                env,
+            }),
         ]);
 
-        const record = data.record || {};
         const ritualInfo = RITUAL_META[ritual] || RITUAL_META.lantern;
         const hourly = data.hourly ? `${data.hourly.used}/${data.hourly.limit}` : '1/14';
 
