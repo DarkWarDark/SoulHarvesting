@@ -153,8 +153,21 @@ async function handleReap(context, origin, interaction, options = []) {
             }),
         });
 
-        const postSoul = soulsModule.onRequestPost || soulsModule.onRequest;
-        const res = await postSoul({ ...context, request: internalReq });
+        const handler =
+            soulsModule.onRequestPost ||
+            soulsModule.onRequest ||
+            soulsModule.default?.onRequestPost ||
+            soulsModule.default?.onRequest ||
+            (typeof soulsModule.default === 'function' ? soulsModule.default : null);
+
+        let res;
+        if (handler) {
+            res = await handler({ ...context, request: internalReq });
+        } else if (typeof soulsModule.default?.fetch === 'function') {
+            res = await soulsModule.default.fetch(internalReq, context.env, context);
+        } else {
+            res = await fetch(internalReq);
+        }
         const data = await res.json().catch(() => ({}));
 
         if (res.status === 429 || data.rateLimited) {
