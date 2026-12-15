@@ -335,7 +335,13 @@
     var targetCount = getAmbientBudget(this.reducedMotion);
     for (var i = 0; i < targetCount; i++) this.particles.push(this.spawnAmbient(true));
 
-    var draw = function (now) {
+      var draw = function (now) {
+          if (!self.burstParticles.length && !self.shockwaves.length &&
+              typeof now === 'number' && now - (self._lastDraw || 0) < 33) {
+              self.animId = requestAnimationFrame(draw);
+              return;
+          }
+          self._lastDraw = now;
       var dt = 1;
       if (self.lastFrameTime > 0 && typeof now === 'number') {
         dt = Math.min(2.5, Math.max(0.25, (now - self.lastFrameTime) / 16.6667));
