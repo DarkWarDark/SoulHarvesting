@@ -2,6 +2,14 @@
 const RESET_HOUR_UTC = 3;
 const DEFAULT_SITE_URL = 'https://soulharvesting.pages.dev';
 
+const RITUAL_META = {
+    lantern: { label: 'Banish to Lantern', color: 0x2de2b3 },
+    shatter: { label: 'Soul Shatter', color: 0x38bdf8 },
+    iron_curse: { label: 'Iron IV Curse', color: 0x94a3b8 },
+    perma_mute: { label: 'Perma-Mute Seal', color: 0xf43f5e },
+    realm_of_death: { label: 'Realm of Death', color: 0x10b981 },
+};
+
 function hexToUint8Array(hex) {
     const bytes = new Uint8Array(hex.length / 2);
     for (let i = 0; i < bytes.length; i++) {
@@ -46,6 +54,25 @@ function json(data, status = 200) {
     });
 }
 
+function getDiscordWardenName(interaction) {
+    const user = interaction.member?.user || interaction.user || {};
+    const raw =
+        interaction.member?.nick ||
+        user.global_name ||
+        user.username ||
+        'Discord Warden';
+    return String(raw).replace(/[<>@#&]/g, '').trim().slice(0, 18) || 'Discord Warden';
+}
+
+function buildBountyUrl(origin, { target, region, ritual, crime }) {
+    const params = new URLSearchParams();
+    params.set('target', target);
+    if (region) params.set('region', region);
+    if (ritual) params.set('ritual', ritual);
+    if (crime) params.set('crime', crime);
+    return `${origin}/?${params.toString()}`;
+}
+
 function formatLeaderboardEntries(raw, kind) {
     if (!raw) return '';
 
@@ -71,6 +98,182 @@ function formatLeaderboardEntries(raw, kind) {
                 : `• ${label} (\`${count}\`)`
         )
         .join('\n');
+}
+
+async function handleReap(origin, interaction, options = []) {
+    const getOpt = (name) => options.find((o) => o.name === name)?.value;
+    const cleanTarget = String(getOpt('target') || '').trim();
+
+    if (!cleanTarget.includes('#')) {
+        return json({
+            type: 4,
+            data: {
+                flags: 64,
+                content: 'Enter a valid Riot ID with a tag, like `Yasuo#010`.',
+            },
+        });
+    }
+
+    const crime = String(getOpt('crime') || '0/10 Powerspike').trim().slice(0, 48);
+    const region = String(getOpt('region') || 'euw').trim().toLowerCase();
+    const ritual = String(getOpt('ritual') || 'lantern').trim().toLowerCase();
+    const wardenName = getDiscordWardenName(interaction);
+
+    const bountyUrl = buildBountyUrl(origin, {
+        target: cleanTarget,
+        region,
+        ritual,
+        crime,
+    });
+
+    try {
+        const res = await fetch(`${origin}/api/souls`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+                Origin: origin,
+                Referer: `${origin}/`,
+            },
+            body: JSON.stringify({
+                riotId: cleanTarget,
+                target: cleanTarget,
+                region,
+                crime,
+                ritual,
+                reaperAlias: wardenName,
+                wardenName,
+            }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        // Hourly cap hit
+        if (res.status === 429 || data.rateLimited) {
+            return json({
+                type: 4,
+                data: {
+                    flags: 64,
+                    content:
+                        data.error ||
+                        'Your Lantern is full for this hour. Wait for your hourly harvest charges to recharge.',
+                },
+            });
+        }
+
+        // Target already shielded (Soul Shield or Kalista Ward)
+        if (res.status === 409 || data.shielded) {
+            const record = data.record || data;
+            const remainingMs =
+                typeof record.remainingMs === 'number'
+                    ? record.remainingMs
+                    : (record.shieldUntil || 0) - Date.now();
+            const remainingMin = Math.max(1, Math.ceil(remainingMs / 60000));
+
+            return json({
+                type: 4,
+                data: {
+                    embeds: [
+                        {
+                            title: `Soul Protected: ${record.riotId || cleanTarget}`,
+                            url: bountyUrl,
+                            color: 0x6366f1,
+                            description: `This soul is already bound in the lantern for another **${remainingMin}m**.`,
+                            fields: [
+                                {
+                                    name: 'Active Sin',
+                                    value: record.crime || record.lastCrime || 'Unknown Sin',
+                                    inline: true,
+                                },
+                                {
+                                    name: 'Total Reaps',
+                                    value: String(record.reapCount ?? record.count ?? 1),
+                                    inline: true,
+                                },
+                            ],
+                            footer: { text: 'soulharvesting.pages.dev • Soul Shield Active' },
+                        },
+                    ],
+                },
+            });
+        }
+
+        // Kindred wildcard interruption
+        if (data.kindredDenied || data.encounter?.id === 'kindred') {
+            return json({
+                type: 4,
+                data: {
+                    embeds: [
+                        {
+                            title: `Lamb’s Respite: ${cleanTarget} Spared!`,
+                            url: bountyUrl,
+                            color: 0xe2e8f0,
+                            description:
+                                '**Kindred** intervened at the last second—the harvest was denied and the target gained a Soul Shield.',
+                            footer: { text: `Harvester: ${wardenName} • soulharvesting.pages.dev` },
+                        },
+                    ],
+                },
+            });
+        }
+
+        if (!res.ok || data.error) {
+            return json({
+                type: 4,
+                data: {
+                    flags: 64,
+                    content: data.error || 'The ritual fizzled out. Check the Riot ID format and try again.',
+                },
+            });
+        }
+
+        const record = data.record || data;
+        const ritualInfo = RITUAL_META[ritual] || RITUAL_META.lantern;
+        const soulsGained = Number(data.soulsGained ?? data.gained ?? 1) || 1;
+        const totalReaps = record.reapCount ?? record.count ?? 1;
+        const encounterName = data.encounter?.name || data.championEncounter || '';
+
+        const fields = [
+            { name: 'Crime', value: crime, inline: true },
+            { name: 'Ritual', value: ritualInfo.label, inline: true },
+            { name: 'Region', value: region.toUpperCase(), inline: true },
+            { name: 'Harvester', value: wardenName, inline: true },
+            { name: 'Total Reaps', value: String(totalReaps), inline: true },
+            { name: 'Souls Claimed', value: `+${soulsGained}`, inline: true },
+        ];
+
+        if (encounterName) {
+            fields.push({
+                name: 'Shadow Isles Encounter',
+                value: `**${encounterName}** answered the ritual!`,
+                inline: false,
+            });
+        }
+
+        return json({
+            type: 4,
+            data: {
+                embeds: [
+                    {
+                        title: `Soul Sealed: ${record.riotId || cleanTarget} [${region.toUpperCase()}]`,
+                        url: bountyUrl,
+                        color: ritualInfo.color,
+                        description: `Bound to the lantern by **${wardenName}**. [Open Bounty Dossier](${bountyUrl})`,
+                        fields,
+                        footer: { text: 'soulharvesting.pages.dev • 1h Soul Shield Applied' },
+                    },
+                ],
+            },
+        });
+    } catch {
+        return json({
+            type: 4,
+            data: {
+                flags: 64,
+                content: 'Could not reach the Shadow Isles Lantern right now. Try again in a moment.',
+            },
+        });
+    }
 }
 
 async function handleDaily(origin) {
@@ -221,6 +424,7 @@ export async function onRequestPost({ request, env }) {
         const origin = new URL(request.url).origin || DEFAULT_SITE_URL;
         const { name, options } = interaction.data;
 
+        if (name === 'reap') return handleReap(origin, interaction, options);
         if (name === 'daily') return handleDaily(origin);
         if (name === 'vault') {
             const target = options?.find((o) => o.name === 'target')?.value || '';
