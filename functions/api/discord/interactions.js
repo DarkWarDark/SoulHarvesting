@@ -3,7 +3,8 @@ import { handleSoulGet, handleSoulPut } from '../souls.js';
 import { onRequestGet as dailyGet, onRequestPost as dailyPost } from '../daily.js';
 import { onRequestGet as boardGet, onRequestPost as boardPost } from '../leaderboard.js';
 import { onRequestPost as feedPost } from '../feed.js';
-import { RESET_HOUR_UTC, getHarvestDayKey } from '../_shared.js';
+import { attachInternalAuthUser, findUserRecordByDiscordId } from '../auth.js';
+import { RESET_HOUR_UTC, getHarvestDayKey, getKv } from '../_shared.js';
 
 const DEFAULT_SITE_URL = 'https://soulharvesting.pages.dev';
 
@@ -53,7 +54,8 @@ function json(data, status = 200) {
     });
 }
 
-function getWardenName(interaction) {
+function getWardenName(interaction, linkedUser) {
+    if (linkedUser?.username) return linkedUser.username;
     const user = interaction.member?.user || interaction.user || {};
     const raw = interaction.member?.nick || user.global_name || user.username || 'Discord Warden';
     return String(raw).replace(/[<>@#&]/g, '').trim().slice(0, 18) || 'Discord Warden';
@@ -64,7 +66,7 @@ function buildBountyUrl(origin, { target, region, ritual, crime }) {
     return `${origin}/?${params.toString()}`;
 }
 
-function makeInternalReq(origin, path, method, discordUserId, bodyObj) {
+function makeInternalReq(origin, path, method, discordUserId, bodyObj, linkedUser = null) {
     const init = {
         method,
         headers: {
@@ -76,7 +78,8 @@ function makeInternalReq(origin, path, method, discordUserId, bodyObj) {
         },
     };
     if (bodyObj !== undefined) init.body = JSON.stringify(bodyObj);
-    return new Request(`${origin}${path}`, init);
+    const req = new Request(`${origin}${path}`, init);
+    return linkedUser ? attachInternalAuthUser(req, linkedUser) : req;
 }
 
 async function handleReap(env, origin, interaction, options = []) {
@@ -90,20 +93,30 @@ async function handleReap(env, origin, interaction, options = []) {
     const crime = String(getOpt('crime') || '0/10 Powerspike').trim().slice(0, 60);
     const region = String(getOpt('region') || 'euw').trim().toLowerCase();
     const ritual = String(getOpt('ritual') || 'lantern').trim().toLowerCase();
-    const wardenName = getWardenName(interaction);
     const discordUserId = interaction.member?.user?.id || interaction.user?.id || 'anonymous';
+
+    const kv = getKv(env);
+    const linkedUser = await findUserRecordByDiscordId(env, kv, discordUserId);
+    const wardenName = getWardenName(interaction, linkedUser);
     const bountyUrl = buildBountyUrl(origin, { target: cleanTarget, region, ritual, crime });
 
     try {
-        const putReq = makeInternalReq(origin, '/api/souls', 'PUT', discordUserId, {
-            riotId: cleanTarget,
-            region,
-            lastCrime: crime,
-            lastRitual: ritual,
-            lastReaperKey: `discord:${discordUserId}`,
-            lastReaperRiotId: wardenName,
-            lastReaperRegion: region,
-        });
+        const putReq = makeInternalReq(
+            origin,
+            '/api/souls',
+            'PUT',
+            discordUserId,
+            {
+                riotId: cleanTarget,
+                region,
+                lastCrime: crime,
+                lastRitual: ritual,
+                lastReaperKey: linkedUser?.usernameKey || `discord:${discordUserId}`,
+                lastReaperRiotId: linkedUser?.boundRiotId || wardenName,
+                lastReaperRegion: linkedUser?.boundRegion || region,
+            },
+            linkedUser
+        );
 
         const res = await handleSoulPut(putReq, env, null);
         const data = await res.json().catch(() => ({}));
@@ -200,7 +213,7 @@ async function handleReap(env, origin, interaction, options = []) {
 
         await Promise.allSettled([
             dailyPost({ request: makeInternalReq(origin, '/api/daily', 'POST', discordUserId, { amount: bonusSouls }), env }),
-            boardPost({ request: makeInternalReq(origin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }), env }),
+            boardPost({ request: makeInternalReq(origin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }, linkedUser), env }),
             feedPost({ request: makeInternalReq(origin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
         ]);
 
@@ -225,6 +238,13 @@ async function handleReap(env, origin, interaction, options = []) {
         if (encounterNotes.length) {
             fields.push({ name: 'Shadow Isles Encounter', value: encounterNotes.join('\n'), inline: false });
         }
+        if (Array.isArray(data.newlyUnlocked) && data.newlyUnlocked.length) {
+            fields.push({ name: 'Achievement Unlocked', value: data.newlyUnlocked.join(', '), inline: false });
+        }
+
+        const footerText = linkedUser
+            ? `Sanctum Account Linked (${linkedUser.username}) • soulharvesting.pages.dev`
+            : 'Guest Mode • Log in on soulharvesting.pages.dev to use your bonuses';
 
         return json({
             type: 4,
@@ -235,7 +255,7 @@ async function handleReap(env, origin, interaction, options = []) {
                     color: ritualInfo.color,
                     description: `Bound to the lantern by **${wardenName}**. [Open Bounty Dossier](${bountyUrl})`,
                     fields,
-                    footer: { text: 'soulharvesting.pages.dev • 1h Soul Shield Applied' },
+                    footer: { text: footerText },
                 }],
             },
         });
