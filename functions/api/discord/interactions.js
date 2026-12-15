@@ -1,4 +1,6 @@
 // functions/api/discord/interactions.js
+import * as soulsModule from '../souls.js';
+
 const RESET_HOUR_UTC = 3;
 const DEFAULT_SITE_URL = 'https://soulharvesting.pages.dev';
 
@@ -100,7 +102,7 @@ function formatLeaderboardEntries(raw, kind) {
         .join('\n');
 }
 
-async function handleReap(origin, interaction, options = []) {
+async function handleReap(context, origin, interaction, options = []) {
     const getOpt = (name) => options.find((o) => o.name === name)?.value;
     const cleanTarget = String(getOpt('target') || '').trim();
 
@@ -118,6 +120,8 @@ async function handleReap(origin, interaction, options = []) {
     const region = String(getOpt('region') || 'euw').trim().toLowerCase();
     const ritual = String(getOpt('ritual') || 'lantern').trim().toLowerCase();
     const wardenName = getDiscordWardenName(interaction);
+    const discordUserId = interaction.member?.user?.id || interaction.user?.id || 'anonymous';
+    const [rawName, rawTag] = cleanTarget.split('#');
 
     const bountyUrl = buildBountyUrl(origin, {
         target: cleanTarget,
@@ -127,17 +131,20 @@ async function handleReap(origin, interaction, options = []) {
     });
 
     try {
-        const res = await fetch(`${origin}/api/souls`, {
+        const internalReq = new Request(`${origin}/api/souls`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'application/json',
                 Origin: origin,
                 Referer: `${origin}/`,
+                'CF-Connecting-IP': `discord:${discordUserId}`,
             },
             body: JSON.stringify({
                 riotId: cleanTarget,
                 target: cleanTarget,
+                name: (rawName || '').trim(),
+                tag: (rawTag || '').trim(),
                 region,
                 crime,
                 ritual,
@@ -146,9 +153,10 @@ async function handleReap(origin, interaction, options = []) {
             }),
         });
 
+        const postSoul = soulsModule.onRequestPost || soulsModule.onRequest;
+        const res = await postSoul({ ...context, request: internalReq });
         const data = await res.json().catch(() => ({}));
 
-        // Hourly cap hit
         if (res.status === 429 || data.rateLimited) {
             return json({
                 type: 4,
@@ -161,7 +169,6 @@ async function handleReap(origin, interaction, options = []) {
             });
         }
 
-        // Target already shielded (Soul Shield or Kalista Ward)
         if (res.status === 409 || data.shielded) {
             const record = data.record || data;
             const remainingMs =
@@ -198,7 +205,6 @@ async function handleReap(origin, interaction, options = []) {
             });
         }
 
-        // Kindred wildcard interruption
         if (data.kindredDenied || data.encounter?.id === 'kindred') {
             return json({
                 type: 4,
@@ -265,12 +271,12 @@ async function handleReap(origin, interaction, options = []) {
                 ],
             },
         });
-    } catch {
+    } catch (err) {
         return json({
             type: 4,
             data: {
                 flags: 64,
-                content: 'Could not reach the Shadow Isles Lantern right now. Try again in a moment.',
+                content: `Ritual error: ${err?.message || 'Could not reach the Shadow Isles Lantern.'}`,
             },
         });
     }
@@ -404,7 +410,8 @@ async function handleVault(origin, targetInput) {
     }
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost(context) {
+    const { request, env } = context;
     const rawBody = await request.text();
     const isValid = await verifyDiscordSignature(request, rawBody, env.DISCORD_PUBLIC_KEY);
 
@@ -424,7 +431,7 @@ export async function onRequestPost({ request, env }) {
         const origin = new URL(request.url).origin || DEFAULT_SITE_URL;
         const { name, options } = interaction.data;
 
-        if (name === 'reap') return handleReap(origin, interaction, options);
+        if (name === 'reap') return handleReap(context, origin, interaction, options);
         if (name === 'daily') return handleDaily(origin);
         if (name === 'vault') {
             const target = options?.find((o) => o.name === 'target')?.value || '';
