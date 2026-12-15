@@ -123,6 +123,10 @@ async function handleReap(context, origin, interaction, options = []) {
     const discordUserId = interaction.member?.user?.id || interaction.user?.id || 'anonymous';
     const [rawName, rawTag] = cleanTarget.split('#');
 
+    const now = new Date();
+    const localDayKey = now.toISOString().slice(0, 10);
+    const localHour = now.getUTCHours();
+
     const bountyUrl = buildBountyUrl(origin, {
         target: cleanTarget,
         region,
@@ -147,9 +151,12 @@ async function handleReap(context, origin, interaction, options = []) {
                 tag: (rawTag || '').trim(),
                 region,
                 crime,
+                sin: crime,
                 ritual,
                 reaperAlias: wardenName,
                 wardenName,
+                localDayKey,
+                localHour,
             }),
         });
 
@@ -168,7 +175,14 @@ async function handleReap(context, origin, interaction, options = []) {
         } else {
             res = await fetch(internalReq);
         }
-        const data = await res.json().catch(() => ({}));
+
+        const rawText = await res.text();
+        let data = {};
+        try {
+            data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+            data = {};
+        }
 
         if (res.status === 429 || data.rateLimited) {
             return json({
@@ -177,6 +191,7 @@ async function handleReap(context, origin, interaction, options = []) {
                     flags: 64,
                     content:
                         data.error ||
+                        data.message ||
                         'Your Lantern is full for this hour. Wait for your hourly harvest charges to recharge.',
                 },
             });
@@ -223,234 +238,3 @@ async function handleReap(context, origin, interaction, options = []) {
                 type: 4,
                 data: {
                     embeds: [
-                        {
-                            title: `Lamb’s Respite: ${cleanTarget} Spared!`,
-                            url: bountyUrl,
-                            color: 0xe2e8f0,
-                            description:
-                                '**Kindred** intervened at the last second—the harvest was denied and the target gained a Soul Shield.',
-                            footer: { text: `Harvester: ${wardenName} • soulharvesting.pages.dev` },
-                        },
-                    ],
-                },
-            });
-        }
-
-        if (!res.ok || data.error) {
-            return json({
-                type: 4,
-                data: {
-                    flags: 64,
-                    content: data.error || 'The ritual fizzled out. Check the Riot ID format and try again.',
-                },
-            });
-        }
-
-        const record = data.record || data;
-        const ritualInfo = RITUAL_META[ritual] || RITUAL_META.lantern;
-        const soulsGained = Number(data.soulsGained ?? data.gained ?? 1) || 1;
-        const totalReaps = record.reapCount ?? record.count ?? 1;
-        const encounterName = data.encounter?.name || data.championEncounter || '';
-
-        const fields = [
-            { name: 'Crime', value: crime, inline: true },
-            { name: 'Ritual', value: ritualInfo.label, inline: true },
-            { name: 'Region', value: region.toUpperCase(), inline: true },
-            { name: 'Harvester', value: wardenName, inline: true },
-            { name: 'Total Reaps', value: String(totalReaps), inline: true },
-            { name: 'Souls Claimed', value: `+${soulsGained}`, inline: true },
-        ];
-
-        if (encounterName) {
-            fields.push({
-                name: 'Shadow Isles Encounter',
-                value: `**${encounterName}** answered the ritual!`,
-                inline: false,
-            });
-        }
-
-        return json({
-            type: 4,
-            data: {
-                embeds: [
-                    {
-                        title: `Soul Sealed: ${record.riotId || cleanTarget} [${region.toUpperCase()}]`,
-                        url: bountyUrl,
-                        color: ritualInfo.color,
-                        description: `Bound to the lantern by **${wardenName}**. [Open Bounty Dossier](${bountyUrl})`,
-                        fields,
-                        footer: { text: 'soulharvesting.pages.dev • 1h Soul Shield Applied' },
-                    },
-                ],
-            },
-        });
-    } catch (err) {
-        return json({
-            type: 4,
-            data: {
-                flags: 64,
-                content: `Ritual error: ${err?.message || 'Could not reach the Shadow Isles Lantern.'}`,
-            },
-        });
-    }
-}
-
-async function handleDaily(origin) {
-    try {
-        const [dailyRes, boardRes] = await Promise.all([
-            fetch(`${origin}/api/daily`, { headers: { Accept: 'application/json' } }),
-            fetch(`${origin}/api/leaderboard`, { headers: { Accept: 'application/json' } }),
-        ]);
-
-        const daily = dailyRes.ok ? await dailyRes.json() : {};
-        const board = boardRes.ok ? await boardRes.json() : {};
-
-        const totalToday = Math.max(
-            0,
-            Number(daily.count ?? daily.dailyCount ?? daily.total ?? 0) || 0
-        );
-        const dayKey = daily.dayKey || board.dayKey || getHarvestDayKey(Date.now());
-
-        const topHarvesters =
-            formatLeaderboardEntries(board.harvesters || board.topHarvesters, 'harvesters') ||
-            '_No harvesters yet today._';
-
-        const topSins =
-            formatLeaderboardEntries(board.sins || board.topSins, 'sins') ||
-            '_No sins logged yet._';
-
-        return json({
-            type: 4,
-            data: {
-                embeds: [
-                    {
-                        title: 'Soul Harvest — Daily Board',
-                        url: origin,
-                        color: 0x2de2b3,
-                        description: `**${totalToday}** souls sealed since the \`03:00 UTC\` reset.`,
-                        fields: [
-                            { name: 'Top Harvesters', value: topHarvesters, inline: true },
-                            { name: 'Most Wanted Sins', value: topSins, inline: true },
-                        ],
-                        footer: { text: `soulharvesting.pages.dev • ${dayKey}` },
-                    },
-                ],
-            },
-        });
-    } catch {
-        return json({
-            type: 4,
-            data: {
-                flags: 64,
-                content: 'Could not reach the Daily Board right now. Try again in a moment.',
-            },
-        });
-    }
-}
-
-async function handleVault(origin, targetInput) {
-    const clean = (targetInput || '').trim();
-    if (!clean.includes('#')) {
-        return json({
-            type: 4,
-            data: {
-                flags: 64,
-                content: 'Enter a valid Riot ID with a tag, like `Yasuo#010`.',
-            },
-        });
-    }
-
-    try {
-        const res = await fetch(`${origin}/api/souls?q=${encodeURIComponent(clean)}`, {
-            headers: { Accept: 'application/json' },
-        });
-        const data = res.ok ? await res.json() : {};
-        const record = data.record || (data.found ? data : null);
-
-        if (!record) {
-            return json({
-                type: 4,
-                data: {
-                    embeds: [
-                        {
-                            title: `Vault Dossier: ${clean}`,
-                            url: origin,
-                            color: 0x2de2b3,
-                            description: 'This soul has **never been harvested**... yet.',
-                            footer: { text: 'soulharvesting.pages.dev' },
-                        },
-                    ],
-                },
-            });
-        }
-
-        const reapCount = record.reapCount ?? record.count ?? 1;
-        const lastSin = record.crime || record.lastCrime || 'Unknown Sin';
-        const remainingMs =
-            typeof record.remainingMs === 'number'
-                ? record.remainingMs
-                : (record.shieldUntil || (record.reapedAt ? record.reapedAt + 60 * 60 * 1000 : 0)) -
-                Date.now();
-        const remainingMin = Math.ceil(remainingMs / 60000);
-        const status = remainingMin > 0 ? `Shielded (${remainingMin}m left)` : 'Vulnerable';
-
-        return json({
-            type: 4,
-            data: {
-                embeds: [
-                    {
-                        title: `Vault Dossier: ${record.riotId || clean}`,
-                        url: origin,
-                        color: remainingMin > 0 ? 0x6366f1 : 0x2de2b3,
-                        fields: [
-                            { name: 'Status', value: status, inline: true },
-                            { name: 'Total Reaps', value: String(reapCount), inline: true },
-                            { name: 'Latest Sin', value: lastSin, inline: false },
-                        ],
-                        footer: { text: 'soulharvesting.pages.dev' },
-                    },
-                ],
-            },
-        });
-    } catch {
-        return json({
-            type: 4,
-            data: {
-                flags: 64,
-                content: 'Could not query the Sanctum Vault right now. Try again in a moment.',
-            },
-        });
-    }
-}
-
-export async function onRequestPost(context) {
-    const { request, env } = context;
-    const rawBody = await request.text();
-    const isValid = await verifyDiscordSignature(request, rawBody, env.DISCORD_PUBLIC_KEY);
-
-    if (!isValid) {
-        return new Response('Invalid request signature', { status: 401 });
-    }
-
-    const interaction = JSON.parse(rawBody);
-
-    // Type 1: Discord PING verification
-    if (interaction.type === 1) {
-        return json({ type: 1 });
-    }
-
-    // Type 2: Slash Command
-    if (interaction.type === 2) {
-        const origin = new URL(request.url).origin || DEFAULT_SITE_URL;
-        const { name, options } = interaction.data;
-
-        if (name === 'reap') return handleReap(context, origin, interaction, options);
-        if (name === 'daily') return handleDaily(origin);
-        if (name === 'vault') {
-            const target = options?.find((o) => o.name === 'target')?.value || '';
-            return handleVault(origin, target);
-        }
-    }
-
-    return json({ type: 4, data: { content: 'Unknown command.' } });
-}
