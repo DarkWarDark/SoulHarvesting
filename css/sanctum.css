@@ -100,9 +100,7 @@ body.viego-intervening .mist-canvas {
   padding: 8px 14px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: rgba(9, 20, 25, 0.75);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: rgba(9, 20, 25, 0.88);
   color: var(--text-primary);
   font-size: 0.84rem;
   font-weight: 600;
@@ -125,9 +123,7 @@ body.viego-intervening .mist-canvas {
   padding: 6px 12px 6px 8px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: rgba(9, 20, 25, 0.75);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: rgba(9, 20, 25, 0.88);
   transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
@@ -377,14 +373,12 @@ body.viego-intervening .mist-canvas {
 
 /* Tilt-O-Meter */
 .tilt-meter-card {
-  width: 100%;
-  max-width: 320px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+    width: 100%;
+    max-width: 320px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: background: rgba(7, 16, 20, 0.88);
+    border: 1px solid var(--border-subtle);
 }
 
 .tilt-header {
@@ -520,15 +514,11 @@ body.viego-intervening .mist-canvas {
 
 /* Altar Card & Harvest Form */
 .altar-card {
-  padding: 20px 24px;
-  border-radius: 20px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    padding: 20px 24px;
+    border-radius: 20px;
+    background: background: rgba(7, 16, 20, 0.88);
+    border: 1px solid background: rgba(7, 16, 20, 0.88);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .altar-intro h1 {
@@ -1114,10 +1104,8 @@ body.viego-intervening .mist-canvas {
 
 .mist-feed-card {
   border-radius: 16px;
-  background: rgba(7, 16, 20, 0.78);
+  background: rgba(7, 16, 20, 0.88);
   border: 1px solid var(--border-subtle);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   padding: 11px 16px;
 }
 
@@ -1512,4 +1500,9 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
   .ritual-grid { grid-template-columns: 1fr; }
   .mist-feed-section { padding: 0 16px; }
   .sanctum-footer { padding-bottom: 68px; }
+}
+
+/* ===== Lantern: cheaper glow, close to original ===== */
+.lantern-svg {
+    filter: drop-shadow(0 0 24px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 38%, transparent));
 }

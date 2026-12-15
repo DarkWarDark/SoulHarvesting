@@ -110,24 +110,20 @@ body.morde-event-active .morde-realm-mist {
   background:
     radial-gradient(ellipse 90% 34% at 0% 22%, rgba(118, 148, 135, 0.34), transparent 72%),
     radial-gradient(ellipse 85% 38% at 0% 76%, rgba(74, 88, 82, 0.46), transparent 74%);
-  animation: edgeMistDrift 11s ease-in-out infinite alternate;
 }
 
 .morde-realm-right::before {
   background:
     radial-gradient(ellipse 90% 34% at 100% 30%, rgba(118, 148, 135, 0.34), transparent 72%),
     radial-gradient(ellipse 85% 38% at 100% 82%, rgba(74, 88, 82, 0.46), transparent 74%);
-  animation: edgeMistDrift 12.5s ease-in-out infinite alternate-reverse;
 }
 
 .morde-realm-left::after {
   background: radial-gradient(ellipse 70% 26% at 8% 50%, rgba(176, 196, 188, 0.22), transparent 70%);
-  animation: edgeMistPulse 5.4s ease-in-out infinite;
 }
 
 .morde-realm-right::after {
   background: radial-gradient(ellipse 70% 26% at 92% 52%, rgba(176, 196, 188, 0.22), transparent 70%);
-  animation: edgeMistPulse 6.1s ease-in-out infinite reverse;
 }
 
 /* ================================================================
@@ -292,28 +288,24 @@ body.viego-active .viego-sanctum-mist {
   background:
     radial-gradient(ellipse 92% 36% at 0% 18%, rgba(12, 86, 68, 0.42), transparent 72%),
     radial-gradient(ellipse 88% 42% at 0% 78%, rgba(2, 16, 17, 0.88), transparent 74%);
-  animation: edgeMistDrift 10s ease-in-out infinite alternate;
 }
 
 .viego-mist-right::before {
   background:
     radial-gradient(ellipse 92% 36% at 100% 24%, rgba(12, 86, 68, 0.42), transparent 72%),
     radial-gradient(ellipse 88% 42% at 100% 80%, rgba(2, 16, 17, 0.88), transparent 74%);
-  animation: edgeMistDrift 11.5s ease-in-out infinite alternate-reverse;
 }
 
 .viego-mist-left::after {
   background:
     radial-gradient(ellipse 72% 28% at 6% 48%, rgba(36, 150, 120, 0.24), transparent 70%),
     radial-gradient(ellipse 68% 24% at 4% 92%, rgba(14, 96, 76, 0.3), transparent 72%);
-  animation: edgeMistPulse 5.6s ease-in-out infinite;
 }
 
 .viego-mist-right::after {
   background:
     radial-gradient(ellipse 72% 28% at 94% 52%, rgba(36, 150, 120, 0.24), transparent 70%),
     radial-gradient(ellipse 68% 24% at 96% 88%, rgba(14, 96, 76, 0.3), transparent 72%);
-  animation: edgeMistPulse 6.2s ease-in-out infinite reverse;
 }
 
 /* Lantern Ruined Crown & Status Banner */
@@ -1254,4 +1246,47 @@ body.fiddle-ambush-active .mist-feed-card {
     left: auto;
     right: -18vw;
   }
+}
+
+/* ===== Performance pass: animate mist only when active ===== */
+.morde-realm-mist, .viego-sanctum-mist, .kindred-gaze-mist {
+    visibility: hidden;
+}
+
+body.morde-event-active .morde-realm-mist,
+body.viego-active .viego-sanctum-mist,
+body.kindred-gaze-active .kindred-gaze-mist {
+    visibility: visible;
+}
+
+body.morde-event-active .morde-realm-left::before {
+    animation: edgeMistDrift 11s ease-in-out infinite alternate;
+}
+
+body.morde-event-active .morde-realm-right::before {
+    animation: edgeMistDrift 12.5s ease-in-out infinite alternate-reverse;
+}
+
+body.morde-event-active .morde-realm-left::after {
+    animation: edgeMistPulse 5.4s ease-in-out infinite;
+}
+
+body.morde-event-active .morde-realm-right::after {
+    animation: edgeMistPulse 6.1s ease-in-out infinite reverse;
+}
+
+body.viego-active .viego-mist-left::before {
+    animation: edgeMistDrift 10s ease-in-out infinite alternate;
+}
+
+body.viego-active .viego-mist-right::before {
+    animation: edgeMistDrift 11.5s ease-in-out infinite alternate-reverse;
+}
+
+body.viego-active .viego-mist-left::after {
+    animation: edgeMistPulse 5.6s ease-in-out infinite;
+}
+
+body.viego-active .viego-mist-right::after {
+    animation: edgeMistPulse 6.2s ease-in-out infinite reverse;
 }
