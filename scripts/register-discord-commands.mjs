@@ -54,6 +54,7 @@ const commands = [
                     { name: 'Soul Shatter', value: 'shatter' },
                     { name: 'Iron IV Curse', value: 'iron_curse' },
                     { name: 'Perma-Mute Seal', value: 'perma_mute' },
+                    { name: 'Realm of Death', value: 'realm_of_death' }
                 ],
             },
         ],
