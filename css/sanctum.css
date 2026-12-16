@@ -289,9 +289,12 @@ body.viego-intervening .mist-canvas {
   transition: transform 0.35s ease;
 }
 
-    .lantern-svg:focus-visible {
-        outline: none;
-        filter: drop-shadow(0 0 14px var(--lantern-accent));
+    .lantern-svg,
+    .lantern-svg:focus,
+    .lantern-svg:focus-visible,
+    .lantern-svg:active {
+        outline: none !important;
+        -webkit-tap-highlight-color: transparent;
     }
 
 .lantern-svg.lantern-poke-right {
