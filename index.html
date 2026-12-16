@@ -19,7 +19,7 @@
       property="og:title"
       content="Soul Harvest | League of Legends Tilt Relief &amp; Shadow Isles Lantern"
     />
-    <meta
+    <meta 
       property="og:description"
       content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
     />
@@ -27,15 +27,10 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta
+    <meta 
       name="twitter:title"
-      content="Soul Harvest — League of Legends Tilt Relief &amp; Shadow Isles Lantern"
-    />
-    <meta
-      name="twitter:description"
-      content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
-    />
-    <meta name="twitter:image" content="https://soulharvesting.pages.dev/og-card.png" />
+      content="Soul Harvest | League of Legends Tilt Relief &amp; Shadow Isles Lantern"
+          />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -149,9 +144,9 @@
                 <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
               </linearGradient>
             </defs>
-            <path class="fiddle-slash-arc arc-main" d="M 60 55 Q 490 225 945 525 Q 525 275 50 108 Z" fill="url(#fiddleSlashGrad)" />
-            <path class="fiddle-slash-arc arc-sub1" d="M 130 20 Q 535 178 965 445 Q 560 218 115 58 Z" fill="url(#fiddleSlashGrad)" />
-            <path class="fiddle-slash-arc arc-sub2" d="M 30 135 Q 445 290 875 568 Q 470 332 22 175 Z" fill="url(#fiddleSlashGrad)" />
+            <path class="arc-main" d="M 60 55 Q 490 225 945 525 Q 525 275 50 108 Z" fill="url(#fiddleSlashGrad)" />
+            <path class="arc-sub1" d="M 130 20 Q 535 178 965 445 Q 560 218 115 58 Z" fill="url(#fiddleSlashGrad)" />
+            <path class="arc-sub2" d="M 30 135 Q 445 290 875 568 Q 470 332 22 175 Z" fill="url(#fiddleSlashGrad)" />
           </svg>
         </div>
         <button
@@ -352,7 +347,6 @@
               xmlns="http://www.w3.org/2000/svg"
               role="button"
               tabindex="0"
-              title="Poke the Soul Lantern"
               aria-label="Shadow Isles Soul Lantern"
             >
               <defs>
@@ -488,7 +482,7 @@
         </section>
 
         <!-- Harvest Altar Form -->
-        <section class="altar-column">
+        <section>
           <div class="altar-card">
             <div class="altar-intro">
               <h1>Soul Harvest: Name the Summoner. Reap Their Soul.</h1>
@@ -574,7 +568,6 @@
               <div id="hourly-quota-card" class="hourly-quota-card" aria-live="polite">
                 <div class="hourly-quota-top">
                   <span class="hourly-quota-label">
-                    <span class="hourly-quota-dot" aria-hidden="true"></span>
                     <span>Hourly Reaps</span>
                   </span>
                   <div class="hourly-quota-meta">
@@ -903,7 +896,6 @@
             </svg>
             <div>
               <h3>Sanctum Vault</h3>
-              <p>Daily top reapers, top sins &amp; Sanctum Soul Ward</p>
             </div>
           </div>
           <button type="button" id="close-vault-btn" class="icon-btn" aria-label="Close Vault">
@@ -916,7 +908,7 @@
 
         <!-- Daily Global Harvest Counter (resets 00:00 UTC) -->
         <section class="daily-banner" aria-label="Today's Harvest Counter">
-          <div class="daily-banner-main">
+          <div>
             <span class="daily-eyebrow">TODAY&rsquo;S HARVEST</span>
             <div class="daily-count-row">
               <strong id="vault-daily-count" class="daily-big-number">0</strong>
@@ -960,7 +952,7 @@
               <div class="registry-title-row">
                 <h4 id="leaderboard-title">Daily Top Reapers</h4>
               </div>
-              <p id="leaderboard-subtitle">Top 10 Harvesters &amp; Top 5 Sins today &middot; resets at 00:00 UTC.</p>
+              <p id="leaderboard-subtitle">Top 10 Harvesters &amp; Top 5 Sins today</p>
             </div>
           </div>
 
@@ -968,7 +960,7 @@
             <div class="leaderboard-col">
               <div class="leaderboard-col-head">
                 <span>Top 10 Harvesters</span>
-                <span class="leaderboard-col-unit">Souls</span>
+                <span>Souls</span>
               </div>
               <ol id="leaderboard-harvesters-list" class="leaderboard-list"></ol>
             </div>
@@ -976,7 +968,7 @@
             <div class="leaderboard-col">
               <div class="leaderboard-col-head">
                 <span>Top 5 Sins</span>
-                <span class="leaderboard-col-unit">Logged</span>
+                <span>Logged</span>
               </div>
               <ol id="leaderboard-sins-list" class="leaderboard-list"></ol>
             </div>
@@ -1057,7 +1049,7 @@
             </svg>
             <div>
               <h3>Shadow Isles Compendium</h3>
-              <p id="compendium-modal-subtitle">Witness Sanctum encounters to unlock champion dossiers</p>
+              <p id="compendium-modal-subtitle" class="hidden"></p>
             </div>
           </div>
           <button type="button" id="close-compendium-btn" class="icon-btn" aria-label="Close Compendium">
@@ -1187,9 +1179,9 @@
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
     <script defer src="./js/ui/reapStage.js?v=20261216v3"></script>
-    <script defer src="./js/ui/profile.js?v=20261213v2"></script>
+    <script defer src="./js/ui/profile.js?v=20261224v2"></script>
     <script defer src="./js/ui/vault.js?v=20261213v2"></script>
-    <script defer src="./js/ui/mistFeed.js?v=20261213v2"></script>
+    <script defer src="./js/ui/mistFeed.js?v=20261216v1"></script>
     <script defer src="./js/ui/eventsHud.js?v=20261216v2"></script>
     <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
     <script defer src="./js/ui/devPreview.js?v=20261213v2"></script>
