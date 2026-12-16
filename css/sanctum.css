@@ -268,6 +268,10 @@ body.viego-intervening .mist-canvas {
   animation: haloPulse var(--pulse-duration, 2.4s) ease-in-out infinite;
 }
 
+.lantern:focus:not(:focus-visible) {
+    outline: none;
+}
+
 .lantern-wrap.typing-flicker .lantern-halo {
   opacity: 0.34;
   transition: opacity 0.18s ease;
@@ -285,11 +289,10 @@ body.viego-intervening .mist-canvas {
   transition: transform 0.35s ease;
 }
 
-.lantern-svg:focus-visible {
-  outline: 2px solid var(--lantern-accent, var(--ritual-accent));
-  outline-offset: 6px;
-  border-radius: 16px;
-}
+    .lantern-svg:focus-visible {
+        outline: none;
+        filter: drop-shadow(0 0 14px var(--lantern-accent));
+    }
 
 .lantern-svg.lantern-poke-right {
   animation: lanternSwingRight 0.56s cubic-bezier(0.22, 1, 0.36, 1);
