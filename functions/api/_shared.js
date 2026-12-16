@@ -259,10 +259,6 @@ export async function enforceWriteGuards(request, kv, endpointName, maxPerHour =
     return null;
 }
 
-export async function enforceWriteGuards(request, kv, endpointName, maxPerHour = 20) {
-  const originErr = enforceSameOrigin(request);
-  if (originErr) return originErr;
-
   const ip = getClientIp(request) || 'anon';
   const now = Date.now();
   const hourBucket = Math.floor(now / HOUR_MS);
