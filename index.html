@@ -75,50 +75,47 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./css/tokens.css?v=20261213v2" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261213v2" />
-    <link rel="stylesheet" href="./css/presences.css?v=20261214v2" />
-    <link rel="stylesheet" href="./css/rituals.css?v=20261213v2" />
-    <link rel="stylesheet" href="./css/encounters.css?v=20261214v2" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261213v2" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261216v8" />
+    <link rel="stylesheet" href="./css/presences.css?v=20261216v14" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261216v4" />
+    <link rel="stylesheet" href="./css/encounters.css?v=20261216v5" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261216v2" />
   </head>
   <body>
     <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
     <div class="app-shell">
+      <div class="thresh-bg-presence" id="thresh-sanctum-presence" aria-hidden="true">
+        <div class="thresh-presence-motion">
+          <img
+            id="thresh-presence-img"
+            class="thresh-presence-img"
+            data-src="./img/champions/thresh-presence.png?v=20261216v1"
+            decoding="async"
+            alt=""
+          />
+        </div>
+      </div>
       <div class="morde-bg-glimpse" id="morde-sanctum-presence" aria-hidden="true">
         <div class="morde-presence-motion">
           <img
             id="morde-presence-img"
             class="morde-presence-img"
             data-src="./img/champions/morde-cutout.webp?v=20261214v1"
+            decoding="async"
             alt=""
           />
         </div>
       </div>
       <div class="kindred-bg-gaze" id="kindred-bg-gaze" aria-hidden="true">
-        <svg class="kindred-filter-defs" width="0" height="0" aria-hidden="true">
-          <defs>
-            <filter id="kindredSharpen">
-              <feConvolveMatrix
-                order="3"
-                preserveAlpha="true"
-                kernelMatrix="0 -0.42 0 -0.42 2.68 -0.42 0 -0.42 0"
-              />
-            </filter>
-          </defs>
-        </svg>
         <div class="kindred-gaze-motion">
           <img
             id="kindred-gaze-img"
             class="kindred-gaze-img"
             data-src="./img/champions/kindred-gaze.webp?v=20261214v4"
+            decoding="async"
             alt=""
           />
-          <img
-            id="kindred-gaze-bloom"
-            class="kindred-gaze-bloom"
-            data-src="./img/champions/kindred-gaze.webp?v=20261214v4"
-            alt=""
-          />
+          <span id="kindred-gaze-bloom" class="kindred-gaze-bloom" aria-hidden="true"></span>
         </div>
       </div>
       <div class="kindred-gaze-mist left" aria-hidden="true"></div>
@@ -213,6 +210,7 @@
             id="viego-presence-img"
             class="viego-presence-img"
             data-src="./img/champions/viego-cutout.webp?v=20261224v1"
+            decoding="async"
             alt=""
           />
         </div>
@@ -373,13 +371,6 @@
                   <stop id="edge-stop-top" offset="0%" stop-color="#2de2b3" stop-opacity="0.9" />
                   <stop id="edge-stop-bottom" offset="100%" stop-color="#2de2b3" stop-opacity="0.28" />
                 </linearGradient>
-                <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur stdDeviation="7" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
               </defs>
 
               <!-- Hanging Chain Links -->
@@ -411,10 +402,10 @@
 
               <!-- Core Soul Orb -->
               <circle cx="110" cy="148" r="48" fill="url(#coreGlow)" class="lantern-core-pulse" />
-              <circle id="lantern-inner-orb" cx="110" cy="148" r="15" fill="#e6fff9" filter="url(#softGlow)" class="lantern-inner-orb" />
+              <circle id="lantern-inner-orb" cx="110" cy="148" r="15" fill="#e6fff9" class="lantern-inner-orb" />
 
               <!-- Trapped Orbiting Soul Wisps -->
-              <g id="lantern-wisps" filter="url(#softGlow)"></g>
+              <g id="lantern-wisps"></g>
 
               <!-- Gothic Cage Ribs -->
               <g stroke="url(#ironMetal)" stroke-width="6" stroke-linecap="round">
@@ -443,7 +434,7 @@
                 stroke-opacity="0.4"
                 stroke-width="1.5"
               />
-              <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" filter="url(#softGlow)" />
+              <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" />
             </svg>
 
             <div class="lantern-counter-pill">
@@ -615,7 +606,6 @@
         <div class="mist-feed-card">
           <div class="mist-feed-header">
             <div class="mist-feed-title-group">
-              <span class="mist-feed-dot" aria-hidden="true"></span>
               <span class="mist-feed-title">Whispers from the Mist</span>
             </div>
             <button
@@ -679,13 +669,6 @@
         aria-hidden="true"
       >
         <defs>
-          <filter id="viegoMistBlur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
           <linearGradient id="viegoLineLeft" x1="0%" y1="50%" x2="100%" y2="50%">
             <stop offset="0%" stop-color="#02080a" stop-opacity="0" />
             <stop offset="30%" stop-color="#062822" stop-opacity="0.88" />
@@ -711,7 +694,7 @@
             <stop offset="100%" stop-color="#5cd6b5" stop-opacity="0.72" />
           </linearGradient>
         </defs>
-        <g class="viego-swirl-group" filter="url(#viegoMistBlur)">
+        <g class="viego-swirl-group">
           <!-- 10 sleek dark Black Mist lines converging from all sides & corners to center (720, 450) -->
           <path d="M-90 140 C190 90, 410 560, 615 475 C730 425, 685 385, 720 450" class="viego-mist-line from-left l1" />
           <path d="M-110 450 C170 610, 410 230, 625 415 C725 495, 690 515, 720 450" class="viego-mist-line from-left l2" />
@@ -858,13 +841,6 @@
         aria-hidden="true"
       >
         <defs>
-          <filter id="kalistaMistBlur" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="8" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
           <linearGradient id="kalistaSwirlLeft" x1="0%" y1="50%" x2="100%" y2="50%">
             <stop offset="0%" stop-color="#0891b2" stop-opacity="0" />
             <stop offset="35%" stop-color="#17c3d1" stop-opacity="0.78" />
@@ -878,7 +854,7 @@
             <stop offset="100%" stop-color="#ecfeff" stop-opacity="0.2" />
           </linearGradient>
         </defs>
-        <g class="kalista-swirl-group" filter="url(#kalistaMistBlur)">
+        <g class="kalista-swirl-group">
           <!-- Left-side swirling mist ribbons curving into the center vortex -->
           <path d="M-80 180 C160 80, 420 620, 620 490 C760 400, 690 340, 720 450" class="kalista-swirl-ribbon from-left r1" />
           <path d="M-100 470 C180 650, 390 210, 610 380 C740 480, 680 540, 720 450" class="kalista-swirl-ribbon from-left r2" />
@@ -898,15 +874,8 @@
                 <stop offset="42%" stop-color="#42cfa8" />
                 <stop offset="100%" stop-color="#0b3a30" />
               </linearGradient>
-              <filter id="doubleCrownGlow" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="3.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
             </defs>
-            <g filter="url(#doubleCrownGlow)">
+            <g>
               <!-- Viego's iconic 3-pronged spectral Ruined Crown -->
               <polygon points="80,4 94,48 140,22 118,68 42,68 20,22 66,48" fill="rgba(19, 138, 107, 0.24)" stroke="url(#doubleCrownGrad)" stroke-width="3.6" stroke-linejoin="miter" />
               <!-- Center diamond spire accent -->
@@ -1205,25 +1174,25 @@
     <div id="achievement-toast-host" class="achievement-toast-host" aria-live="polite"></div>
 
     <!-- Core Data, Storage & Shield -->
-    <script defer src="./js/core/utils.js?v=20261213v2"></script>
-    <script defer src="./js/core/data.js?v=20261213v2"></script>
+    <script defer src="./js/core/utils.js?v=20261216v1"></script>
+    <script defer src="./js/core/data.js?v=20261216v1"></script>
     <script defer src="./js/core/soulStore.js?v=20261213v2"></script>
     <script defer src="./js/core/soulShield.js?v=20261213v2"></script>
     <script defer src="./js/core/share.js?v=20261213v2"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
     <script defer src="./js/fx/audio.js?v=20261213v2"></script>
-    <script defer src="./js/fx/mistCanvas.js?v=20261213v2"></script>
+    <script defer src="./js/fx/mistCanvas.js?v=20261216v3"></script>
     <script defer src="./js/fx/lantern.js?v=20261213v2"></script>
     <script defer src="./js/fx/receiptCard.js?v=20261213v2"></script>
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261213v2"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261216v3"></script>
     <script defer src="./js/ui/profile.js?v=20261213v2"></script>
     <script defer src="./js/ui/vault.js?v=20261213v2"></script>
     <script defer src="./js/ui/mistFeed.js?v=20261213v2"></script>
-    <script defer src="./js/ui/eventsHud.js?v=20261213v2"></script>
-    <script defer src="./js/ui/fiddlesticks.js?v=20261213v2"></script>
+    <script defer src="./js/ui/eventsHud.js?v=20261216v2"></script>
+    <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
     <script defer src="./js/ui/devPreview.js?v=20261213v2"></script>
-    <script defer src="./js/ui/app.js?v=20261213v2"></script>
+    <script defer src="./js/ui/app.js?v=20261216v2"></script>
   </body>
 </html>

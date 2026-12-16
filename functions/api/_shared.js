@@ -118,13 +118,18 @@ export function createD1Store(db, fallbackKv = null) {
 }
 
 export function getKv(env) {
-  if (!env) return null;
-  const legacyKv = env.SOUL_KV || env.SOULS_KV || null;
-  const d1 = env.SOUL_DB || null;
-  if (d1 && typeof d1.prepare === 'function') {
-    return createD1Store(d1, legacyKv);
-  }
-  return legacyKv;
+    if (!env) return null;
+    const legacyKv = env.SOUL_KV || env.SOULS_KV || null;
+    const d1 = env.SOUL_DB || null;
+    if (d1 && typeof d1.prepare === 'function') {
+        const store = createD1Store(d1, legacyKv);
+        store._env = env;
+        return store;
+    }
+    if (legacyKv && typeof legacyKv === 'object') {
+        legacyKv._env = env;
+    }
+    return legacyKv;
 }
 
 export function kvUnavailableResponse(extra = {}) {
@@ -206,6 +211,52 @@ export function enforceSameOrigin(request) {
     // Ignore malformed URL
   }
   return null;
+}
+
+export function isTrustedBotRequest(request, envOrKv) {
+    if (!request || !envOrKv) return false;
+    const expected = String(envOrKv.BOT_API_SECRET || envOrKv._env?.BOT_API_SECRET || '').trim();
+    const provided = String(request.headers.get('X-Bot-Secret') || '').trim();
+    if (!expected || !provided || expected.length !== provided.length) return false;
+    let diff = 0;
+    for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
+    return diff === 0;
+}
+
+export async function enforceWriteGuards(request, kv, endpointName, maxPerHour = 20) {
+    const isBot = isTrustedBotRequest(request, kv);
+    if (!isBot) {
+        const originErr = enforceSameOrigin(request);
+        if (originErr) return originErr;
+    }
+
+    const botDiscordId = isBot ? String(request.headers.get('X-Discord-User-Id') || '').trim() : '';
+    const actorBucket = botDiscordId ? `discord:${botDiscordId}` : (getClientIp(request) || 'anon');
+    const now = Date.now();
+    const hourBucket = Math.floor(now / HOUR_MS);
+    const resetAt = (hourBucket + 1) * HOUR_MS;
+    const rlKey = `rl:${endpointName}:${hourBucket}:${actorBucket}`;
+
+    try {
+        const raw = await kv.get(rlKey);
+        const used = Math.max(0, parseInt(raw || '0', 10) || 0);
+        if (used >= maxPerHour) {
+            return jsonResponse(
+                {
+                    error: 'rate_limited',
+                    limit: maxPerHour,
+                    resetAt,
+                    retryAfterMs: Math.max(1000, resetAt - now),
+                },
+                429
+            );
+        }
+        await kv.put(rlKey, String(used + 1), { expirationTtl: RATE_TTL_SECONDS });
+    } catch (_err) {
+        // Fail open on transient KV read hiccups
+    }
+
+    return null;
 }
 
 export async function enforceWriteGuards(request, kv, endpointName, maxPerHour = 20) {

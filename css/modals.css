@@ -5,9 +5,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-modal);
-  background: rgba(2, 6, 8, 0.72);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(2, 6, 8, 0.86);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1008,6 +1006,8 @@
   border-radius: 14px;
   background: rgba(9, 19, 24, 0.88);
   border: 1px solid color-mix(in srgb, var(--champ-accent, #2de2b3) 34%, transparent);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
 }
 
 .compendium-card.is-locked {
@@ -1158,9 +1158,7 @@
   padding: 9px 15px 9px 12px;
   border-radius: 999px;
   border: 1px solid rgba(250, 204, 21, 0.42);
-  background: linear-gradient(145deg, rgba(16, 22, 24, 0.92), rgba(7, 13, 16, 0.94));
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: linear-gradient(145deg, rgba(16, 22, 24, 0.96), rgba(7, 13, 16, 0.98));
   color: #fef3c7;
   font-size: 0.82rem;
   font-weight: 700;
@@ -1187,13 +1185,14 @@
   place-items: center;
   background: rgba(250, 204, 21, 0.14);
   border: 1px solid rgba(250, 204, 21, 0.36);
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.32);
   color: var(--accent-gold);
   animation: tributeFlamePulse 2.8s ease-in-out infinite;
 }
 
 @keyframes tributeFlamePulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(250, 204, 21, 0.24); }
-  50% { box-shadow: 0 0 14px rgba(250, 204, 21, 0.6); }
+  0%, 100% { opacity: 0.78; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
 }
 
 .tribute-modal {
@@ -1280,6 +1279,11 @@
 
 .tribute-cta-btn:active { transform: translateY(0); }
 .tribute-footnote { margin: -4px 0 0; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
+
+body.reap-stage-open .tribute-fab-icon,
+body.modal-open .tribute-fab-icon {
+  animation-play-state: paused;
+}
 
 /* Modal Responsive Rules */
 @media (max-width: 620px) {

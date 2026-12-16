@@ -21,7 +21,6 @@
 body.kalista-intervening .mist-canvas,
 body.viego-intervening .mist-canvas {
   z-index: var(--z-stage-canvas);
-  mix-blend-mode: screen;
 }
 
 .vignette-overlay {
@@ -230,37 +229,60 @@ body.viego-intervening .mist-canvas {
   animation: lanternFloat 5s ease-in-out infinite;
 }
 
+.lantern-wrap::before {
+  content: '';
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  width: 220px;
+  height: 270px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 48% 54% at 50% 52%,
+    rgba(0, 0, 0, 0.68) 0%,
+    rgba(0, 0, 0, 0.34) 45%,
+    rgba(0, 0, 0, 0.08) 72%,
+    transparent 92%
+  );
+}
+
 .lantern-halo {
   position: absolute;
   top: 52%;
   left: 50%;
   width: 240px;
-  height: 240px;
+  height: 260px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--lantern-accent, #2de2b3) 0%, transparent 70%);
-  opacity: 0.2;
-  filter: blur(22px);
+  background: radial-gradient(
+    ellipse 46% 50% at 50% 50%,
+    color-mix(in srgb, var(--lantern-accent, #2de2b3) 72%, transparent) 0%,
+    color-mix(in srgb, var(--lantern-accent, #2de2b3) 26%, transparent) 32%,
+    color-mix(in srgb, var(--lantern-accent, #2de2b3) 6%, transparent) 58%,
+    transparent 80%
+  );
+  opacity: 0.22;
   pointer-events: none;
+  will-change: transform, opacity;
   animation: haloPulse var(--pulse-duration, 2.4s) ease-in-out infinite;
 }
 
 .lantern-wrap.typing-flicker .lantern-halo {
-  filter: brightness(1.16);
-  transition: filter 0.18s ease;
+  opacity: 0.34;
+  transition: opacity 0.18s ease;
 }
 
 .lantern-svg {
+  position: relative;
   width: 220px;
   height: 270px;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   transform-origin: 50% 8%;
-  filter:
-    drop-shadow(0 16px 32px rgba(0, 0, 0, 0.75))
-    drop-shadow(0 0 26px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 32%, transparent));
-  transition: transform 0.35s ease, filter 0.3s ease;
+  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 36%, transparent));
+  transition: transform 0.35s ease;
 }
 
 .lantern-svg:focus-visible {
@@ -278,6 +300,7 @@ body.viego-intervening .mist-canvas {
 }
 
 .lantern-svg.lantern-milestone-flare {
+  transform: scale(1.04);
   filter:
     drop-shadow(0 16px 32px rgba(0, 0, 0, 0.8))
     drop-shadow(0 0 42px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 85%, #ffffff));
@@ -628,6 +651,24 @@ body.viego-intervening .mist-canvas {
 .sample-btn:hover {
   background: color-mix(in srgb, var(--ritual-accent) 20%, transparent);
   border-color: var(--ritual-accent);
+}
+
+.sample-btn.is-first-visit-nudge {
+  position: relative;
+  border-color: color-mix(in srgb, var(--ritual-accent) 78%, transparent);
+  background: color-mix(in srgb, var(--ritual-accent) 18%, transparent);
+  color: color-mix(in srgb, var(--ritual-accent) 78%, #ffffff);
+}
+
+.sample-btn.is-first-visit-nudge::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ritual-accent) 72%, transparent);
+  pointer-events: none;
+  will-change: opacity;
+  animation: sampleNudgePulse 1.8s ease-in-out infinite;
 }
 
 .sample-btn.bounty-link-btn {
@@ -1122,15 +1163,6 @@ body.viego-intervening .mist-canvas {
   gap: 8px;
 }
 
-.mist-feed-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ritual-accent);
-  box-shadow: 0 0 10px var(--ritual-accent);
-  animation: pulseDot 2.2s ease-in-out infinite;
-}
-
 .mist-feed-title {
   font-family: var(--font-display);
   font-size: 0.78rem;
@@ -1418,22 +1450,15 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
   }
 }
 
+@keyframes sampleNudgePulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
 @keyframes spectralKeyPulse {
-  0% {
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--ritual-accent, #2de2b3) 45%, transparent),
-      0 0 10px color-mix(in srgb, var(--ritual-accent, #2de2b3) 18%, transparent);
-  }
-  45% {
-    box-shadow:
-      0 0 0 4px color-mix(in srgb, var(--ritual-accent, #2de2b3) 28%, transparent),
-      0 0 26px color-mix(in srgb, var(--ritual-accent, #2de2b3) 40%, transparent);
-  }
-  100% {
-    box-shadow:
-      0 0 0 3px color-mix(in srgb, var(--ritual-accent, #2de2b3) 18%, transparent),
-      0 0 16px color-mix(in srgb, var(--ritual-accent, #2de2b3) 22%, transparent);
-  }
+  0% { transform: scale(1); }
+  45% { transform: scale(1.008); }
+  100% { transform: scale(1); }
 }
 
 @keyframes spectralSparkRise {
@@ -1502,7 +1527,23 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
   .sanctum-footer { padding-bottom: 68px; }
 }
 
-/* ===== Lantern: cheaper glow, close to original ===== */
-.lantern-svg {
-    filter: drop-shadow(0 0 24px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 38%, transparent));
+/* Pause background Sanctum ambient animations while an overlay or modal covers the screen */
+body.reap-stage-open .lantern-wrap,
+body.reap-stage-open .lantern-halo,
+body.reap-stage-open .lantern-core-pulse,
+body.reap-stage-open .lantern-inner-orb,
+body.reap-stage-open .trapped-wisp,
+body.reap-stage-open .viego-lantern-crown,
+body.modal-open .lantern-wrap,
+body.modal-open .lantern-halo,
+body.modal-open .lantern-core-pulse,
+body.modal-open .lantern-inner-orb,
+body.modal-open .trapped-wisp,
+body.modal-open .viego-lantern-crown,
+body.fiddle-ambush-active .lantern-halo,
+body.fiddle-ambush-active .lantern-core-pulse,
+body.fiddle-ambush-active .lantern-inner-orb,
+body.fiddle-ambush-active .trapped-wisp,
+body.fiddle-ambush-active .viego-lantern-crown {
+  animation-play-state: paused;
 }

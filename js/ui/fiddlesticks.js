@@ -1,8 +1,8 @@
 (function (ns) {
   'use strict';
 
-  var CROW_COUNT_DESKTOP = 24;
-  var CROW_COUNT_MOBILE = 12;
+  var CROW_COUNT_DESKTOP = 16;
+  var CROW_COUNT_MOBILE = 8;
   var VORTEX_DURATION_SEC = 1.55;
 
   // Tattered demonic SVG crow model with ragged feathered wings, hooked beak & glowing crimson eyes
@@ -75,7 +75,10 @@
     this.lastRetaliateTs = 0;
     this.vortexElapsed = 0;
     this.vortexDone = false;
-    this.prowl = { x: 0, y: 0, tx: 0, ty: 0, facing: 1, bobPhase: 0, waitSec: 0, lungePhase: 0, lungeActive: false };
+    this.vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    this.vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    this._onCrowResize = null;
+    this.prowl = { x: 0, y: 0, tx: 0, ty: 0, facing: 1, lastFacing: 1, bobPhase: 0, waitSec: 0, lungePhase: 0, lungeActive: false };
     this.whisperDeck = ns.utils && ns.FIDDLESTICKS_EVENT
       ? ns.utils.createShuffledDeck(ns.FIDDLESTICKS_EVENT.whispers || [])
       : null;
@@ -399,6 +402,15 @@
     var self = this;
     var vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     var vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    this.vw = vw;
+    this.vh = vh;
+    this._onCrowResize = function () {
+      self.vw = window.innerWidth;
+      self.vh = window.innerHeight;
+    };
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', this._onCrowResize);
+    }
     var count = vw < 768 ? CROW_COUNT_MOBILE : CROW_COUNT_DESKTOP;
     var cx = vw * 0.5;
     var cy = vh * 0.74;
@@ -412,6 +424,7 @@
       tx: vw * 0.26,
       ty: vh * 0.74,
       facing: 1,
+      lastFacing: 1,
       bobPhase: 0,
       waitSec: 0.5,
       lungePhase: 0,
@@ -419,6 +432,7 @@
     };
 
     if (this.scarecrowBtn) {
+      this.scarecrowBtn.style.setProperty('--fiddle-face', '1');
       this.scarecrowBtn.style.transform =
         'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%, -50%) scale(0.35)';
     }
@@ -482,11 +496,20 @@
 
     this.lastCrowFrame = typeof performance !== 'undefined' ? performance.now() : Date.now();
     var stepFrame = function (ts) {
+      if (typeof document !== 'undefined' && document.hidden) {
+        self.lastCrowFrame = ts || Date.now();
+        if (self.ambushActive || self.crows.some(function (cr) { return !cr.gone; })) {
+          self.crowRafId = requestAnimationFrame(stepFrame);
+        } else {
+          self.crowRafId = 0;
+        }
+        return;
+      }
       var nowTs = ts || Date.now();
       var dt = Math.min(0.05, Math.max(0.008, (nowTs - self.lastCrowFrame) / 1000));
       self.lastCrowFrame = nowTs;
-      var curW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-      var curH = typeof window !== 'undefined' ? window.innerHeight : 720;
+      var curW = self.vw || 1280;
+      var curH = self.vh || 720;
       var centerX = curW * 0.5;
       var centerY = curH * 0.52;
 
@@ -551,7 +574,10 @@
 
         var bobY = Math.abs(Math.sin(pr.bobPhase)) * -14 + lungeDropY;
         var leanDeg = (3.4 + Math.sin(pr.bobPhase * 0.5) * 3.2) * pr.facing;
-        self.scarecrowBtn.style.setProperty('--fiddle-face', String(pr.facing));
+        if (pr.facing !== pr.lastFacing) {
+          pr.lastFacing = pr.facing;
+          self.scarecrowBtn.style.setProperty('--fiddle-face', String(pr.facing));
+        }
         self.scarecrowBtn.style.transform =
           'translate3d(' + pr.x.toFixed(1) + 'px,' + (pr.y + bobY).toFixed(1) + 'px,0) ' +
           'translate(-50%, -50%) scale(' + lungeScale.toFixed(3) + ') rotate(' + leanDeg.toFixed(2) + 'deg)';
@@ -674,6 +700,10 @@
     if (this.crowRafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.crowRafId);
       this.crowRafId = 0;
+    }
+    if (this._onCrowResize && typeof window !== 'undefined' && window.removeEventListener) {
+      window.removeEventListener('resize', this._onCrowResize);
+      this._onCrowResize = null;
     }
     this.crows = [];
     if (this.crowsLayer) this.crowsLayer.innerHTML = '';

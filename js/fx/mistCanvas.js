@@ -4,7 +4,9 @@
   var MAX_AMBIENT_DESKTOP = 44;
   var MAX_AMBIENT_LOW = 26;
   var MAX_AMBIENT_REDUCED = 14;
+  var MAX_BURST_PARTICLES = 96;
   var SPRITE_SIZE = 64;
+  var BURST_SPRITE_SIZE = 32;
 
   function getAmbientBudget(reduced) {
     if (reduced) return MAX_AMBIENT_REDUCED;
@@ -13,17 +15,18 @@
     return cores <= 4 || narrow ? MAX_AMBIENT_LOW : MAX_AMBIENT_DESKTOP;
   }
 
-  function buildGlowSprite(color, fadeColor) {
+  function buildGlowSprite(color, fadeColor, size) {
+    var dim = size || SPRITE_SIZE;
     var off = document.createElement('canvas');
-    off.width = SPRITE_SIZE;
-    off.height = SPRITE_SIZE;
+    off.width = dim;
+    off.height = dim;
     var octx = off.getContext('2d');
-    var half = SPRITE_SIZE * 0.5;
+    var half = dim * 0.5;
     var grad = octx.createRadialGradient(half, half, 0, half, half, half);
     grad.addColorStop(0, color);
     grad.addColorStop(1, fadeColor);
     octx.fillStyle = grad;
-    octx.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+    octx.fillRect(0, 0, dim, dim);
     return off;
   }
 
@@ -36,11 +39,13 @@
     this.accentFade = 'rgba(45, 226, 179, 0)';
     this.spriteMain = null;
     this.spriteTint = null;
+    this.colorSprites = {};
     this.particles = [];
     this.burstParticles = [];
     this.shockwaves = [];
     this.pendingTimers = [];
     this.animId = 0;
+    this.drawFrame = null;
     this.lastFrameTime = 0;
     this.reducedMotion = ns.utils.prefersReducedMotion();
 
@@ -49,6 +54,15 @@
       this.init();
     }
   }
+
+  MistCanvasController.prototype.getGlowSprite = function (color) {
+    var key = color || this.accent;
+    if (this.colorSprites[key]) return this.colorSprites[key];
+    var rgb = ns.utils.hexToRgb(key);
+    var sprite = buildGlowSprite(key, 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0)', BURST_SPRITE_SIZE);
+    this.colorSprites[key] = sprite;
+    return sprite;
+  };
 
   MistCanvasController.prototype.rebuildSprites = function () {
     this.spriteMain = buildGlowSprite(this.accent, this.accentFade);
@@ -221,7 +235,7 @@
       this.emitShockwave(cx, cy, 18, 320, 0.72, '#c084fc');
     } else if (ritualId === 'kalista_save') {
       var maxR = Math.hypot(cx, cy) * 1.08;
-      var swirlCount = this.reducedMotion ? 44 : 110;
+      var swirlCount = this.reducedMotion ? 28 : 64;
       for (i = 0; i < swirlCount; i++) {
         var fromLeft = i % 2 === 0;
         var startAngle = (fromLeft ? Math.PI : 0) + (Math.random() - 0.5) * 1.15;
@@ -315,6 +329,30 @@
       });
       this.emitShockwave(cx, cy, 220, 8, 0.85, '#38bdf8');
     }
+
+    if (this.burstParticles.length > MAX_BURST_PARTICLES) {
+      this.burstParticles.splice(0, this.burstParticles.length - MAX_BURST_PARTICLES);
+    }
+    this.resume();
+  };
+
+  MistCanvasController.prototype.isOverlayPausingAmbient = function () {
+    if (this.burstParticles.length > 0 || this.shockwaves.length > 0) return false;
+    if (typeof document === 'undefined' || !document.body || !document.body.classList) return false;
+    return (
+      document.body.classList.contains('reap-stage-open') ||
+      document.body.classList.contains('reap-calm-open') ||
+      document.body.classList.contains('modal-open')
+    );
+  };
+
+  MistCanvasController.prototype.resume = function () {
+    if (!this.canvas || !this.ctx || !this.drawFrame) return;
+    if (document.hidden || this.isOverlayPausingAmbient()) return;
+    if (!this.animId) {
+      this.lastFrameTime = 0;
+      this.animId = requestAnimationFrame(this.drawFrame);
+    }
   };
 
   MistCanvasController.prototype.init = function () {
@@ -335,13 +373,19 @@
     var targetCount = getAmbientBudget(this.reducedMotion);
     for (var i = 0; i < targetCount; i++) this.particles.push(this.spawnAmbient(true));
 
-      var draw = function (now) {
-          if (!self.burstParticles.length && !self.shockwaves.length &&
-              typeof now === 'number' && now - (self._lastDraw || 0) < 33) {
-              self.animId = requestAnimationFrame(draw);
-              return;
-          }
-          self._lastDraw = now;
+    var draw = function (now) {
+      if (document.hidden || self.isOverlayPausingAmbient()) {
+        self.animId = null;
+        self.lastFrameTime = 0;
+        return;
+      }
+      var hasBurst = self.burstParticles.length > 0 || self.shockwaves.length > 0;
+      var minInterval = hasBurst ? 22 : 33;
+      if (typeof now === 'number' && now - (self._lastDraw || 0) < minInterval) {
+        self.animId = requestAnimationFrame(draw);
+        return;
+      }
+      self._lastDraw = now;
       var dt = 1;
       if (self.lastFrameTime > 0 && typeof now === 'number') {
         dt = Math.min(2.5, Math.max(0.25, (now - self.lastFrameTime) / 16.6667));
@@ -353,19 +397,22 @@
       var ctx = self.ctx;
       ctx.clearRect(0, 0, w, h);
 
-      var speedMult = (0.45 + self.tiltLevel * 0.18) * dt;
-      for (var idx = 0; idx < self.particles.length; idx++) {
-        var p = self.particles[idx];
-        p.phase += 0.02 * speedMult;
-        p.x += (p.vx + Math.sin(p.phase) * 0.35) * speedMult;
-        p.y += p.vy * speedMult;
-        if (p.y < -30 || p.x < -30 || p.x > w + 30) {
-          self.particles[idx] = self.spawnAmbient(false);
-          continue;
+      var stageOpen = Boolean(document.body && document.body.classList && document.body.classList.contains('reap-stage-open'));
+      if (!stageOpen) {
+        var speedMult = (0.45 + self.tiltLevel * 0.18) * dt;
+        for (var idx = 0; idx < self.particles.length; idx++) {
+          var p = self.particles[idx];
+          p.phase += 0.02 * speedMult;
+          p.x += (p.vx + Math.sin(p.phase) * 0.35) * speedMult;
+          p.y += p.vy * speedMult;
+          if (p.y < -30 || p.x < -30 || p.x > w + 30) {
+            self.particles[idx] = self.spawnAmbient(false);
+            continue;
+          }
+          var drawR = p.size * 4;
+          ctx.globalAlpha = p.alpha;
+          ctx.drawImage(p.isTint ? self.spriteTint : self.spriteMain, p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
         }
-        var drawR = p.size * 4;
-        ctx.globalAlpha = p.alpha;
-        ctx.drawImage(p.isTint ? self.spriteTint : self.spriteMain, p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
       }
 
       var writeIdx = 0;
@@ -386,16 +433,14 @@
 
           ctx.lineCap = 'round';
           ctx.strokeStyle = bp.color;
-          ctx.globalAlpha = bp.alpha * 0.28;
-          ctx.lineWidth = bp.size * 2.2;
+          ctx.globalAlpha = bp.alpha * 0.65;
+          ctx.lineWidth = bp.size * 1.15;
           ctx.beginPath(); ctx.moveTo(bp.prevX, bp.prevY); ctx.lineTo(bp.x, bp.y); ctx.stroke();
 
+          var swirlSprite = self.getGlowSprite(bp.color);
+          var sr = bp.size * 1.4;
           ctx.globalAlpha = bp.alpha;
-          ctx.lineWidth = bp.size * 0.85;
-          ctx.beginPath(); ctx.moveTo(bp.prevX, bp.prevY); ctx.lineTo(bp.x, bp.y); ctx.stroke();
-
-          ctx.fillStyle = bp.color;
-          ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.size * 0.6, 0, Math.PI * 2); ctx.fill();
+          ctx.drawImage(swirlSprite, bp.x - sr, bp.y - sr, sr * 2, sr * 2);
           self.burstParticles[writeIdx++] = bp;
           continue;
         }
@@ -415,10 +460,12 @@
         bp.alpha -= bp.decay * dt;
         if (bp.alpha <= 0.02) continue;
 
-        ctx.fillStyle = bp.color;
+        var sprite = self.getGlowSprite(bp.color);
         if (bp.mode === 'shard') {
-          ctx.globalAlpha = bp.alpha * 0.3;
-          ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.size * 1.9, 0, Math.PI * 2); ctx.fill();
+          var glowR = bp.size * 2.1;
+          ctx.globalAlpha = bp.alpha * 0.48;
+          ctx.drawImage(sprite, bp.x - glowR, bp.y - glowR, glowR * 2, glowR * 2);
+          ctx.fillStyle = bp.color;
           ctx.globalAlpha = bp.alpha;
           ctx.beginPath();
           ctx.moveTo(bp.x, bp.y - bp.size);
@@ -428,10 +475,9 @@
           ctx.closePath();
           ctx.fill();
         } else {
-          ctx.globalAlpha = bp.alpha * 0.28;
-          ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.size * 2.1, 0, Math.PI * 2); ctx.fill();
-          ctx.globalAlpha = bp.alpha;
-          ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.size, 0, Math.PI * 2); ctx.fill();
+          var sparkR = bp.size * 2.3;
+          ctx.globalAlpha = bp.alpha * 0.85;
+          ctx.drawImage(sprite, bp.x - sparkR, bp.y - sparkR, sparkR * 2, sparkR * 2);
         }
         self.burstParticles[writeIdx++] = bp;
       }
@@ -457,21 +503,21 @@
       self.shockwaves.length = swWrite;
       ctx.globalAlpha = 1;
 
-      self.animId = document.hidden ? null : requestAnimationFrame(draw);
+      self.animId = document.hidden || self.isOverlayPausingAmbient() ? null : requestAnimationFrame(draw);
     };
+    this.drawFrame = draw;
 
     this._onVisibilityChange = function () {
       if (document.hidden) {
         if (self.animId) { cancelAnimationFrame(self.animId); self.animId = null; }
         self.lastFrameTime = 0;
-      } else if (!self.animId) {
-        self.lastFrameTime = 0;
-        self.animId = requestAnimationFrame(draw);
+      } else {
+        self.resume();
       }
     };
 
     document.addEventListener('visibilitychange', this._onVisibilityChange);
-    if (!document.hidden) this.animId = requestAnimationFrame(draw);
+    if (!document.hidden && !this.isOverlayPausingAmbient()) this.animId = requestAnimationFrame(draw);
   };
 
   MistCanvasController.prototype.destroy = function () {
