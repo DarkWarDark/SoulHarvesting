@@ -2,26 +2,80 @@
   'use strict';
 
   var SHARD_CONFIGS = [
-    { tx: '-150px', ty: '-95px', rot: '-140deg', delay: '0.46s', size: 14 },
-    { tx: '-110px', ty: '85px', rot: '110deg', delay: '0.48s', size: 11 },
-    { tx: '145px', ty: '-105px', rot: '165deg', delay: '0.45s', size: 15 },
-    { tx: '165px', ty: '70px', rot: '-120deg', delay: '0.49s', size: 12 },
-    { tx: '-45px', ty: '-135px', rot: '95deg', delay: '0.47s', size: 10 },
-    { tx: '55px', ty: '120px', rot: '-95deg', delay: '0.5s', size: 13 },
-    { tx: '-185px', ty: '-15px', rot: '200deg', delay: '0.48s', size: 9 },
-    { tx: '190px', ty: '-22px', rot: '-190deg', delay: '0.46s', size: 10 },
-    { tx: '-80px', ty: '-40px', rot: '75deg', delay: '0.51s', size: 8 },
-    { tx: '95px', ty: '35px', rot: '-75deg', delay: '0.52s', size: 9 },
-    { tx: '-15px', ty: '115px', rot: '135deg', delay: '0.47s', size: 11 },
-    { tx: '25px', ty: '-115px', rot: '-155deg', delay: '0.49s', size: 12 },
+    { tx: '-160px', ty: '-105px', rot: '-140deg', delay: '0.38s', size: 15 },
+    { tx: '-120px', ty: '92px', rot: '110deg', delay: '0.40s', size: 12 },
+    { tx: '155px', ty: '-115px', rot: '165deg', delay: '0.37s', size: 16 },
+    { tx: '175px', ty: '78px', rot: '-120deg', delay: '0.41s', size: 13 },
+    { tx: '-50px', ty: '-145px', rot: '95deg', delay: '0.39s', size: 11 },
+    { tx: '60px', ty: '130px', rot: '-95deg', delay: '0.42s', size: 14 },
+    { tx: '-195px', ty: '-18px', rot: '200deg', delay: '0.40s', size: 10 },
+    { tx: '200px', ty: '-26px', rot: '-190deg', delay: '0.38s', size: 11 },
+    { tx: '-88px', ty: '-44px', rot: '75deg', delay: '0.44s', size: 9 },
+    { tx: '102px', ty: '38px', rot: '-75deg', delay: '0.45s', size: 10 },
+    { tx: '-18px', ty: '125px', rot: '135deg', delay: '0.41s', size: 12 },
+    { tx: '28px', ty: '-125px', rot: '-155deg', delay: '0.43s', size: 13 },
+    { tx: '-145px', ty: '45px', rot: '-180deg', delay: '0.48s', size: 11 },
+    { tx: '140px', ty: '-55px', rot: '145deg', delay: '0.49s', size: 12 },
+    { tx: '-25px', ty: '-85px', rot: '85deg', delay: '0.50s', size: 9 },
+    { tx: '35px', ty: '88px', rot: '-110deg', delay: '0.51s', size: 10 },
+    { tx: '-215px', ty: '40px', rot: '220deg', delay: '0.47s', size: 8 },
+    { tx: '215px', ty: '32px', rot: '-210deg', delay: '0.48s', size: 9 },
+  ];
+
+  var BLOOD_DROP_CONFIGS = [
+    { bx: '-145px', by: '-58px', dx: '-185px', dy: '98px', rot: '-35deg', delay: '0.36s', w: 12, h: 18 },
+    { bx: '-102px', by: '-84px', dx: '-132px', dy: '72px', rot: '-18deg', delay: '0.38s', w: 10, h: 15 },
+    { bx: '152px', by: '-74px', dx: '190px', dy: '86px', rot: '38deg', delay: '0.36s', w: 13, h: 19 },
+    { bx: '122px', by: '28px', dx: '156px', dy: '142px', rot: '55deg', delay: '0.37s', w: 11, h: 16 },
+    { bx: '-178px', by: '18px', dx: '-215px', dy: '132px', rot: '-52deg', delay: '0.39s', w: 9, h: 14 },
+    { bx: '64px', by: '-96px', dx: '86px', dy: '64px', rot: '22deg', delay: '0.37s', w: 10, h: 16 },
+    { bx: '-48px', by: '42px', dx: '-68px', dy: '148px', rot: '-26deg', delay: '0.40s', w: 12, h: 17 },
+    { bx: '185px', by: '-22px', dx: '222px', dy: '118px', rot: '46deg', delay: '0.38s', w: 9, h: 14 },
+    { bx: '-22px', by: '-74px', dx: '-34px', dy: '92px', rot: '-12deg', delay: '0.41s', w: 8, h: 13 },
+    { bx: '92px', by: '48px', dx: '116px', dy: '154px', rot: '32deg', delay: '0.39s', w: 10, h: 15 },
+    { bx: '-160px', by: '-92px', dx: '-210px', dy: '48px', rot: '-42deg', delay: '0.43s', w: 11, h: 16 },
+    { bx: '165px', by: '62px', dx: '215px', dy: '165px', rot: '48deg', delay: '0.44s', w: 12, h: 18 },
+    { bx: '-72px', by: '-105px', dx: '-95px', dy: '38px', rot: '-20deg', delay: '0.45s', w: 9, h: 14 },
+    { bx: '38px', by: '-112px', dx: '52px', dy: '36px', rot: '16deg', delay: '0.44s', w: 8, h: 13 },
+    { bx: '-128px', by: '68px', dx: '-162px', dy: '170px', rot: '-40deg', delay: '0.46s', w: 11, h: 16 },
+    { bx: '18px', by: '76px', dx: '24px', dy: '175px', rot: '14deg', delay: '0.47s', w: 10, h: 15 },
+    { bx: '-205px', by: '-36px', dx: '-250px', dy: '96px', rot: '-64deg', delay: '0.45s', w: 8, h: 12 },
+    { bx: '205px', by: '-52px', dx: '248px', dy: '74px', rot: '60deg', delay: '0.46s', w: 9, h: 13 },
+    { bx: '-12px', by: '18px', dx: '-18px', dy: '145px', rot: '-8deg', delay: '0.49s', w: 13, h: 19 },
+    { bx: '76px', by: '-34px', dx: '104px', dy: '112px', rot: '28deg', delay: '0.48s', w: 11, h: 16 },
+    { bx: '-84px', by: '12px', dx: '-114px', dy: '124px', rot: '-30deg', delay: '0.50s', w: 10, h: 15 },
+    { bx: '132px', by: '-102px', dx: '168px', dy: '44px', rot: '34deg', delay: '0.49s', w: 9, h: 13 },
+    { bx: '-152px', by: '96px', dx: '-192px', dy: '186px', rot: '-48deg', delay: '0.52s', w: 8, h: 12 },
+    { bx: '48px', by: '98px', dx: '64px', dy: '188px', rot: '22deg', delay: '0.51s', w: 11, h: 16 },
+  ];
+
+  var BLOOD_SPLAT_CONFIGS = [
+    { x: '16%', y: '22%', size: 46, delay: '0.38s', rot: '-18deg' },
+    { x: '80%', y: '26%', size: 54, delay: '0.42s', rot: '24deg' },
+    { x: '24%', y: '74%', size: 50, delay: '0.46s', rot: '12deg' },
+    { x: '76%', y: '72%', size: 44, delay: '0.48s', rot: '-28deg' },
+    { x: '50%', y: '52%', size: 68, delay: '0.40s', rot: '6deg' },
+    { x: '36%', y: '34%', size: 36, delay: '0.50s', rot: '-35deg' },
+    { x: '64%', y: '62%', size: 38, delay: '0.52s', rot: '30deg' },
+  ];
+
+  var BLOOD_DRIP_CONFIGS = [
+    { x: '18%', y: '18%', h: '140px', w: '5px', delay: '0.44s' },
+    { x: '32%', y: '44%', h: '120px', w: '4px', delay: '0.48s' },
+    { x: '47%', y: '48%', h: '155px', w: '6px', delay: '0.42s' },
+    { x: '56%', y: '42%', h: '130px', w: '4px', delay: '0.50s' },
+    { x: '72%', y: '24%', h: '145px', w: '5px', delay: '0.46s' },
+    { x: '84%', y: '30%', h: '110px', w: '3px', delay: '0.52s' },
   ];
 
   var SPAM_PINGS = [
-    { x: '-38%', y: '-34%', delay: '0.05s' },
-    { x: '36%', y: '-38%', delay: '0.14s' },
-    { x: '-44%', y: '18%', delay: '0.22s' },
-    { x: '42%', y: '22%', delay: '0.3s' },
-    { x: '4%', y: '-46%', delay: '0.38s' },
+    { x: '-38%', y: '-34%', delay: '0.04s' },
+    { x: '36%', y: '-38%', delay: '0.10s' },
+    { x: '-44%', y: '18%', delay: '0.16s' },
+    { x: '42%', y: '22%', delay: '0.22s' },
+    { x: '4%', y: '-46%', delay: '0.28s' },
+    { x: '-22%', y: '36%', delay: '0.32s' },
+    { x: '26%', y: '-16%', delay: '0.36s' },
   ];
 
   var CYCLE_ICON_SVG =
@@ -62,6 +116,17 @@
   ReapStageController.prototype.isOpen = function () { return this.phase !== 'idle'; };
   ReapStageController.prototype.isDismissable = function () {
     return this.phase === 'calm' || this.phase === 'shielded' || this.phase === 'self_reap' || this.phase === 'kindred_denied';
+  };
+
+  ReapStageController.prototype.syncBodyStageClasses = function () {
+    if (typeof document === 'undefined' || !document.body || !document.body.classList) return;
+    var open = this.isOpen();
+    var calm = this.isDismissable();
+    document.body.classList.toggle('reap-stage-open', open);
+    document.body.classList.toggle('reap-calm-open', calm);
+    if (!calm && typeof ns.onOverlayStateChange === 'function') {
+      ns.onOverlayStateChange();
+    }
   };
 
   ReapStageController.prototype.captureFocusIfOpening = function () {
@@ -132,6 +197,7 @@
       try { this.lastFocusedEl.focus(); } catch (_err) {}
     }
     this.lastFocusedEl = null;
+    this.syncBodyStageClasses();
     if (this.callbacks.onClose) this.callbacks.onClose();
   };
 
@@ -167,6 +233,7 @@
       '</div>';
 
     this.overlay.classList.remove('hidden');
+    this.syncBodyStageClasses();
     var fairBtn = document.getElementById('self-reap-pick-other');
     var closeBtn = document.getElementById('self-reap-close-btn');
     if (fairBtn) {
@@ -213,6 +280,7 @@
       '</div>';
 
     this.overlay.classList.remove('hidden');
+    this.syncBodyStageClasses();
     void this.overlay.offsetWidth;
     if (document.body) document.body.classList.add(opts.bodyClass);
 
@@ -573,6 +641,7 @@
     this.phase = 'kindred_denied';
     this.currentShield = null;
     this.syncDoubleCrown(false);
+    this.syncBodyStageClasses();
 
     this.currentReap = {
       targetName: targetName,
@@ -650,6 +719,7 @@
     this.syncDoubleCrown(false);
     this.renderShielded();
     this.overlay.classList.remove('hidden');
+    this.syncBodyStageClasses();
 
     var self = this;
     this.countdownId = setInterval(function () { self.tickShieldCountdown(); }, 1000);
@@ -807,6 +877,7 @@
     this.phase = 'ritual';
     this.render();
     this.overlay.classList.remove('hidden');
+    this.syncBodyStageClasses();
 
     this.timerId = setTimeout(function () {
       self.timerId = null;
@@ -823,19 +894,30 @@
       return (
         '<div class="fx-layer fx-lantern-stage" aria-hidden="true">' +
         '  <svg class="fx-svg" viewBox="0 0 600 360">' +
-        '    <defs><radialGradient id="stageOrbGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#2de2b3"/><stop offset="100%" stop-color="#2de2b3" stop-opacity="0"/></radialGradient></defs>' +
+        '    <defs>' +
+        '      <radialGradient id="stageOrbGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#2de2b3"/><stop offset="100%" stop-color="#2de2b3" stop-opacity="0"/></radialGradient>' +
+        '    </defs>' +
         '    <g class="chain-group">' +
         '      <line x1="-20" y1="20" x2="225" y2="180" class="chain-core chain-1"/><line x1="-20" y1="20" x2="225" y2="180" class="chain-links chain-1"/>' +
         '      <line x1="620" y1="20" x2="375" y2="180" class="chain-core chain-2"/><line x1="620" y1="20" x2="375" y2="180" class="chain-links chain-2"/>' +
         '      <line x1="-20" y1="340" x2="225" y2="215" class="chain-core chain-3"/><line x1="-20" y1="340" x2="225" y2="215" class="chain-links chain-3"/>' +
         '      <line x1="620" y1="340" x2="375" y2="215" class="chain-core chain-4"/><line x1="620" y1="340" x2="375" y2="215" class="chain-links chain-4"/>' +
         '    </g>' +
+        '    <g class="lantern-suction-wisps">' +
+        '      <path d="M275 215 Q230 160 288 86" class="suction-wisp sw-1"/>' +
+        '      <path d="M325 215 Q372 155 312 86" class="suction-wisp sw-2"/>' +
+        '      <path d="M300 222 Q268 152 300 84" class="suction-wisp sw-3"/>' +
+        '    </g>' +
         '    <g transform="translate(262, 18)"><g class="mini-prison-lantern">' +
         '      <path d="M38 4L52 20L64 28H12L24 20L38 4Z" fill="#0f1d22" stroke="#2de2b3" stroke-width="2"/>' +
-        '      <path d="M14 28L6 62L14 96H62L70 62L62 28H14Z" fill="#041216" fill-opacity="0.92" stroke="#2de2b3" stroke-width="2"/>' +
+        '      <path d="M14 28L6 62L14 96H62L70 62L62 28H14Z" fill="#020a0d" fill-opacity="0.96" stroke="#134e4a" stroke-width="1.6"/>' +
         '      <circle cx="38" cy="62" r="24" fill="url(#stageOrbGrad)" class="lantern-prison-core"/>' +
         '      <path d="M18 28C10 50 10 74 18 96" stroke="#233a42" stroke-width="4" fill="none"/>' +
-        '      <path d="M58 28C66 50 66 74 58 96" stroke="#233a42" stroke-width="4" fill="none"/>' +
+        '      <g class="lantern-hinged-door">' +
+        '        <path d="M18 28H62L70 62L62 96H18Z" fill="#041216" fill-opacity="0.72" stroke="#2de2b3" stroke-width="2"/>' +
+        '        <path d="M38 28V96" stroke="#233a42" stroke-width="3.5" fill="none"/>' +
+        '        <path d="M58 28C66 50 66 74 58 96" stroke="#233a42" stroke-width="4" fill="none"/>' +
+        '      </g>' +
         '      <path d="M10 96H66L54 110H22L10 96Z" fill="#0f1d22" stroke="#2de2b3" stroke-width="1.8"/>' +
         '    </g></g>' +
         '  </svg>' +
@@ -847,23 +929,60 @@
       var shardsHtml = SHARD_CONFIGS.map(function (s) {
         return '<span class="shatter-shard" style="--tx:' + s.tx + ';--ty:' + s.ty + ';--rot:' + s.rot + ';--delay:' + s.delay + ';--size:' + s.size + 'px"></span>';
       }).join('');
+      var bloodHtml = BLOOD_DROP_CONFIGS.map(function (b) {
+        return '<span class="shatter-blood-drop" style="--bx:' + b.bx + ';--by:' + b.by + ';--dx:' + b.dx + ';--dy:' + b.dy + ';--rot:' + b.rot + ';--delay:' + b.delay + ';--bw:' + b.w + 'px;--bh:' + b.h + 'px"></span>';
+      }).join('');
+      var splatsHtml = BLOOD_SPLAT_CONFIGS.map(function (sp) {
+        return '<span class="shatter-blood-splat" style="left:' + sp.x + ';top:' + sp.y + ';--ssize:' + sp.size + 'px;--sdelay:' + sp.delay + ';--srot:' + sp.rot + '"></span>';
+      }).join('');
+      var dripsHtml = BLOOD_DRIP_CONFIGS.map(function (dr) {
+        return '<span class="shatter-blood-drip" style="left:' + dr.x + ';top:' + dr.y + ';--dh:' + dr.h + ';--dw:' + dr.w + ';--ddelay:' + dr.delay + '"></span>';
+      }).join('');
       return (
         '<div class="fx-layer fx-shatter-stage" aria-hidden="true">' +
+        '  <div class="shatter-crimson-vignette"></div>' +
         '  <div class="slash-fracture-line"></div>' +
+        '  <div class="slash-fracture-line counter"></div>' +
+        '  <div class="shatter-blood-pool"></div>' +
+        splatsHtml + dripsHtml +
         '  <svg class="fx-svg" viewBox="0 0 600 360">' +
-        '    <defs><linearGradient id="crimsonBlade" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#991b1b"/><stop offset="55%" stop-color="#ef4444"/><stop offset="100%" stop-color="#fee2e2"/></linearGradient></defs>' +
+        '    <defs><linearGradient id="crimsonBlade" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#7f1d1d"/><stop offset="55%" stop-color="#ef4444"/><stop offset="100%" stop-color="#fee2e2"/></linearGradient></defs>' +
         '    <path d="M35 315 Q260 60 565 40 Q365 135 125 320 Z" fill="url(#crimsonBlade)" class="scythe-arc"/>' +
         '    <line x1="55" y1="305" x2="545" y2="50" class="slash-core-line"/>' +
+        '    <path d="M40 42 Q310 135 562 315 Q340 215 110 48 Z" fill="url(#crimsonBlade)" class="scythe-arc counter"/>' +
+        '    <line x1="65" y1="54" x2="535" y2="306" class="slash-core-line counter"/>' +
         '  </svg>' +
-        '  <div class="shard-burst-origin">' + shardsHtml + '</div>' +
+        '  <div class="shard-burst-origin">' + shardsHtml + bloodHtml + '</div>' +
         '</div>'
       );
     }
     if (ritualId === 'iron_curse') {
       return (
         '<div class="fx-layer fx-curse-stage" aria-hidden="true">' +
-        '  <svg class="fx-svg" viewBox="0 0 600 360"><circle cx="300" cy="180" r="132" class="curse-ring outer"/><circle cx="300" cy="180" r="96" class="curse-ring inner"/></svg>' +
-        '  <div class="rust-shockwave"></div><div class="lp-drain-float">-100 LP &middot; DEMOTED</div>' +
+        '  <svg class="fx-svg" viewBox="0 0 600 360">' +
+        '    <circle cx="300" cy="180" r="136" class="curse-ring outer"/>' +
+        '    <circle cx="300" cy="180" r="98" class="curse-ring inner"/>' +
+        '    <g class="iron-crash-cracks">' +
+        '      <path d="M300 228 L232 252 L196 244"/><path d="M300 228 L368 252 L404 244"/>' +
+        '      <path d="M300 228 L260 288"/><path d="M300 228 L340 288"/>' +
+        '      <path d="M300 228 L210 210"/><path d="M300 228 L390 210"/>' +
+        '    </g>' +
+        '    <g class="falling-iron-lantern" transform="translate(268, 12)">' +
+        '      <line x1="32" y1="-40" x2="32" y2="6" stroke="#78350f" stroke-width="4" stroke-dasharray="5 3" class="falling-chain-stub"/>' +
+        '      <path d="M32 6L46 20L56 26H8L18 20L32 6Z" fill="#29150b" stroke="#c86d3b" stroke-width="2"/>' +
+        '      <path d="M10 26L4 56L10 86H54L60 56L54 26H10Z" fill="#180b06" fill-opacity="0.96" stroke="#c86d3b" stroke-width="2"/>' +
+        '      <circle cx="32" cy="56" r="16" fill="#ea580c" fill-opacity="0.72" class="falling-lantern-ember"/>' +
+        '      <path d="M14 26C8 46 8 66 14 86" stroke="#7c2d12" stroke-width="3.5" fill="none"/>' +
+        '      <path d="M50 26C56 46 56 66 50 86" stroke="#7c2d12" stroke-width="3.5" fill="none"/>' +
+        '      <path d="M6 86H58L48 98H16L6 86Z" fill="#29150b" stroke="#c86d3b" stroke-width="1.8"/>' +
+        '    </g>' +
+        '  </svg>' +
+        '  <div class="rust-shockwave"></div>' +
+        '  <div class="rust-shockwave secondary"></div>' +
+        '  <div class="lp-drain-brutal">' +
+        '    <span class="lp-drain-amount">-1000 LP</span>' +
+        '    <span class="lp-drain-sub">DEMOTED TO IRON IV &middot; 0 LP</span>' +
+        '  </div>' +
         '</div>'
       );
     }
@@ -898,9 +1017,29 @@
     }).join('');
     return (
       '<div class="fx-layer fx-mute-stage" aria-hidden="true">' +
+      '  <div class="mute-solitary-vignette"></div>' +
       '  <div class="ping-swarm">' + pingsHtml + '</div>' +
-      '  <div class="shackle-jaw left"><span class="jaw-bolt"></span><span class="jaw-bolt"></span></div>' +
-      '  <div class="shackle-jaw right"><span class="jaw-bolt"></span><span class="jaw-bolt"></span></div>' +
+      '  <div class="mute-prison-bars">' +
+      '    <span class="prison-bar b1"></span><span class="prison-bar b2"></span><span class="prison-bar b3"></span>' +
+      '    <span class="prison-bar b4"></span><span class="prison-bar b5"></span><span class="prison-bar b6"></span>' +
+      '  </div>' +
+      '  <svg class="fx-svg" viewBox="0 0 600 360">' +
+      '    <g class="mute-cross-chains">' +
+      '      <line x1="-20" y1="30" x2="620" y2="330" class="mute-chain-core"/>' +
+      '      <line x1="-20" y1="30" x2="620" y2="330" class="mute-chain-links"/>' +
+      '      <line x1="620" y1="30" x2="-20" y2="330" class="mute-chain-core c2"/>' +
+      '      <line x1="620" y1="30" x2="-20" y2="330" class="mute-chain-links c2"/>' +
+      '    </g>' +
+      '    <g class="mute-heavy-padlock" transform="translate(264, 134)">' +
+      '      <path d="M16 32V20C16 9 23 2 36 2C49 2 56 9 56 20V32" fill="none" stroke="#94a3b8" stroke-width="8" stroke-linecap="round" class="padlock-shackle"/>' +
+      '      <rect x="6" y="30" width="60" height="48" rx="8" fill="#09131f" stroke="#38bdf8" stroke-width="3"/>' +
+      '      <circle cx="36" cy="50" r="6" fill="#38bdf8"/>' +
+      '      <polygon points="33,54 39,54 41,68 31,68" fill="#38bdf8"/>' +
+      '    </g>' +
+      '  </svg>' +
+      '  <div class="shackle-jaw left"><span class="jaw-bolt"></span><span class="jaw-bolt"></span><span class="jaw-bolt"></span></div>' +
+      '  <div class="shackle-jaw right"><span class="jaw-bolt"></span><span class="jaw-bolt"></span><span class="jaw-bolt"></span></div>' +
+      '  <div class="mute-lock-shockwave"></div>' +
       '  <div class="void-scanline"></div>' +
       '</div>'
     );
@@ -1034,6 +1173,7 @@
     this.overlay.style.setProperty('--ritual-accent', ritual.accent);
     this.overlay.setAttribute('aria-label', 'Soul harvest ritual: ' + ritual.name);
     this.syncDoubleCrown(!isRitual && Boolean(reap.viegoDouble));
+    this.syncBodyStageClasses();
     this.card.className = 'reap-stage-card' + (isRitual ? ' stage-impact-' + ritual.id : '') + (!isRitual && reap.viegoDouble ? ' viego-double-card' : '');
 
     var nameplateHtml = isRitual && ritual.id === 'shatter'
@@ -1044,7 +1184,7 @@
     if (isRitual && ritual.id === 'iron_curse') {
       stampHtml = '<div class="iron-stamp">' + (ns.getRitualIconSvg ? ns.getRitualIconSvg('iron_curse', 22) : '') + '<span>IRON IV</span></div>';
     } else if (isRitual && ritual.id === 'perma_mute') {
-      stampHtml = '<div class="mute-seal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>? PINGS REVOKED</span></div>';
+      stampHtml = '<div class="mute-seal"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>LOCKED UP &middot; SILENCED FOREVER</span></div>';
     } else if (isRitual && ritual.id === 'realm_of_death') {
       stampHtml = '<div class="realm-stamp">' + (ns.getRitualIconSvg ? ns.getRitualIconSvg('realm_of_death', 20) : '') + '<span>DEATH REALM</span></div>';
     }
@@ -1078,6 +1218,10 @@
         viegoBadge = '<div class="viego-callout"><span class="viego-callout-badge viego-ended">THE RUINED KING DEPARTS &mdash; 14/14 LIMIT REACHED</span></div>';
       }
 
+      var vaultNudgeHtml = reap.isFirstHarvest
+        ? '<div class="calm-vault-nudge"><button type="button" id="stage-vault-search-btn" class="calm-vault-nudge-link">Check if your own Riot ID has been reaped in the Vault &rarr;</button></div>'
+        : '';
+
       var kofiHtml = ns.KOFI && ns.KOFI.url
         ? '<div class="calm-tribute"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span>' + ns.escapeHtml(ns.KOFI.calmPrompt) + '</span><a href="' + ns.escapeHtml(ns.KOFI.url) + '" target="_blank" rel="noopener noreferrer" class="calm-tribute-link">' + ns.escapeHtml(ns.KOFI.calmCta) + '</a></div>'
         : '';
@@ -1092,15 +1236,20 @@
         '    <button type="button" id="stage-reap-another" class="btn-primary">' + CYCLE_ICON_SVG + '<span>Reap Another</span></button>' +
         '    <button type="button" id="stage-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
-        this.buildShareActionsHtml() + kofiHtml +
+        this.buildShareActionsHtml() + vaultNudgeHtml + kofiHtml +
         '</div>';
     }
+
+    var soulOrbHtml = isRitual && (ritual.id === 'shatter' || ritual.id === 'iron_curse' || ritual.id === 'perma_mute')
+      ? '<div class="soul-convert-orb orb-' + ritual.id + '" aria-hidden="true"></div>' +
+        (ritual.id === 'shatter' ? '<div class="soul-explode-ring" aria-hidden="true"></div>' : '')
+      : '';
 
     this.card.innerHTML =
       (isRitual ? '<div class="impact-flash flash-' + ritual.id + '" aria-hidden="true"></div>' + this.buildFxHtml(ritual.id) : '') +
       '<div class="reap-target-plate">' +
       '  <div class="plate-eyebrow">' + (ns.getRitualIconSvg ? ns.getRitualIconSvg(ritual.id, 20) : '') + '<span>' + ns.escapeHtml(isRitual ? ritual.name.toUpperCase() : (reap.verdict || ritual.verdict)) + '</span></div>' +
-      nameplateHtml + stampHtml + chuckleHtml +
+      nameplateHtml + soulOrbHtml + stampHtml + chuckleHtml +
       '</div>' +
       bottomHtml;
 
@@ -1115,6 +1264,13 @@
         });
       }
       if (returnBtn) returnBtn.addEventListener('click', function () { self.close(); });
+      var vaultSearchBtn = document.getElementById('stage-vault-search-btn');
+      if (vaultSearchBtn) {
+        vaultSearchBtn.addEventListener('click', function () {
+          self.close();
+          if (self.callbacks.onOpenVaultSearch) self.callbacks.onOpenVaultSearch();
+        });
+      }
     }
   };
 

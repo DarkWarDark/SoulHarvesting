@@ -167,31 +167,48 @@
     ],
     lanternCapture: [
       { kind: 'rattle', at: 0, count: 5 },
-      { kind: 'noise', at: 0.42, dur: 0.85, f0: 1800, f1: 240, q: 4.5, gain: 0.2 },
-      { kind: 'tone', type: 'triangle', f0: 440, f1: 110, dur: 0.8, gain: 0.13, at: 0.45 },
-      { kind: 'tone', type: 'sine', f0: 145, f1: 42, dur: 0.75, gain: 0.28, at: 1.25 },
-      { kind: 'chord', freqs: [329.63, 493.88, 659.25], types: ['sine'], bend: 0.99, dur: 1.15, gain: 0.06, at: 1.28, step: 0.04 },
+      { kind: 'tone', type: 'triangle', f0: 1950, f1: 1280, dur: 0.08, gain: 0.12, at: 0.28 },
+      { kind: 'tone', type: 'sawtooth', f0: 210, f1: 385, dur: 0.34, gain: 0.09, at: 0.31 },
+      { kind: 'noise', at: 0.31, dur: 0.34, f0: 900, f1: 2400, q: 6.5, gain: 0.14 },
+      { kind: 'noise', at: 0.52, dur: 0.92, f0: 280, f1: 1850, q: 3.8, gain: 0.2 },
+      { kind: 'tone', type: 'triangle', f0: 360, f1: 92, dur: 0.85, gain: 0.15, at: 0.58 },
+      { kind: 'tone', type: 'sine', f0: 175, f1: 34, dur: 0.85, gain: 0.36, at: 1.60 },
+      { kind: 'noise', at: 1.60, dur: 0.35, f0: 2600, f1: 420, q: 2.5, gain: 0.22 },
+      { kind: 'chord', freqs: [329.63, 466.16, 659.25], types: ['sine', 'triangle'], bend: 0.985, dur: 1.25, gains: [0.075, 0.06, 0.055], at: 1.62, step: 0.035 },
     ],
     shatter: [
-      { kind: 'rattle', at: 0, count: 2 },
-      { kind: 'noise', at: 0.22, dur: 0.34, f0: 4200, f1: 420, q: 2.2, gain: 0.26 },
-      { kind: 'tone', type: 'sawtooth', f0: 620, f1: 78, dur: 0.32, gain: 0.14, at: 0.22 },
-      { kind: 'tone', type: 'triangle', f0: 1380, f1: 480, dur: 0.2, gain: 0.09, at: 0.25 },
-      { kind: 'tone', type: 'sine', f0: 130, f1: 34, dur: 0.65, gain: 0.28, at: 0.45 },
-      { kind: 'chord', freqs: [1760, 2217, 2637, 3136, 1975, 2960], types: ['sine'], bend: 0.86, dur: 0.28, gain: 0.055, at: 0.48, step: 0.045 },
-      { kind: 'noise', at: 0.47, dur: 0.55, f0: 5000, f1: 900, q: 1.6, gain: 0.16 },
+      { kind: 'noise', at: 0, dur: 0.24, f0: 1200, f1: 5800, q: 2.4, gain: 0.14 },
+      { kind: 'tone', type: 'triangle', f0: 1680, f1: 640, dur: 0.18, gain: 0.09, at: 0.12 },
+      { kind: 'noise', at: 0.28, dur: 0.3, f0: 4800, f1: 380, q: 2.0, gain: 0.28 },
+      { kind: 'tone', type: 'sawtooth', f0: 780, f1: 68, dur: 0.3, gain: 0.18, at: 0.28 },
+      { kind: 'noise', at: 0.42, dur: 0.36, f0: 5400, f1: 280, q: 1.8, gain: 0.3 },
+      { kind: 'tone', type: 'sawtooth', f0: 640, f1: 54, dur: 0.38, gain: 0.16, at: 0.42 },
+      { kind: 'tone', type: 'sine', f0: 150, f1: 30, dur: 0.72, gain: 0.36, at: 0.42 },
+      { kind: 'chord', freqs: [1975, 2489, 2960, 3520, 4186, 2217], types: ['sine'], bend: 0.84, dur: 0.32, gain: 0.065, at: 0.45, step: 0.038 },
+      { kind: 'noise', at: 0.46, dur: 0.65, f0: 1800, f1: 260, q: 1.4, gain: 0.22 },
     ],
     ironCurse: [
-      { kind: 'rattle', at: 0, count: 3 },
-      { kind: 'tone', type: 'triangle', f0: 246.94, f1: 244, dur: 0.7, gain: 0.13, at: 0.35 },
-      { kind: 'tone', type: 'triangle', f0: 174.61, f1: 170, dur: 0.95, gain: 0.16, at: 0.7 },
-      { kind: 'tone', type: 'sine', f0: 110, f1: 38, dur: 0.9, gain: 0.3, at: 1.05 },
+      { kind: 'rattle', at: 0, count: 2 },
+      { kind: 'tone', type: 'triangle', f0: 1680, f1: 920, dur: 0.14, gain: 0.12, at: 0.12 },
+      { kind: 'tone', type: 'sine', f0: 580, f1: 140, dur: 0.46, gain: 0.16, at: 0.22 },
+      { kind: 'tone', type: 'triangle', f0: 420, f1: 110, dur: 0.44, gain: 0.1, at: 0.24 },
+      { kind: 'tone', type: 'sine', f0: 140, f1: 28, dur: 0.85, gain: 0.38, at: 0.68 },
+      { kind: 'noise', at: 0.68, dur: 0.45, f0: 2400, f1: 180, q: 1.6, gain: 0.28 },
+      { kind: 'chord', freqs: [164.81, 233.08, 311.13], types: ['triangle', 'sawtooth'], bend: 0.94, dur: 0.75, gains: [0.1, 0.08, 0.06], at: 0.69, step: 0.015 },
+      { kind: 'tone', type: 'sine', f0: 110, f1: 34, dur: 0.65, gain: 0.32, at: 0.95 },
+      { kind: 'tone', type: 'sawtooth', f0: 82, f1: 55, dur: 0.7, gain: 0.1, at: 0.95 },
     ],
     permaMute: [
-      { kind: 'rattle', at: 0, count: 4 },
-      { kind: 'tone', type: 'sawtooth', f0: 980, f1: 140, dur: 0.24, gain: 0.12, at: 0.45 },
-      { kind: 'tone', type: 'sine', f0: 120, f1: 36, dur: 0.65, gain: 0.3, at: 0.62 },
-      { kind: 'noise', at: 0.62, dur: 0.25, f0: 1200, f1: 160, q: 5, gain: 0.14 },
+      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1046.5, dur: 0.08, gain: 0.09, at: 0.04 },
+      { kind: 'tone', type: 'sine', f0: 1318.5, f1: 1318.5, dur: 0.08, gain: 0.09, at: 0.14 },
+      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1046.5, dur: 0.08, gain: 0.09, at: 0.24 },
+      { kind: 'rattle', at: 0.34, count: 4 },
+      { kind: 'noise', at: 0.38, dur: 0.22, f0: 2200, f1: 680, q: 3.5, gain: 0.18 },
+      { kind: 'tone', type: 'sawtooth', f0: 980, f1: 110, dur: 0.26, gain: 0.16, at: 0.48 },
+      { kind: 'tone', type: 'sine', f0: 150, f1: 32, dur: 0.7, gain: 0.36, at: 0.70 },
+      { kind: 'noise', at: 0.70, dur: 0.28, f0: 1600, f1: 180, q: 4.5, gain: 0.22 },
+      { kind: 'tone', type: 'triangle', f0: 2200, f1: 1400, dur: 0.09, gain: 0.14, at: 0.72 },
+      { kind: 'tone', type: 'sine', f0: 98, f1: 49, dur: 0.85, gain: 0.18, at: 0.82 },
     ],
     kalistaFatesCall: [
       { kind: 'tone', type: 'sawtooth', f0: 1480, f1: 420, dur: 0.24, gain: 0.08, at: 0 },
@@ -662,10 +679,11 @@
     var base = startOffset || 0;
     var steps = count || 4;
     for (var i = 0; i < steps; i++) {
-      var at = base + i * 0.075;
-      var f = 950 + i * 160 + Math.random() * 140;
-      this.playTone(ctx, { freqStart: f, freqEnd: f * 0.78, type: 'triangle', startOffset: at, duration: 0.14, gain: 0.08 });
-      this.playTone(ctx, { freqStart: f * 1.47, freqEnd: f * 1.12, type: 'sine', startOffset: at, duration: 0.1, gain: 0.05 });
+      var at = base + i * 0.068;
+      var f = 820 + i * 145 + Math.random() * 180;
+      this.playTone(ctx, { freqStart: f, freqEnd: f * 0.72, type: 'triangle', startOffset: at, duration: 0.15, gain: 0.11 });
+      this.playTone(ctx, { freqStart: f * 1.63, freqEnd: f * 1.24, type: 'sawtooth', startOffset: at, duration: 0.09, gain: 0.045 });
+      this.playNoiseSweep({ startOffset: at, duration: 0.075, filterStart: 2400, filterEnd: 900, q: 4.2, gain: 0.09 });
     }
   };
 

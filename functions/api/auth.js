@@ -12,6 +12,7 @@ import {
     enforceWriteGuards,
     normalizeAchievements,
     normalizeUserStats,
+    isTrustedBotRequest,
     computeAchievementBonuses,
 } from './_shared.js';
 
@@ -175,6 +176,13 @@ export async function getAuthenticatedUserRecord(request, kv) {
             // Fall back to attached record
         }
         return internalUser;
+    }
+
+    if (isTrustedBotRequest(request, kv)) {
+        const discordId = String(request.headers.get('X-Discord-User-Id') || '').trim();
+        if (discordId) {
+            return findUserRecordByDiscordId(kv._env, kv, discordId);
+        }
     }
 
     const token = parseCookies(request)[SESSION_COOKIE_NAME];

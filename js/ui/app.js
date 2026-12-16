@@ -55,6 +55,9 @@
     var soulStore = new ns.SoulStoreService();
     var shield = new ns.SoulShieldRegistry(ns.SOUL_SHIELD, soulStore);
     var mistCanvas = new ns.MistCanvasController(document.getElementById('mist-canvas'));
+    ns.onOverlayStateChange = function () {
+      mistCanvas.resume();
+    };
     var profile;
     var lantern = new ns.LanternController({
       onEasterEgg: function () {
@@ -178,6 +181,20 @@
       ns.utils.storage.set(LOCAL_SOULS_KEY, String(localSoulCount));
     }
 
+    function isFirstVisitZeroSouls() {
+      var achSouls = profile && profile.getAchievementState ? Number(profile.getAchievementState().lifetimeSouls) || 0 : 0;
+      return localSoulCount === 0 && achSouls === 0;
+    }
+
+    function syncSampleNudge() {
+      if (!sampleNameBtn) return;
+      var zero = isFirstVisitZeroSouls();
+      sampleNameBtn.classList.toggle('is-first-visit-nudge', zero);
+      sampleNameBtn.title = zero
+        ? 'No Riot ID handy? Summon a random tilted target'
+        : 'Fill a sample Riot ID';
+    }
+
     function syncLantern() {
       var ritual = getSelectedRitual();
       var fiddleActive = Boolean(fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive());
@@ -199,6 +216,7 @@
         viegoActive: viegoActive,
         isReaping: state.isReaping,
       });
+      syncSampleNudge();
     }
 
     reapStage = new ns.ReapStageController({
@@ -214,6 +232,10 @@
         syncOffensePillSelection();
         syncLantern();
         setTimeout(function () { if (summonerInput) summonerInput.focus(); }, 60);
+      },
+      onOpenVaultSearch: function () {
+        state.isReaping = false;
+        if (vault) vault.open('ward');
       },
       onShieldExpired: function (shieldData) {
         if (!shieldData || !shieldData.status || !shieldData.status.record) return;
@@ -579,6 +601,7 @@
           var wasUnderViego = Boolean(!isViegoTrigger && (attempt.viegoActive || isViegoEnded || isViegoDouble));
           var bonusSouls = Number(attempt.bonusSouls) || (isKarthus ? 3 : isViegoDouble ? 2 : 1);
           var effectiveRitualId = isKarthus ? 'karthus_requiem' : isViegoTrigger ? 'viego_domination' : ritualObj.id;
+          var isFirstHarvestReceipt = isFirstVisitZeroSouls();
 
           if (shield.getStoreMode() !== 'remote') {
             var viegoCount =
@@ -658,6 +681,7 @@
             viegoEnded: isViegoEnded,
             ironCladReceipt: ironCladReceipt,
             fiddleTerrified: fiddleTerrified,
+            isFirstHarvest: isFirstHarvestReceipt,
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,

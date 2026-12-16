@@ -262,6 +262,15 @@
     }
   }
 
+  function syncModalOpenBodyClass() {
+    if (typeof document === 'undefined' || !document.body || !document.body.classList) return;
+    var hasOpen = typeof document.querySelector === 'function' && Boolean(document.querySelector('.modal-backdrop:not(.hidden)'));
+    document.body.classList.toggle('modal-open', hasOpen);
+    if (!hasOpen && typeof ns.onOverlayStateChange === 'function') {
+      ns.onOverlayStateChange();
+    }
+  }
+
   /** Shared modal/drawer lifecycle: backdrop click, close button, focus save/restore. */
   function bindModal(opts) {
     var backdrop = opts && opts.backdrop;
@@ -279,6 +288,7 @@
         lastFocused = document.activeElement;
       }
       backdrop.classList.remove('hidden');
+      syncModalOpenBodyClass();
       if (focusTimerId) {
         clearTimeout(focusTimerId);
         focusTimerId = null;
@@ -301,6 +311,7 @@
       }
       var wasOpen = isOpen();
       backdrop.classList.add('hidden');
+      syncModalOpenBodyClass();
       if (typeof opts.onClose === 'function') opts.onClose();
       if (wasOpen && lastFocused && typeof lastFocused.focus === 'function' && document.contains(lastFocused)) {
         try {

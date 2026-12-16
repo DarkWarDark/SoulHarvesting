@@ -29,6 +29,7 @@
     this.viegoPresenceImg = document.getElementById('viego-presence-img');
     this.viegoPresenceSigil = document.getElementById('viego-presence-sigil');
     this.mordePresenceImg = document.getElementById('morde-presence-img');
+    this.threshPresenceImg = document.getElementById('thresh-presence-img');
     this.kindredGazeImg = document.getElementById('kindred-gaze-img');
     this.kindredGazeBloom = document.getElementById('kindred-gaze-bloom');
     this.blackMistSurgeBanner = document.getElementById('black-mist-surge-banner');
@@ -103,6 +104,8 @@
     if (mordeActive) {
       hydrateLazyImg(this.mordePresenceImg);
       if (this.kindredGazeActive) this.clearKindredGaze();
+    } else if (!this.isViegoModeActive() && !this.kindredGazeActive && !(document.body && document.body.classList.contains('fiddle-ambush-active'))) {
+      hydrateLazyImg(this.threshPresenceImg);
     }
     if (document.body) document.body.classList.toggle('morde-event-active', mordeActive);
     if (this.blackMistSurgeBanner) {
@@ -284,6 +287,9 @@
     if (!this.kindredGazeActive) return;
     this.kindredGazeActive = false;
     if (document.body) document.body.classList.remove('kindred-gaze-active');
+    if (!this.isMordeEventActive() && !this.isViegoModeActive() && !(document.body && document.body.classList.contains('fiddle-ambush-active'))) {
+      hydrateLazyImg(this.threshPresenceImg);
+    }
     this.onSyncLantern();
   };
 

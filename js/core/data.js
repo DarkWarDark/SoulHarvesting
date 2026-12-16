@@ -249,6 +249,19 @@
     'TaxingYourCannon #KR',
     'FfAt15Enjoyer #NA1',
     'PingMissingOnly #EUNE',
+    'NoFlashNoGank #EUW',
+    'YuumiTopMain #NA1',
+    'JungleDiff420 #EUW',
+    'FlashInPlace #KR',
+    'SoloBaronAt20 #NA1',
+    'FirstTimeAzir #EUNE',
+    'SupportTookKill #OCE',
+    'PermaSplitGaren #EUW',
+    'SmiteCanonMinion #KR',
+    'BackseatCoach #NA1',
+    '0CS10Deaths #BR1',
+    'WardlessInRiver #LAN',
+    'TypingNotPlaying #EUW',
   ];
 
   ns.SOUL_SHIELD = {
