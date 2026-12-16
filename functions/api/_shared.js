@@ -259,34 +259,6 @@ export async function enforceWriteGuards(request, kv, endpointName, maxPerHour =
     return null;
 }
 
-  const ip = getClientIp(request) || 'anon';
-  const now = Date.now();
-  const hourBucket = Math.floor(now / HOUR_MS);
-  const resetAt = (hourBucket + 1) * HOUR_MS;
-  const rlKey = `rl:${endpointName}:${hourBucket}:${ip}`;
-
-  try {
-    const raw = await kv.get(rlKey);
-    const used = Math.max(0, parseInt(raw || '0', 10) || 0);
-    if (used >= maxPerHour) {
-      return jsonResponse(
-        {
-          error: 'rate_limited',
-          limit: maxPerHour,
-          resetAt,
-          retryAfterMs: Math.max(1000, resetAt - now),
-        },
-        429
-      );
-    }
-    await kv.put(rlKey, String(used + 1), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
-  } catch (_err) {
-    // Fail open on transient KV read hiccups
-  }
-
-  return null;
-}
-
 export function getHarvestDayKey(nowMs, resetHourUtc = RESET_HOUR_UTC) {
   const shifted = new Date(nowMs - resetHourUtc * HOUR_MS);
   const y = shifted.getUTCFullYear();
