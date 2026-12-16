@@ -151,6 +151,9 @@
     var brightTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.52 : 0.72);
     var wispTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.34 : 0.45);
     var darkGlass = mixWithDark(accent, viegoActive ? 0.94 : 0.88);
+    var colorKey = accent + '|' + (viegoActive ? 1 : 0);
+    var colorChanged = this.lastColorKey !== colorKey;
+    this.lastColorKey = colorKey;
 
     if (this.wrap) {
       this.wrap.style.setProperty('--lantern-accent', accent);
@@ -163,15 +166,17 @@
       this.svg.setAttribute('aria-label', 'Shadow Isles Soul Lantern holding ' + soulCount + ' harvested souls');
     }
 
-    var stops = [this.coreStopMid, this.coreStopOuter, this.edgeStopTop, this.edgeStopBottom];
-    for (var i = 0; i < stops.length; i++) if (stops[i]) stops[i].setAttribute('stop-color', accent);
-    if (this.coreStopInner) this.coreStopInner.setAttribute('stop-color', brightTint);
-    if (this.innerOrb) this.innerOrb.setAttribute('fill', brightTint);
+      if (colorChanged) {
+          var stops = [this.coreStopMid, this.coreStopOuter, this.edgeStopTop, this.edgeStopBottom];
+          for (var i = 0; i < stops.length; i++) if (stops[i]) stops[i].setAttribute('stop-color', accent);
+          if (this.coreStopInner) this.coreStopInner.setAttribute('stop-color', brightTint);
+          if (this.innerOrb) this.innerOrb.setAttribute('fill', brightTint);
 
-    var strokes = [this.chainAccent, this.crownLine, this.glass, this.ribGlow, this.bottomSpike];
-    for (var j = 0; j < strokes.length; j++) if (strokes[j]) strokes[j].setAttribute('stroke', accent);
-    if (this.glass) this.glass.setAttribute('fill', darkGlass);
-    if (this.gem) this.gem.setAttribute('fill', accent);
+          var strokes = [this.chainAccent, this.crownLine, this.glass, this.ribGlow, this.bottomSpike];
+          for (var j = 0; j < strokes.length; j++) if (strokes[j]) strokes[j].setAttribute('stroke', accent);
+          if (this.glass) this.glass.setAttribute('fill', darkGlass);
+          if (this.gem) this.gem.setAttribute('fill', accent);
+      }
 
       if (this.counterText) {
           // Build the nodes once, then only change their text afterwards

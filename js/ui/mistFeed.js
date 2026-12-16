@@ -115,9 +115,16 @@
   MistFeedController.prototype.startPolling = function () {
     var self = this;
     if (this.pollId) clearInterval(this.pollId);
-    this.pollId = setInterval(function () {
-      if (!self.collapsed && !document.hidden) self.refresh();
-    }, 50000);
+      this.lastActivity = Date.now();
+      var bump = function() { self.lastActivity = Date.now(); };
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(e) {
+          window.addEventListener(e, bump, { passive: true });
+      });
+      this.pollId = setInterval(function() {
+          if (self.collapsed || document.hidden) return;
+          if (Date.now() - self.lastActivity > 5 * 60 * 1000) return; // idle: stop polling
+          self.refresh();
+      }, 120000);
   };
 
   ns.MistFeedController = MistFeedController;

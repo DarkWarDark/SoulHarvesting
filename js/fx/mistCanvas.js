@@ -1,7 +1,7 @@
 (function (ns) {
   'use strict';
 
-  var MAX_AMBIENT_DESKTOP = 44;
+  var MAX_AMBIENT_DESKTOP = 28;
   var MAX_AMBIENT_LOW = 26;
   var MAX_AMBIENT_REDUCED = 14;
   var MAX_BURST_PARTICLES = 96;
@@ -287,10 +287,14 @@
     } else if (ritualId === 'viego_domination') {
       var self = this;
       this.emitViegoWave(0);
-      [360, 740, 1120].forEach(function (delay, idx) {
-        var tid = setTimeout(function () { self.emitViegoWave(idx + 1); }, delay);
-        self.pendingTimers.push(tid);
-      });
+        [360, 740, 1120].forEach(function(delay, idx) {
+            var tid = setTimeout(function() {
+                var at = self.pendingTimers.indexOf(tid);
+                if (at >= 0) self.pendingTimers.splice(at, 1);
+                self.emitViegoWave(idx + 1);
+            }, delay);
+            self.pendingTimers.push(tid);
+        });
     } else if (ritualId === 'viego_explosion') {
       var jetCount = 12;
       var jetAngles = [];
@@ -518,15 +522,6 @@
 
     document.addEventListener('visibilitychange', this._onVisibilityChange);
     if (!document.hidden && !this.isOverlayPausingAmbient()) this.animId = requestAnimationFrame(draw);
-  };
-
-  MistCanvasController.prototype.destroy = function () {
-    if (this.animId) cancelAnimationFrame(this.animId);
-    this.animId = null;
-    for (var i = 0; i < this.pendingTimers.length; i++) clearTimeout(this.pendingTimers[i]);
-    this.pendingTimers = [];
-    if (this._onResize) window.removeEventListener('resize', this._onResize);
-    if (this._onVisibilityChange) document.removeEventListener('visibilitychange', this._onVisibilityChange);
   };
 
   ns.MistCanvasController = MistCanvasController;

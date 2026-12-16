@@ -740,7 +740,7 @@
       this.renderAuthBanner() +
       '  <div class="discord-oauth-block">' + ctaHtml + '</div>' +
       '  <ul class="profile-perks">' +
-      '    <li><strong>Achievements &amp; Bonuses:</strong> Earn permanent perks like +0.1% rare encounter chance, 55m Soul Shields, and a 15/hr reap cap.</li>' +
+      '    <li><strong>Achievements &amp; Bonuses:</strong> Increase your hourly reap count, more champion encounter chances and other hidden bonuses.</li>'  +
       '    <li><strong>Shadow Isles Compendium:</strong> Unlock champion dossiers as you witness rare Kalista and Karthus encounters.</li>' +
       '    <li><strong>Zero Passwords:</strong> Uses Discord <code>identify</code> scope only &mdash; no email, no servers, and no passwords to forget.</li>' +
       '  </ul>' +
@@ -793,11 +793,12 @@
     var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
     var progress = this.getCompendiumProgress();
 
-    if (this.compendiumSubtitle) {
-      this.compendiumSubtitle.textContent = p
-        ? progress.unlocked + ' of ' + progress.total + ' Shadow Isles champions discovered'
-        : 'Sign in with Discord to track and unlock champion dossiers';
-    }
+      if (this.compendiumSubtitle) {
+          this.compendiumSubtitle.textContent = p
+              ? progress.unlocked + ' of ' + progress.total + ' Shadow Isles champions discovered'
+              : '';
+          this.compendiumSubtitle.classList.toggle('hidden', !p);
+      }
 
     var guestBanner = p
       ? ''
