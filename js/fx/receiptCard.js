@@ -148,7 +148,7 @@
       verdictText: String(d.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase(),
       calmQuote: d.calmQuote || ritual.calmQuote || '',
       timestamp: d.timestamp,
-      siteLabel: String(ns.SITE_URL || 'soulharvesting.pages.dev').replace(/^https?:\/\//, ''),
+      siteLabel: String(ns.SITE_URL || 'soulharvester.org').replace(/^https?:\/\//, ''),
     };
   }
 

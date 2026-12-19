@@ -160,7 +160,7 @@
     if (ns.utils && ns.utils.canUseRemoteHttp()) {
       return window.location.origin + window.location.pathname;
     }
-    return String(ns.SITE_URL || 'https://soulharvesting.pages.dev').replace(/\/+$/, '') + '/';
+    return String(ns.SITE_URL || 'https://soulharvester.org').replace(/\/+$/, '') + '/';
   }
 
   function buildReapLink(opts) {

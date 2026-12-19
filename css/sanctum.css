@@ -1410,6 +1410,26 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
   color: var(--text-muted);
 }
 
+.sanctum-footer-links {
+  margin-top: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.sanctum-footer-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.sanctum-footer-links a:hover,
+.sanctum-footer-links a:focus-visible {
+  color: var(--accent-mint, #2de2b3);
+  text-decoration: underline;
+}
+
 /* Sanctum Keyframes */
 @keyframes lanternFloat {
   0%, 100% { transform: translateY(0); }

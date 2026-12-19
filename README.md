@@ -1,6 +1,6 @@
 # Soul Harvester — Shadow Isles Tilt Sanctum
-https://soulharvesting.pages.dev/
-A pure static HTML, CSS, and JavaScript web app (`soulharvesting.pages.dev`) with zero Python or build-step dependencies, ready for **Cloudflare Pages**.
+https://soulharvester.org/
+A pure static HTML, CSS, and JavaScript web app (`soulharvester.org`) with zero Python or build-step dependencies, ready for **Cloudflare Pages**.
 
 ## Project Structure
 

@@ -7,7 +7,8 @@ import { onRequestPost as reapsPost } from '../reaps.js';
 import { attachInternalAuthUser, findUserRecordByDiscordId } from '../auth.js';
 import { RESET_HOUR_UTC, getHarvestDayKey, getKv } from '../_shared.js';
 
-const DEFAULT_SITE_URL = 'https://soulharvesting.pages.dev';
+const DEFAULT_SITE_URL = 'https://soulharvester.org';
+const PUBLIC_SITE_HOST = 'soulharvester.org';
 
 const RITUAL_META = {
     lantern: { label: 'Banish to Lantern', color: 0x2de2b3 },
@@ -83,7 +84,7 @@ function makeInternalReq(origin, path, method, discordUserId, bodyObj, linkedUse
     return linkedUser ? attachInternalAuthUser(req, linkedUser) : req;
 }
 
-async function handleReap(env, origin, interaction, options = []) {
+async function handleReap(env, internalOrigin, interaction, options = []) {
     const getOpt = (name) => options.find((o) => o.name === name)?.value;
     const cleanTarget = String(getOpt('target') || '').trim();
 
@@ -99,11 +100,11 @@ async function handleReap(env, origin, interaction, options = []) {
     const kv = getKv(env);
     const linkedUser = await findUserRecordByDiscordId(env, kv, discordUserId);
     const wardenName = getWardenName(interaction, linkedUser);
-    const bountyUrl = buildBountyUrl(origin, { target: cleanTarget, region, ritual, crime });
+    const bountyUrl = buildBountyUrl(DEFAULT_SITE_URL, { target: cleanTarget, region, ritual, crime });
 
     try {
         const putReq = makeInternalReq(
-            origin,
+            internalOrigin,
             '/api/souls',
             'PUT',
             discordUserId,
@@ -151,7 +152,7 @@ async function handleReap(env, origin, interaction, options = []) {
                             { name: 'Region', value: (record.region || region).toUpperCase(), inline: true },
                             { name: 'Last Ritual', value: RITUAL_META[record.lastRitual]?.label || record.lastRitual || 'Lantern', inline: true },
                         ],
-                        footer: { text: 'soulharvesting.pages.dev • Soul Shield Active' },
+                        footer: { text: `${PUBLIC_SITE_HOST} • Soul Shield Active` },
                     }],
                 },
             });
@@ -166,7 +167,7 @@ async function handleReap(env, origin, interaction, options = []) {
                         url: bountyUrl,
                         color: 0xf8fafc,
                         description: '**Kindred** intervened at the last second—the harvest was denied (+0 souls).',
-                        footer: { text: `Harvester: ${wardenName} • soulharvesting.pages.dev` },
+                        footer: { text: `Harvester: ${wardenName} • ${PUBLIC_SITE_HOST}` },
                     }],
                 },
             });
@@ -174,7 +175,7 @@ async function handleReap(env, origin, interaction, options = []) {
 
         if (data.kalistaSaved) {
             await feedPost({
-                request: makeInternalReq(origin, '/api/feed', 'POST', discordUserId, {
+                request: makeInternalReq(internalOrigin, '/api/feed', 'POST', discordUserId, {
                     region,
                     ritualId: 'kalista_save',
                     crime,
@@ -190,7 +191,7 @@ async function handleReap(env, origin, interaction, options = []) {
                         url: bountyUrl,
                         color: 0x2dd4bf,
                         description: '**Kalista** bound this soul with a **12-hour Oathsworn Ward** (0 hourly charges spent).',
-                        footer: { text: `Harvester: ${wardenName} • soulharvesting.pages.dev` },
+                        footer: { text: `Harvester: ${wardenName} • ${PUBLIC_SITE_HOST}` },
                     }],
                 },
             });
@@ -214,12 +215,12 @@ async function handleReap(env, origin, interaction, options = []) {
                     : ritual;
 
         await Promise.allSettled([
-            dailyPost({ request: makeInternalReq(origin, '/api/daily', 'POST', discordUserId, { amount: bonusSouls }), env }),
-            boardPost({ request: makeInternalReq(origin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }, linkedUser), env }),
-            feedPost({ request: makeInternalReq(origin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
+            dailyPost({ request: makeInternalReq(internalOrigin, '/api/daily', 'POST', discordUserId, { amount: bonusSouls }), env }),
+            boardPost({ request: makeInternalReq(internalOrigin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }, linkedUser), env }),
+            feedPost({ request: makeInternalReq(internalOrigin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
             reapsPost({
                 request: makeInternalReq(
-                    origin,
+                    internalOrigin,
                     '/api/reaps',
                     'POST',
                     discordUserId,
@@ -262,8 +263,8 @@ async function handleReap(env, origin, interaction, options = []) {
         }
 
         const footerText = linkedUser
-            ? `Sanctum Account Linked (${linkedUser.username}) • soulharvesting.pages.dev`
-            : 'Guest Mode • Log in on soulharvesting.pages.dev to use your bonuses';
+            ? `Sanctum Account Linked (${linkedUser.username}) • ${PUBLIC_SITE_HOST}`
+            : `Guest Mode • Log in on ${PUBLIC_SITE_HOST} to use your bonuses`;
 
         return json({
             type: 4,
@@ -283,7 +284,7 @@ async function handleReap(env, origin, interaction, options = []) {
     }
 }
 
-async function handleDaily(env, origin) {
+async function handleDaily(env) {
     try {
         const [dailyRes, boardRes] = await Promise.all([dailyGet({ env }), boardGet({ env })]);
         const daily = dailyRes.ok ? await dailyRes.json() : {};
@@ -308,14 +309,14 @@ async function handleDaily(env, origin) {
             data: {
                 embeds: [{
                     title: 'Soul Harvest — Daily Board',
-                    url: origin,
+                    url: DEFAULT_SITE_URL,
                     color: 0x2de2b3,
                     description: `**${totalToday}** souls sealed since the \`${resetLabel}\` reset.`,
                     fields: [
                         { name: 'Top Harvesters', value: topHarvesters, inline: true },
                         { name: 'Most Wanted Sins', value: topSins, inline: true },
                     ],
-                    footer: { text: `soulharvesting.pages.dev • ${dayKey}` },
+                    footer: { text: `${PUBLIC_SITE_HOST} • ${dayKey}` },
                 }],
             },
         });
@@ -324,14 +325,14 @@ async function handleDaily(env, origin) {
     }
 }
 
-async function handleVault(env, origin, targetInput) {
+async function handleVault(env, internalOrigin, targetInput) {
     const clean = (targetInput || '').trim();
     if (!clean.includes('#')) {
         return json({ type: 4, data: { flags: 64, content: 'Enter a valid Riot ID like `Yasuo#010`.' } });
     }
 
     try {
-        const req = new Request(`${origin}/api/souls?q=${encodeURIComponent(clean)}`);
+        const req = new Request(`${internalOrigin}/api/souls?q=${encodeURIComponent(clean)}`);
         const res = await handleSoulGet(req, env, null);
         const data = res.ok ? await res.json() : {};
         const record = data.record || null;
@@ -342,10 +343,10 @@ async function handleVault(env, origin, targetInput) {
                 data: {
                     embeds: [{
                         title: `Vault Dossier: ${clean}`,
-                        url: origin,
+                        url: DEFAULT_SITE_URL,
                         color: 0x2de2b3,
                         description: 'This soul has **never been harvested**... yet.',
-                        footer: { text: 'soulharvesting.pages.dev' },
+                        footer: { text: PUBLIC_SITE_HOST },
                     }],
                 },
             });
@@ -361,14 +362,14 @@ async function handleVault(env, origin, targetInput) {
             data: {
                 embeds: [{
                     title: `Vault Dossier: ${record.riotId || clean}`,
-                    url: origin,
+                    url: DEFAULT_SITE_URL,
                     color: mins > 0 ? 0x6366f1 : 0x2de2b3,
                     fields: [
                         { name: 'Status', value: shieldText, inline: true },
                         { name: 'Region', value: (record.region || 'N/A').toUpperCase(), inline: true },
                         { name: 'Last Ritual', value: RITUAL_META[record.lastRitual]?.label || record.lastRitual || 'Lantern', inline: true },
                     ],
-                    footer: { text: 'soulharvesting.pages.dev' },
+                    footer: { text: PUBLIC_SITE_HOST },
                 }],
             },
         });
@@ -387,11 +388,11 @@ export async function onRequestPost(context) {
     if (interaction.type === 1) return json({ type: 1 });
 
     if (interaction.type === 2) {
-        const origin = new URL(request.url).origin || DEFAULT_SITE_URL;
+        const internalOrigin = new URL(request.url).origin || DEFAULT_SITE_URL;
         const { name, options } = interaction.data;
-        if (name === 'reap') return handleReap(env, origin, interaction, options);
-        if (name === 'daily') return handleDaily(env, origin);
-        if (name === 'vault') return handleVault(env, origin, options?.find((o) => o.name === 'target')?.value || '');
+        if (name === 'reap') return handleReap(env, internalOrigin, interaction, options);
+        if (name === 'daily') return handleDaily(env);
+        if (name === 'vault') return handleVault(env, internalOrigin, options?.find((o) => o.name === 'target')?.value || '');
     }
 
     return json({ type: 4, data: { content: 'Unknown command.' } });

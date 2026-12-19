@@ -665,7 +665,7 @@
         ' and ' +
         receiptSuffix +
         ' (+0 Souls, hourly quota still spent) \u2014 ' +
-        (ns.SITE_URL || 'https://soulharvesting.pages.dev'),
+        (ns.SITE_URL || 'https://soulharvester.org'),
     };
 
     var shareHtml = this.buildShareActionsHtml();
@@ -803,7 +803,7 @@
           tilt: data.tilt || (ns.getTiltMeta ? ns.getTiltMeta(data.tiltLevel || 5) : { level: 5, label: 'Tilted', tier: 'mid' }),
           region: rec.region || null,
           timestamp: rec.protectedAt || Date.now(),
-          receiptText: 'Kalista intervened with Fate\u2019s Call and saved ' + rec.riotId + kalTag + ' (12h Oathsworn Ward) \u2014 ' + (ns.SITE_URL || 'https://soulharvesting.pages.dev'),
+          receiptText: 'Kalista intervened with Fate\u2019s Call and saved ' + rec.riotId + kalTag + ' (12h Oathsworn Ward) \u2014 ' + (ns.SITE_URL || 'https://soulharvester.org'),
         };
         kalistaShareHtml = this.buildShareActionsHtml();
       } else {
