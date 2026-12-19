@@ -747,7 +747,12 @@
 
   ProfileController.prototype.renderSignedInView = function () {
     var p = this.profile;
-    var totalHarvestedSouls = countHarvestedSouls(this.history.outgoing);
+    var historySouls = countHarvestedSouls(this.history.outgoing);
+    var statLifetimeSouls =
+      p.stats && typeof p.stats.lifetimeSouls === 'number' && Number.isFinite(p.stats.lifetimeSouls)
+        ? Math.max(0, Math.floor(p.stats.lifetimeSouls))
+        : 0;
+    var totalHarvestedSouls = Math.max(statLifetimeSouls, historySouls);
     var rank = ns.getReaperRank ? ns.getReaperRank(totalHarvestedSouls) : { title: 'Soul Reaper', tier: 'warden' };
     var incomingCount = p.boundKey ? this.history.incoming.length : 0;
 
