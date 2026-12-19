@@ -689,13 +689,11 @@
       '  <p class="kindred-quota-note"><strong>+0 Souls</strong> harvested &middot; Your hourly harvest quota was still spent (+1).</p>' +
       '  <div class="calm-actions">' +
       '    <button type="button" id="kindred-reap-another" class="btn-primary">' + CYCLE_ICON_SVG + '<span>Reap Another</span></button>' +
-      '    <button type="button" id="kindred-return-btn" class="btn-ghost">Return to Sanctum</button>' +
       '  </div>' +
       shareHtml +
       '</div>';
 
     var anotherBtn = document.getElementById('kindred-reap-another');
-    var returnBtn = document.getElementById('kindred-return-btn');
     if (anotherBtn) {
       anotherBtn.focus();
       anotherBtn.addEventListener('click', function () {
@@ -703,7 +701,6 @@
         if (self.callbacks.onReapAnother) self.callbacks.onReapAnother();
       });
     }
-    if (returnBtn) returnBtn.addEventListener('click', function () { self.close(); });
     this.bindShareButtons();
   };
 
@@ -828,7 +825,6 @@
         '  </p>' +
         '  <div class="calm-actions">' +
         '    <button type="button" id="shield-pick-another" class="btn-primary">' + CYCLE_ICON_SVG + '<span>Claim Another Soul</span></button>' +
-        '    <button type="button" id="shield-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
         (isKalista
           ? kalistaShareHtml
@@ -1234,7 +1230,6 @@
         '  <p class="calm-sub">' + calmSub + '</p>' +
         '  <div class="calm-actions">' +
         '    <button type="button" id="stage-reap-another" class="btn-primary">' + CYCLE_ICON_SVG + '<span>Reap Another</span></button>' +
-        '    <button type="button" id="stage-return-btn" class="btn-ghost">Return to Sanctum</button>' +
         '  </div>' +
         this.buildShareActionsHtml() + vaultNudgeHtml + kofiHtml +
         '</div>';
@@ -1245,7 +1240,25 @@
         (ritual.id === 'shatter' ? '<div class="soul-explode-ring" aria-hidden="true"></div>' : '')
       : '';
 
+    var streakBadgeHtml = '';
+    if (!isRitual && reap.streak && reap.streak.count >= 1) {
+      var sCount = Math.floor(Number(reap.streak.count) || 1);
+      var sColor = (ritual && ritual.accent) || '#2de2b3';
+      var isFirstOfDay = Boolean(reap.streak.incremented);
+      streakBadgeHtml =
+        '<div class="reap-streak-badge' + (isFirstOfDay ? ' is-first-of-day' : '') + '" style="--streak-color:' + ns.escapeHtml(sColor) + '" title="Daily harvest streak">' +
+        '  <svg class="reap-streak-flame" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '    <path d="M12 2c.5 3.2-1.2 5.4-2.8 7.2-.9 1-1.7 2-1.7 3.4 0 2.5 2 4.4 4.5 4.4s4.5-1.9 4.5-4.4c0-1.6-.7-3-1.8-4.4.4 1.3-.1 2.5-1.2 3-.1-3.3-1-6.5-1.5-9.2z"/>' +
+        '    <path d="M12 19.5c-3.9 0-7-2.9-7-6.8 0-2.6 1.5-4.8 3.2-6.6 1.1-1.2 2.2-2.4 2.7-4.1C14.8 4.4 19 8.2 19 12.7c0 3.9-3.1 6.8-7 6.8z" fill="none" stroke="currentColor" stroke-width="1.6"/>' +
+        '  </svg>' +
+        '  <strong>' + sCount + '</strong>' +
+        '  <span>' + (sCount === 1 ? 'DAY' : 'DAYS') + '</span>' +
+        (isFirstOfDay ? '<em class="reap-streak-plus">+1</em>' : '') +
+        '</div>';
+    }
+
     this.card.innerHTML =
+      streakBadgeHtml +
       (isRitual ? '<div class="impact-flash flash-' + ritual.id + '" aria-hidden="true"></div>' + this.buildFxHtml(ritual.id) : '') +
       '<div class="reap-target-plate">' +
       '  <div class="plate-eyebrow">' + (ns.getRitualIconSvg ? ns.getRitualIconSvg(ritual.id, 20) : '') + '<span>' + ns.escapeHtml(isRitual ? ritual.name.toUpperCase() : (reap.verdict || ritual.verdict)) + '</span></div>' +
@@ -1256,14 +1269,12 @@
     if (!isRitual) {
       this.bindShareButtons();
       var reapAnotherBtn = document.getElementById('stage-reap-another');
-      var returnBtn = document.getElementById('stage-return-btn');
       if (reapAnotherBtn) {
         reapAnotherBtn.addEventListener('click', function () {
           self.close();
           if (self.callbacks.onReapAnother) self.callbacks.onReapAnother();
         });
       }
-      if (returnBtn) returnBtn.addEventListener('click', function () { self.close(); });
       var vaultSearchBtn = document.getElementById('stage-vault-search-btn');
       if (vaultSearchBtn) {
         vaultSearchBtn.addEventListener('click', function () {

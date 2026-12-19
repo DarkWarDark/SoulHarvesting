@@ -48,7 +48,7 @@ export function buildEmbedMeta(url) {
     siteName: isTarget ? 'Soul Harvest · Shadow Isles Bounty' : 'Soul Harvest',
     themeColor: RITUAL_COLORS[ritualKey] || '#2de2b3',
     pageUrl: `${url.origin}${url.pathname}${url.search}`,
-    imageUrl: `${url.origin}/og-card.png`,
+    imageUrl: `${url.origin}/og-card.png?v=2`,
   };
 }
 

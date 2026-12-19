@@ -108,12 +108,24 @@
   };
 
   VaultController.prototype.renderDailyCounter = function () {
-    var countStr = (Number(this.dailyState.count) || 0).toLocaleString();
+    var countNum = Number(this.dailyState.count) || 0;
+    var countStr = countNum.toLocaleString();
     var isGlobal = this.dailyState.scope === 'global';
     var remaining = Math.max(0, this.dailyState.nextResetAt - Date.now());
     var resetStr = ns.formatCountdown ? ns.formatCountdown(remaining) : '';
 
-    if (this.dailyCounterText) this.dailyCounterText.innerHTML = '<strong>' + ns.escapeHtml(countStr) + '</strong> Reaped Today';
+    if (this.dailyCounterText) {
+      this.dailyCounterText.textContent = countStr;
+      if (
+        typeof this.lastRenderedDailyCount === 'number' &&
+        countNum > this.lastRenderedDailyCount &&
+        ns.utils &&
+        ns.utils.restartCssAnimation
+      ) {
+        ns.utils.restartCssAnimation(this.dailyCounterText, 'counter-bump', 420);
+      }
+    }
+    this.lastRenderedDailyCount = countNum;
     if (this.dailyCounterPill) {
       this.dailyCounterPill.title =
         (isGlobal ? 'Global daily harvest' : 'Local daily harvest') + ' \u00B7 resets at 00:00 UTC (in ' + resetStr + ')';

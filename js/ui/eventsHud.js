@@ -210,6 +210,7 @@
       this.hourlyQuotaReset.textContent = isFull ? 'Limit reached \u00B7 resets in ' + resetStr : 'Resets in ' + resetStr;
     }
     if (this.hourlyQuotaFill) this.hourlyQuotaFill.style.width = pct.toFixed(1) + '%';
+    this.hourlyQuotaCard.classList.toggle('hidden', q.used <= 0);
     this.hourlyQuotaCard.classList.toggle('quota-warn', isWarn);
     this.hourlyQuotaCard.classList.toggle('quota-full', isFull);
     this.hourlyQuotaCard.title = q.used + ' of ' + q.limit + ' souls reaped this hour \u00B7 resets in ' + resetStr;

@@ -10,6 +10,22 @@
   "background_color": "#050a0e",
   "theme_color": "#2de2b3",
   "categories": ["entertainment", "games"],
+  "shortcuts": [
+    {
+      "name": "Open Sanctum",
+      "short_name": "Sanctum",
+      "description": "Seal a tilted Riot ID in the Shadow Isles lantern.",
+      "url": "/",
+      "icons": [{ "src": "./img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Guide & Discord Bot",
+      "short_name": "Guide",
+      "description": "View harvest methods, rare encounters, and Discord commands.",
+      "url": "/guide",
+      "icons": [{ "src": "./img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "./img/icon-192.png",

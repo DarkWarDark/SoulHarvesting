@@ -16,7 +16,7 @@
   var SPECIAL_CHAMPION_BG = {
     karthus_requiem: { src: './img/champions/karthus-cutout.png', accent: '#16804a', mode: 'cutout' },
     kalista_save: { src: './img/champions/kalista-cutout.png', accent: '#17c3d1', mode: 'cutout' },
-    viego_domination: { src: './img/champions/viego-cutout.png', accent: '#0d6b54', mode: 'cutout' },
+    viego_domination: { src: './img/champions/viego-cutout.webp', accent: '#0d6b54', mode: 'cutout' },
     kindred_respite: { src: './img/champions/kindred-cutout.png', accent: '#f8fafc', mode: 'cutout' },
     realm_of_death: { src: './img/champions/morde-glimpse.jpg', accent: '#769487', mode: 'cover' },
   };
