@@ -275,9 +275,7 @@
   ProfileController.prototype.syncNavButton = function () {
     var comp = this.getCompendiumProgress();
     if (this.compendiumNavLabel) {
-      this.compendiumNavLabel.textContent = this.profile
-        ? 'Compendium (' + comp.unlocked + '/' + comp.total + ')'
-        : 'Compendium';
+      this.compendiumNavLabel.textContent = 'Compendium (' + comp.unlocked + '/' + comp.total + ')';
     }
     if (this.isCompendiumOpen()) this.renderCompendiumModal();
 

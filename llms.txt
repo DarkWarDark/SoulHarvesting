@@ -1,0 +1,25 @@
+# Soul Harvester
+
+> Free, ad-free satirical League of Legends tilt-relief web app and Discord companion inspired by the Shadow Isles.
+
+Soul Harvester lets tilted League of Legends players seal a teammate's Riot ID in the Shadow Isles lantern with animated rituals, check Riot ID Soul Shield cooldowns in the Vault, trigger rare champion encounters, export PNG receipt cards and 9:16 story posters, unlock 13 achievements, and climb a daily UTC leaderboard.
+
+## Key Features
+- **5 Harvest Methods:** Banish to Lantern, Soul Shatter, Iron IV Curse, Perma-Mute Seal, and Realm of Death (during Mordekaiser's `20:00–00:00 UTC` Black Mist Surge).
+- **7 Compendium Champions & Rare Encounters:** Thresh, Mordekaiser, Kalista (12h Oathsworn Ward), Karthus (+3 Souls Requiem), Viego (Ruined King Mode +2 Souls Echoes), Kindred (Lamb's Respite denial & Kindred's Gaze Easter egg), and Fiddlesticks (`03:33–04:44` local Witching Hour Crowstorm ambush).
+- **Riot ID Soul Shield Vault:** Standard 1-hour Soul Shield (reducible to 50m via achievements) and hourly reap cap (14/hr base, upgradable to 20/hr).
+- **Daily Leaderboard & Achievements:** Global daily counter, Top Harvesters, and Top Sins resetting at `00:00 UTC`, synced with optional passwordless Discord OAuth2 sign-in (`identify` scope only).
+- **Shareable Media:** Downloadable `1200x630` PNG receipt cards, `1080x1920` Story Posters, and dynamic Discord Bounty Links.
+- **Discord Slash Commands:**
+  - `/reap target:Name#TAG [crime] [region] [ritual]` — Seal a soul directly in Discord.
+  - `/daily` — View today's harvest total, Top Harvesters, and Most Wanted Sins.
+  - `/vault target:Name#TAG` — Check whether a Riot ID is shielded or vulnerable.
+
+## Links
+- [Sanctum (App)](https://soulharvester.org/): Main Shadow Isles tilt-relief web app.
+- [Guide, Encounters & Discord Bot](https://soulharvester.org/guide): Full mechanics guide, rare encounters, slash commands, and FAQ.
+- [Privacy Policy](https://soulharvester.org/privacy): Data collection and Discord OAuth privacy details.
+- [Terms of Service](https://soulharvester.org/terms): Terms and Riot Games legal disclaimer.
+
+## Legal Disclaimer
+Soul Harvester isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties.

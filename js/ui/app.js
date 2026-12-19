@@ -137,6 +137,7 @@
         if (!target || !target.riotId || !summonerInput) return;
         summonerInput.value = target.riotId;
         ns.typingFx.syncMirror(summonerInput);
+        syncBountyLinkVisibility();
         if (target.region) setRegion(target.region);
         if (target.offense && offenseInput) {
           offenseInput.value = target.offense;
@@ -156,6 +157,7 @@
         if (!summonerInput) return;
         summonerInput.value = riotId;
         ns.typingFx.syncMirror(summonerInput);
+        syncBountyLinkVisibility();
         if (regionId) setRegion(regionId);
         summonerInput.focus();
       },
@@ -184,6 +186,76 @@
     function isFirstVisitZeroSouls() {
       var achSouls = profile && profile.getAchievementState ? Number(profile.getAchievementState().lifetimeSouls) || 0 : 0;
       return localSoulCount === 0 && achSouls === 0;
+    }
+
+    var STREAK_STORAGE_KEY = 'soul_harvester_daily_streak_v1';
+
+    function formatUtcDayKey(ms) {
+      var d = new Date(ms);
+      var y = d.getUTCFullYear();
+      var m = String(d.getUTCMonth() + 1).padStart(2, '0');
+      var day = String(d.getUTCDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
+    }
+
+    function recordDailyStreak() {
+      var now = Date.now();
+      var todayKey = formatUtcDayKey(now);
+      var yesterdayKey = formatUtcDayKey(now - 24 * 60 * 60 * 1000);
+      var raw = ns.utils && ns.utils.storage ? ns.utils.storage.get(STREAK_STORAGE_KEY, '') : '';
+      var parsed = null;
+      try {
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch (_err) {
+        parsed = null;
+      }
+      var prevCount = parsed && Number.isFinite(Number(parsed.count)) ? Math.max(0, Math.floor(Number(parsed.count))) : 0;
+      var lastDay = parsed && typeof parsed.lastDayKey === 'string' ? parsed.lastDayKey : '';
+
+      var count;
+      var incremented;
+      if (lastDay === todayKey && prevCount > 0) {
+        count = prevCount;
+        incremented = false;
+      } else if (lastDay === yesterdayKey && prevCount > 0) {
+        count = prevCount + 1;
+        incremented = true;
+      } else {
+        count = 1;
+        incremented = true;
+      }
+
+      if (ns.utils && ns.utils.storage) {
+        ns.utils.storage.set(STREAK_STORAGE_KEY, JSON.stringify({ count: count, lastDayKey: todayKey }));
+      }
+      return { count: count, incremented: incremented };
+    }
+
+    var DEFAULT_REGION_TAGS = {
+      euw: 'EUW',
+      na: 'NA1',
+      eune: 'EUNE',
+      kr: 'KR1',
+      br: 'BR1',
+      lan: 'LAN',
+      las: 'LAS',
+      oce: 'OCE',
+      tr: 'TR1',
+      jp: 'JP1',
+      ru: 'RU1',
+    };
+
+    function ensureRiotTag(rawName, regionId) {
+      var trimmed = String(rawName || '').trim();
+      if (!trimmed || trimmed.indexOf('#') !== -1) return trimmed;
+      var tag = DEFAULT_REGION_TAGS[String(regionId || '').toLowerCase()] || 'EUW';
+      return trimmed + '#' + tag;
+    }
+
+    function syncBountyLinkVisibility(forceShow) {
+      if (!copyBountyLinkBtn) return;
+      var hasText = Boolean(forceShow || (summonerInput && summonerInput.value.trim()));
+      copyBountyLinkBtn.classList.toggle('hidden', !hasText);
     }
 
     function syncSampleNudge() {
@@ -229,6 +301,7 @@
         state.isReaping = false;
         if (summonerInput) { summonerInput.value = ''; ns.typingFx.syncMirror(summonerInput); }
         if (offenseInput) { offenseInput.value = ''; ns.typingFx.syncMirror(offenseInput); }
+        syncBountyLinkVisibility();
         syncOffensePillSelection();
         syncLantern();
         setTimeout(function () { if (summonerInput) summonerInput.focus(); }, 60);
@@ -268,7 +341,15 @@
           ns.typingFx.syncMirror(offenseInput);
           syncOffensePillSelection();
         } else {
-          ns.typingFx.typewriterFill(offenseInput, tag, 18, syncOffensePillSelection);
+          ns.typingFx.typewriterFill(offenseInput, tag, 18, function () {
+            syncOffensePillSelection();
+            if (summonerInput && summonerInput.value.trim() && reapCtaBtn) {
+              reapCtaBtn.focus({ preventScroll: true });
+              if (ns.utils && ns.utils.restartCssAnimation) {
+                ns.utils.restartCssAnimation(reapCtaBtn, 'cta-ready-pulse', 900);
+              }
+            }
+          });
         }
       });
       syncOffensePillSelection();
@@ -480,6 +561,14 @@
       showReapFeedback('');
 
       var cleanName = String(rawName || '').trim();
+      if (cleanName && cleanName.indexOf('#') === -1) {
+        cleanName = ensureRiotTag(cleanName, region);
+        if (summonerInput) {
+          summonerInput.value = cleanName;
+          ns.typingFx.syncMirror(summonerInput);
+          syncBountyLinkVisibility();
+        }
+      }
       var cleanOffense = ns.sanitizeCrime ? ns.sanitizeCrime(rawOffense) : String(rawOffense || '').trim();
       var region = state.region;
       var activeProfile = profile.getProfile();
@@ -682,6 +771,7 @@
             ironCladReceipt: ironCladReceipt,
             fiddleTerrified: fiddleTerrified,
             isFirstHarvest: isFirstHarvestReceipt,
+            streak: recordDailyStreak(),
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
@@ -775,7 +865,8 @@
         var sampleId = ns.normalizeRiotId ? ns.normalizeRiotId(pick) : null;
         var guessed = sampleId && ns.guessRegionFromTag ? ns.guessRegionFromTag(sampleId.tag) : null;
         if (guessed) setRegion(guessed);
-        ns.typingFx.typewriterFill(summonerInput, pick, 22);
+        ns.typingFx.typewriterFill(summonerInput, pick, 22, function () { syncBountyLinkVisibility(); });
+        syncBountyLinkVisibility(true);
         if (offenseInput && !offenseInput.value) {
           var sampleSin = ns.OFFENSE_TAGS[Math.floor(Math.random() * ns.OFFENSE_TAGS.length)];
           ns.typingFx.typewriterFill(offenseInput, sampleSin, 18, syncOffensePillSelection);
@@ -833,6 +924,7 @@
     if (summonerInput) {
       summonerInput.addEventListener('input', function () {
         showReapFeedback('');
+        syncBountyLinkVisibility();
         autoDetectRegion(summonerInput.value);
       });
       summonerInput.addEventListener('paste', function (e) {
@@ -846,9 +938,13 @@
           summonerInput.value = cleaned.slice(0, 42);
           ns.typingFx.syncMirror(summonerInput);
           showReapFeedback('');
+          syncBountyLinkVisibility();
           autoDetectRegion(summonerInput.value);
         } else {
-          setTimeout(function () { autoDetectRegion(summonerInput.value); }, 0);
+          setTimeout(function () {
+            syncBountyLinkVisibility();
+            autoDetectRegion(summonerInput.value);
+          }, 0);
         }
       });
     }
@@ -856,7 +952,7 @@
     if (copyBountyLinkBtn) {
       var bountyResetId = null;
       copyBountyLinkBtn.addEventListener('click', function () {
-        var rawVal = summonerInput ? summonerInput.value : '';
+        var rawVal = ensureRiotTag(summonerInput ? summonerInput.value : '', state.region);
         var validation = ns.validateRiotId ? ns.validateRiotId(rawVal) : { ok: Boolean(rawVal.trim()), id: { display: rawVal.trim() } };
         if (!validation.ok || !validation.id) {
           showReapFeedback(validation.message || 'Enter a Riot ID first to copy a bounty link.', 'error');
@@ -907,6 +1003,7 @@
         if (v.ok && v.id) {
           summonerInput.value = v.id.display;
           ns.typingFx.syncMirror(summonerInput);
+          syncBountyLinkVisibility();
           didPrefill = true;
           if (!rawRegion && v.id.tag && ns.guessRegionFromTag) {
             var guessed = ns.guessRegionFromTag(v.id.tag);
@@ -977,6 +1074,7 @@
     fiddlesticks.startTicker();
     syncTiltUI();
     applyUrlParams();
+    syncBountyLinkVisibility();
 
     if (soulStore.getActorStatus) {
       var initProfile = profile.getProfile();

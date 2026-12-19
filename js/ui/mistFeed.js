@@ -21,7 +21,7 @@
     this.list = document.getElementById('mist-feed-list');
     this.toggle = document.getElementById('mist-feed-toggle');
     this.toggleLabel = document.getElementById('mist-feed-toggle-label');
-    this.collapsed = ns.utils.storage.get(FEED_COLLAPSED_KEY, '0') === '1';
+    this.collapsed = ns.utils.storage.get(FEED_COLLAPSED_KEY, '1') === '1';
     this.pollId = null;
     this.lastItems = [];
     this.localWhispers = [];

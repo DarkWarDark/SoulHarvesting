@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guide, Encounters &amp; Discord Bot — Soul Harvester</title>
+    <meta
+      name="description"
+      content="Complete guide to Soul Harvester: 5 League of Legends tilt-relief harvest methods, 7 Shadow Isles &amp; Runeterra rare encounters, the Riot ID Soul Shield Vault, and Discord slash commands."
+    />
+    <meta
+      name="keywords"
+      content="Soul Harvester guide, League of Legends tilt relief, Shadow Isles lantern, Thresh lantern, Mordekaiser Black Mist Surge, Kalista Oathsworn Ward, Karthus Requiem, Viego Ruined King Mode, Kindred Lamb's Respite, Fiddlesticks 03:33, LoL Discord bot"
+    />
+    <link rel="canonical" href="https://soulharvester.org/guide" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#2de2b3" />
+    <link rel="icon" type="image/svg+xml" href="/img/icon.svg" />
+    <link rel="apple-touch-icon" href="/img/icon-192.png" />
+    <meta property="og:type" content="article" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Soul Harvester" />
+    <meta property="og:url" content="https://soulharvester.org/guide" />
+    <meta property="og:title" content="Guide, Encounters &amp; Discord Bot — Soul Harvester" />
+    <meta
+      property="og:description"
+      content="Learn all 5 harvest methods, 7 rare champion encounters, Soul Shield Vault mechanics, achievements, and Discord slash commands."
+    />
+    <meta property="og:image" content="https://soulharvester.org/og-card.png?v=2" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Guide, Encounters &amp; Discord Bot — Soul Harvester" />
+    <meta
+      name="twitter:description"
+      content="Learn all 5 harvest methods, 7 rare champion encounters, Soul Shield Vault mechanics, achievements, and Discord slash commands."
+    />
+    <meta name="twitter:image" content="https://soulharvester.org/og-card.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            "name": "Soul Harvester Guide, Rare Encounters & Discord Bot",
+            "url": "https://soulharvester.org/guide",
+            "description": "Complete guide to Soul Harvester: harvest methods, rare Shadow Isles champion encounters, Riot ID Soul Shield Vault, achievements, and Discord slash commands.",
+            "inLanguage": "en",
+            "isPartOf": {
+              "@type": "WebSite",
+              "name": "Soul Harvester",
+              "url": "https://soulharvester.org/"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Is Soul Harvester free and safe to use?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Soul Harvester is 100% free, ad-free, and purely satirical for entertainment between League of Legends matches. No Riot password is ever requested, and optional Discord sign-in uses only the basic identify scope."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How long does the Riot ID Soul Shield last?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "A harvested Riot ID receives a standard 1-hour Soul Shield (reducible down to 50 minutes with Kalista achievements). If Kalista intervenes with Fate's Call, the target receives a 12-hour Oathsworn Ward and your hourly charge is refunded."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "When is the Black Mist Surge active?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Mordekaiser's Black Mist Surge runs daily from 20:00 to 00:00 UTC. It unlocks the Realm of Death harvest method and boosts the base rare encounter chance from 2% to 5%."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What Discord slash commands does Soul Harvester support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Soul Harvester supports /reap to seal a Riot ID straight from Discord with shareable Bounty Links, /daily to check today's soul count, top harvesters, and top sins, and /vault to check if a Riot ID is currently shielded or vulnerable."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does the Fiddlesticks 03:33 Witching Hour event trigger?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Between 03:33 and 04:44 local browser time, Fiddlesticks can ambush the Sanctum once per night with a Crowstorm event. Clicking him three times banishes him and unlocks the Harbinger of 03:33 achievement."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Soul Harvester affiliated with Riot Games?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Soul Harvester isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #050a0d;
+        --surface: #0b1416;
+        --surface-2: #0f1c1f;
+        --border: rgba(45, 226, 179, 0.22);
+        --accent: #2de2b3;
+        --text: #e9f6f2;
+        --muted: #93aba5;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background:
+          radial-gradient(circle at 50% 0%, rgba(45, 226, 179, 0.14), transparent 46%),
+          var(--bg);
+        color: var(--text);
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        line-height: 1.65;
+        padding: 2.25rem 1.25rem 3.5rem;
+        min-height: 100vh;
+      }
+
+      .container {
+        max-width: 860px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 2.25rem 2rem;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      }
+
+      .top-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 1.75rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        font-size: 0.9rem;
+      }
+
+      .top-nav-links {
+        display: flex;
+        gap: 16px;
+      }
+
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+
+      a:hover {
+        text-decoration: underline;
+      }
+
+      .eyebrow {
+        display: inline-block;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.74rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin-bottom: 0.6rem;
+      }
+
+      h1 {
+        font-family: 'Cinzel', Georgia, serif;
+        font-size: clamp(1.7rem, 4vw, 2.35rem);
+        line-height: 1.2;
+        color: #ffffff;
+        margin-bottom: 0.75rem;
+      }
+
+      .lead {
+        color: #c7dcd6;
+        font-size: 1rem;
+        margin-bottom: 1.5rem;
+      }
+
+      .cta-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 2rem;
+      }
+
+      .cta-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 11px 22px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #031510;
+        font-weight: 700;
+        font-size: 0.92rem;
+        text-decoration: none;
+        transition: transform 0.15s ease, box-shadow 0.18s ease;
+      }
+
+      .cta-btn:hover {
+        text-decoration: none;
+        transform: translateY(-1px);
+        box-shadow: 0 0 24px rgba(45, 226, 179, 0.35);
+      }
+
+      .cta-btn.secondary {
+        background: rgba(88, 101, 242, 0.16);
+        border: 1px solid rgba(88, 101, 242, 0.45);
+        color: #e0e3ff;
+      }
+
+      .cta-btn.secondary:hover {
+        background: rgba(88, 101, 242, 0.28);
+        border-color: rgba(121, 133, 255, 0.72);
+        box-shadow: 0 0 22px rgba(88, 101, 242, 0.3);
+      }
+
+      h2 {
+        font-family: 'Cinzel', Georgia, serif;
+        font-size: 1.28rem;
+        color: #ffffff;
+        margin: 2rem 0 0.75rem;
+        padding-bottom: 0.4rem;
+        border-bottom: 1px solid rgba(45, 226, 179, 0.18);
+      }
+
+      h3 {
+        font-size: 1rem;
+        color: var(--accent);
+        margin-bottom: 0.25rem;
+      }
+
+      p,
+      li {
+        color: #cbe0da;
+        font-size: 0.95rem;
+        margin-bottom: 0.75rem;
+      }
+
+      ul {
+        padding-left: 1.35rem;
+        margin-bottom: 1rem;
+      }
+
+      code {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.85em;
+        background: rgba(45, 226, 179, 0.1);
+        color: #9bf7de;
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 12px;
+        margin: 1rem 0 0.5rem;
+      }
+
+      .card {
+        background: var(--surface-2);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+
+      .card p {
+        font-size: 0.88rem;
+        margin-bottom: 0;
+        color: var(--muted);
+      }
+
+      .faq-item {
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: var(--surface-2);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        margin-bottom: 10px;
+      }
+
+      .faq-item h3 {
+        color: #f3fffc;
+        margin-bottom: 0.35rem;
+        font-size: 0.96rem;
+      }
+
+      .faq-item p {
+        margin-bottom: 0;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      footer {
+        margin-top: 2.25rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        text-align: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      .footer-links {
+        margin-top: 8px;
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+      }
+
+      @media (max-width: 600px) {
+        .container {
+          padding: 1.5rem 1.25rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <nav class="top-nav" aria-label="Primary">
+        <a href="/">&larr; Back to Soul Harvester</a>
+        <div class="top-nav-links">
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </div>
+      </nav>
+
+      <span class="eyebrow">Shadow Isles Tilt Sanctum &middot; Guide</span>
+      <h1>Soul Harvester Guide, Rare Encounters &amp; Discord Bot</h1>
+      <p class="lead">
+        Soul Harvester is a free, ad-free, satirical League of Legends tilt-relief app. Type an
+        inting teammate&rsquo;s Riot ID, choose a harvest method, collect rare Shadow Isles
+        encounters, share PNG receipts or 9:16 story posters, and climb the daily leaderboard.
+      </p>
+
+      <div class="cta-row">
+        <a href="/" class="cta-btn">Open the Sanctum &rarr;</a>
+        <a href="https://discord.gg/VjSj9zz3Kx" target="_blank" rel="noopener noreferrer" class="cta-btn secondary">Join Discord</a>
+      </div>
+
+      <h2>5 Harvest Methods</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Banish to Lantern</h3>
+          <p>Drag their soul in spectral chains and seal it inside the emerald lantern.</p>
+        </div>
+        <div class="card">
+          <h3>Soul Shatter</h3>
+          <p>Bisect their spectral form with a sweeping crimson scythe arc.</p>
+        </div>
+        <div class="card">
+          <h3>Iron IV Curse</h3>
+          <p>Stamp rusted demotion runes and sink their aura to the abyss.</p>
+        </div>
+        <div class="card">
+          <h3>Perma-Mute Seal</h3>
+          <p>Bind their question-mark pings in shackles and void silence.</p>
+        </div>
+        <div class="card">
+          <h3>Realm of Death</h3>
+          <p>Unlocked daily during Mordekaiser&rsquo;s Black Mist Surge (<code>20:00&ndash;00:00 UTC</code>).</p>
+        </div>
+      </div>
+
+      <h2>7 Rare Encounters &amp; Compendium Champions</h2>
+      <p>
+        Every harvest rolls against a two-stage rare encounter pool (<strong>2%</strong> base,
+        boosted to <strong>5%</strong> during the Black Mist Surge, plus up to
+        <strong>+0.6%</strong> from achievements).
+      </p>
+      <div class="grid">
+        <div class="card">
+          <h3>Thresh</h3>
+          <p>Warden of the Sanctum lantern. Poke the lantern for laughs, voicelines, and hidden achievements.</p>
+        </div>
+        <div class="card">
+          <h3>Mordekaiser</h3>
+          <p>Triggers the <strong>Black Mist Surge</strong> (<code>20:00&ndash;00:00 UTC</code>) with boosted rare odds and Realm of Death.</p>
+        </div>
+        <div class="card">
+          <h3>Kalista</h3>
+          <p><strong>Fate&rsquo;s Call</strong> protects the target with a <strong>12-hour Oathsworn Ward</strong> and refunds your hourly charge.</p>
+        </div>
+        <div class="card">
+          <h3>Karthus</h3>
+          <p><strong>Requiem</strong> strikes the stage and awards <strong>+3 Souls</strong> toward your daily harvest.</p>
+        </div>
+        <div class="card">
+          <h3>Viego</h3>
+          <p><strong>Sovereign&rsquo;s Domination</strong> enters Ruined King Mode with a <strong>10%&ndash;12%</strong> chance for <strong>+2 Souls</strong> Ruined Echoes.</p>
+        </div>
+        <div class="card">
+          <h3>Kindred</h3>
+          <p><strong>Lamb&rsquo;s Respite</strong> intervenes independently to deny a harvest (<code>+0 Souls</code>). Look for the rare <em>Kindred&rsquo;s Gaze</em> background Easter egg.</p>
+        </div>
+        <div class="card">
+          <h3>Fiddlesticks</h3>
+          <p>Stalks the Sanctum once per night between <code>03:33</code> and <code>04:44</code> local time. Click 3&times; to banish the Crowstorm.</p>
+        </div>
+      </div>
+
+      <h2>Soul Shield Vault &amp; Daily Leaderboard</h2>
+      <ul>
+        <li>
+          <strong>1-Hour Soul Shield:</strong> Harvested Riot IDs are shielded for 1 hour
+          (reducible down to 50 minutes via Kalista achievements) so nobody can spam the same soul.
+        </li>
+        <li>
+          <strong>Hourly Quota:</strong> Every harvester starts with <strong>14 reaps/hour</strong>,
+          upgradable up to <strong>20/hour</strong> by unlocking Sanctum achievements.
+        </li>
+        <li>
+          <strong>Daily Reset:</strong> The global counter, Top Harvesters leaderboard, and Top
+          Sins reset automatically every day at <code>00:00 UTC</code>.
+        </li>
+        <li>
+          <strong>Shareable Exports:</strong> Download a <code>1200&times;630</code> PNG receipt card
+          for Discord or a <code>1080&times;1920</code> vertical Story Poster for TikTok, Reels, and Shorts.
+        </li>
+      </ul>
+
+      <h2>Discord Bot Slash Commands &amp; Bounty Links</h2>
+      <ul>
+        <li><code>/reap target:Name#TAG [crime] [region] [ritual]</code> &mdash; Seal a soul directly in Discord with a live Bounty Link embed.</li>
+        <li><code>/daily</code> &mdash; View today&rsquo;s global harvest total, Top Harvesters, and Most Wanted Sins.</li>
+        <li><code>/vault target:Name#TAG</code> &mdash; Check whether a Riot ID is shielded or vulnerable in the Vault.</li>
+      </ul>
+      <p>
+        You can also click <strong>Copy Bounty Link</strong> on the altar to share a pre-filled
+        link (like <code>https://soulharvester.org/?target=Yasuo#EUW&amp;region=euw</code>) that
+        renders a dynamic Discord embed.
+      </p>
+
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-item">
+        <h3>Is Soul Harvester free and safe to use?</h3>
+        <p>
+          Yes. Soul Harvester is 100% free, ad-free, and purely satirical for entertainment between
+          League of Legends matches. No Riot password is ever requested, and optional Discord
+          sign-in uses only the basic <code>identify</code> scope.
+        </p>
+      </div>
+      <div class="faq-item">
+        <h3>How long does the Riot ID Soul Shield last?</h3>
+        <p>
+          A harvested Riot ID receives a standard 1-hour Soul Shield (reducible down to 50 minutes
+          with Kalista achievements). If Kalista intervenes with Fate&rsquo;s Call, the target
+          receives a 12-hour Oathsworn Ward and your hourly charge is refunded.
+        </p>
+      </div>
+      <div class="faq-item">
+        <h3>When is the Black Mist Surge active?</h3>
+        <p>
+          Mordekaiser&rsquo;s Black Mist Surge runs daily from <code>20:00</code> to
+          <code>00:00 UTC</code>. It unlocks the Realm of Death harvest method and boosts the base
+          rare encounter chance from <code>2%</code> to <code>5%</code>.
+        </p>
+      </div>
+      <div class="faq-item">
+        <h3>What Discord slash commands does Soul Harvester support?</h3>
+        <p>
+          Soul Harvester supports <code>/reap</code> to seal a Riot ID straight from Discord with
+          shareable Bounty Links, <code>/daily</code> to check today&rsquo;s soul count, top
+          harvesters, and top sins, and <code>/vault</code> to check if a Riot ID is currently
+          shielded or vulnerable.
+        </p>
+      </div>
+      <div class="faq-item">
+        <h3>How does the Fiddlesticks 03:33 Witching Hour event trigger?</h3>
+        <p>
+          Between <code>03:33</code> and <code>04:44</code> local browser time, Fiddlesticks can
+          ambush the Sanctum once per night with a Crowstorm event. Clicking him three times
+          banishes him and unlocks the <strong>Harbinger of 03:33</strong> achievement.
+        </p>
+      </div>
+      <div class="faq-item">
+        <h3>Is Soul Harvester affiliated with Riot Games?</h3>
+        <p>
+          No. Soul Harvester isn&rsquo;t endorsed by Riot Games and doesn&rsquo;t reflect the views
+          or opinions of Riot Games or anyone officially involved in producing or managing Riot
+          Games properties.
+        </p>
+      </div>
+
+      <footer>
+        <p>
+          Soul Harvester isn&rsquo;t endorsed by Riot Games and doesn&rsquo;t reflect the views or
+          opinions of Riot Games or anyone officially involved in producing or managing Riot Games
+          properties. Riot Games, and all associated properties are trademarks or registered
+          trademarks of Riot Games, Inc.
+        </p>
+        <div class="footer-links">
+          <a href="/">Sanctum</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>

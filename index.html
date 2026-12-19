@@ -3,28 +3,42 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Soul Harvest — League of Legends Tilt Relief &amp; Shadow Isles Lantern</title>
+    <title>Soul Harvester</title>
     <meta
       name="description"
       content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
     />
+    <meta
+      name="keywords"
+      content="Soul Harvester, Soul Harvest, League of Legends tilt relief, Shadow Isles lantern, Thresh lantern, Riot ID Soul Shield, LoL ranked tilt, League of Legends Discord bot, satirical fan app"
+    />
+    <meta name="author" content="Soul Harvester" />
+    <meta name="application-name" content="Soul Harvester" />
     <link rel="canonical" href="https://soulharvester.org/" />
+    <link rel="alternate" hreflang="en" href="https://soulharvester.org/" />
+    <link rel="alternate" hreflang="x-default" href="https://soulharvester.org/" />
+    <link
+      rel="search"
+      type="application/opensearchdescription+xml"
+      title="Soul Harvester"
+      href="/opensearch.xml"
+    />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="google-site-verification" content="aOB3vRHHzSid5DAJ6L7tKBZ9M9l_W_HuiYjvPImTTjw" />
     <meta name="theme-color" content="#2de2b3" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:site_name" content="Soul Harvest" />
+    <meta property="og:site_name" content="Soul Harvester" />
     <meta property="og:url" content="https://soulharvester.org/" />
     <meta
       property="og:title"
-      content="Soul Harvest | League of Legends Tilt Relief &amp; Shadow Isles Lantern"
+      content="Soul Harvester"
     />
     <meta
       property="og:description"
       content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
     />
-    <meta property="og:image" content="https://soulharvester.org/og-card.png" />
+    <meta property="og:image" content="https://soulharvester.org/og-card.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
@@ -34,13 +48,13 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Soul Harvest | League of Legends Tilt Relief &amp; Shadow Isles Lantern"
+      content="Soul Harvester"
     />
     <meta
       name="twitter:description"
       content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
     />
-    <meta name="twitter:image" content="https://soulharvester.org/og-card.png" />
+    <meta name="twitter:image" content="https://soulharvester.org/og-card.png?v=2" />
     <meta
       name="twitter:image:alt"
       content="Soul Harvest — League of Legends Shadow Isles lantern tilt-relief web app"
@@ -70,7 +84,9 @@
               "price": "0",
               "priceCurrency": "USD"
             },
-            "image": "https://soulharvester.org/og-card.png",
+            "image": "https://soulharvester.org/og-card.png?v=2",
+            "screenshot": "https://soulharvester.org/og-card.png?v=2",
+            "inLanguage": "en",
             "keywords": "Soul Harvest, Soul Harvester, League of Legends tilt relief, Shadow Isles lantern, Thresh lantern, Riot ID Soul Shield, LoL ranked tilt, League of Legends Discord bot, satirical fan app",
             "featureList": [
               "5 animated Shadow Isles harvest rituals",
@@ -93,19 +109,19 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Soul Harvest" />
+    <meta name="apple-mobile-web-app-title" content="Soul Harvester" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/tokens.css?v=20261253v2" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261219v1" />
-    <link rel="stylesheet" href="./css/presences.css?v=20261253v2" />   
-    <link rel="stylesheet" href="./css/rituals.css?v=20261253v2" />
+    <link rel="stylesheet" href="./css/tokens.css?v=20261219v6" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261220v10" />
+    <link rel="stylesheet" href="./css/presences.css?v=20261253v2" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261220v4" />
     <link rel="stylesheet" href="./css/encounters.css?v=20261253v2" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261253v2" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261220v6" />
   </head>
   <body>
     <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
@@ -314,14 +330,27 @@
             type="button"
             id="open-compendium-btn"
             class="nav-pill"
-            title="Shadow Isles Compendium: Unlock champion dossiers"
+            title="Shadow Isles Compendium: Unlock 7 rare champion encounters"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 7v14" />
               <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
             </svg>
-            <span id="compendium-nav-label">Compendium</span>
+            <span id="compendium-nav-label">Compendium (0/7)</span>
           </button>
+
+          <a
+            href="https://discord.gg/VjSj9zz3Kx"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="nav-pill discord-bot-pill"
+            title="Join the Soul Harvester Discord server"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+            </svg>
+            <span>Discord</span>
+          </a>
 
           <div class="volume-control" id="volume-control">
             <button
@@ -363,6 +392,7 @@
         <section class="lantern-column">
           <div id="lantern-wrap" class="lantern-wrap" style="--lantern-accent: #2de2b3; --pulse-duration: 2.1s;">
             <div id="lantern-whisper" class="lantern-whisper hidden" aria-live="polite"></div>
+            <span class="lantern-poke-hint" aria-hidden="true">Poke the lantern</span>
             <div class="viego-lantern-crown" aria-hidden="true">
               <svg width="76" height="44" viewBox="0 0 120 70" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <polygon points="60,4 73,40 106,18 90,56 30,56 14,18 47,40" stroke="#6ee7b7" stroke-width="4" fill="rgba(0, 201, 133, 0.18)" />
@@ -379,6 +409,7 @@
               role="button"
               tabindex="0"
               aria-label="Shadow Isles Soul Lantern"
+              title="Poke the lantern"
             >
               <defs>
                 <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
@@ -462,12 +493,18 @@
               <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" />
             </svg>
 
-            <div class="lantern-counter-pill">
-              <span id="lantern-counter-text"><strong>0</strong> Souls Sealed</span>
+            <div class="lantern-stats-bar">
+              <div class="lantern-stat-cell">
+                <strong id="lantern-counter-text" class="lantern-stat-value">0</strong>
+                <span class="lantern-stat-label">Your Souls</span>
+              </div>
+              <span class="lantern-stat-divider" aria-hidden="true"></span>
+              <div class="lantern-stat-cell" id="daily-counter-pill" title="Resets daily at 00:00 UTC">
+                <strong id="daily-counter-text" class="lantern-stat-value">0</strong>
+                <span class="lantern-stat-label">Today</span>
+              </div>
             </div>
-            <div class="daily-counter-pill" id="daily-counter-pill" title="Resets daily at 00:00 UTC">
-              <span id="daily-counter-text"><strong>0</strong> Reaped Today</span>
-            </div>
+
             <div id="viego-mode-banner" class="viego-mode-banner hidden" role="status" aria-live="polite">
               <div class="viego-mode-head">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -516,12 +553,7 @@
         <section>
           <div class="altar-card">
             <div class="altar-intro">
-              <h1>Soul Harvest: Name the Summoner. Reap Their Soul.</h1>
-              <p>
-                League of Legends tilt relief in the Shadow Isles lantern. Lost LP to an inting
-                Yasuo or spam-pinging jungler? Seal their Riot ID, check the Riot ID Soul Shield
-                in the Vault, and let the mist take your tilt.
-              </p>
+              <h1>Name the Summoner. Reap Their Soul.</h1>
               <div id="black-mist-surge-banner" class="black-mist-surge-banner hidden" role="status" aria-live="polite">
                 <span class="surge-title">Black Mist Surge</span>
                 <span id="black-mist-surge-detail" class="surge-detail">Rare Encounters Boosted (2% &rarr; 5%)</span>
@@ -531,12 +563,12 @@
             <form id="reap-form" class="reap-form" novalidate>
               <div class="field-group">
                 <div class="label-row">
-                  <label for="summoner-input">Target Riot ID &amp; Server</label>
+                  <label for="summoner-input">Summoner Name</label>
                   <div class="label-row-actions">
                     <button
                       type="button"
                       id="copy-bounty-link-btn"
-                      class="sample-btn bounty-link-btn"
+                      class="sample-btn bounty-link-btn hidden"
                       title="Copy a pre-filled Discord bounty link for this Riot ID"
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -559,7 +591,7 @@
                         <path d="M15 6h.01" />
                         <path d="M18 9h.01" />
                       </svg>
-                      <span>Sample Name</span>
+                      <span>Try Example</span>
                     </button>
                   </div>
                 </div>
@@ -570,7 +602,7 @@
                       id="summoner-input"
                       type="text"
                       maxlength="42"
-                      placeholder="e.g. xXMidOrFeedXx #NA1"
+                      placeholder="Type a tilted teammate's Riot ID (e.g. Yasuo#EUW)"
                       autocomplete="off"
                     />
                   </div>
@@ -580,7 +612,7 @@
               </div>
 
               <div class="field-group">
-                <label for="offense-input">Crime Against Your LP (optional)</label>
+                <label for="offense-input">Reason to harvest</label>
                 <input
                   id="offense-input"
                   type="text"
@@ -592,11 +624,11 @@
               </div>
 
               <div class="field-group">
-                <span class="field-label">Choose Your Harvest Ritual</span>
+                <span class="field-label">Choose Method</span>
                 <div id="ritual-grid" class="ritual-grid"></div>
               </div>
 
-              <div id="hourly-quota-card" class="hourly-quota-card" aria-live="polite">
+              <div id="hourly-quota-card" class="hourly-quota-card hidden" aria-live="polite">
                 <div class="hourly-quota-top">
                   <span class="hourly-quota-label">
                     <span>Hourly Reaps</span>
@@ -651,12 +683,14 @@
 
       <footer class="sanctum-footer">
         <span>
-          Soul Harvest isn&rsquo;t endorsed by Riot Games and doesn&rsquo;t reflect the views or
+          Soul Harvester isn&rsquo;t endorsed by Riot Games and doesn&rsquo;t reflect the views or
           opinions of Riot Games or anyone officially involved in producing or managing Riot Games
           properties. Riot Games, and all associated properties are trademarks or registered
           trademarks of Riot Games, Inc.
         </span>
-        <nav class="sanctum-footer-links" aria-label="Legal">
+        <nav class="sanctum-footer-links" aria-label="Footer">
+          <a href="/guide">Guide</a>
+          <span aria-hidden="true">&middot;</span>
           <a href="/privacy">Privacy Policy</a>
           <span aria-hidden="true">&middot;</span>
           <a href="/terms">Terms of Service</a>
@@ -1203,24 +1237,24 @@
 
     <!-- Core Data, Storage & Shield -->
     <script defer src="./js/core/utils.js?v=20261216v1"></script>
-    <script defer src="./js/core/data.js?v=20261219v1"></script>
+    <script defer src="./js/core/data.js?v=20261220v1"></script>
     <script defer src="./js/core/soulStore.js?v=20261213v2"></script>
     <script defer src="./js/core/soulShield.js?v=20261213v2"></script>
     <script defer src="./js/core/share.js?v=20261219v1"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
     <script defer src="./js/fx/audio.js?v=20261213v2"></script>
     <script defer src="./js/fx/mistCanvas.js?v=20261216v3"></script>
-    <script defer src="./js/fx/lantern.js?v=20261256v2"></script>
-    <script defer src="./js/fx/receiptCard.js?v=20261219v1"></script>
+    <script defer src="./js/fx/lantern.js?v=20261220v10"></script>
+    <script defer src="./js/fx/receiptCard.js?v=20261219v5"></script>
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261219v1"></script>
-    <script defer src="./js/ui/profile.js?v=20261224v2"></script>
-    <script defer src="./js/ui/vault.js?v=20261213v2"></script>
-    <script defer src="./js/ui/mistFeed.js?v=20261216v1"></script>
-    <script defer src="./js/ui/eventsHud.js?v=20261216v2"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261220v4"></script>
+    <script defer src="./js/ui/profile.js?v=20261219v5"></script>
+    <script defer src="./js/ui/vault.js?v=20261220v10"></script>
+    <script defer src="./js/ui/mistFeed.js?v=20261219v3"></script>
+    <script defer src="./js/ui/eventsHud.js?v=20261219v3"></script>
     <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
     <script defer src="./js/ui/devPreview.js?v=20261213v2"></script>
-    <script defer src="./js/ui/app.js?v=20261216v2"></script>
+    <script defer src="./js/ui/app.js?v=20261220v3"></script>
   </body>
 </html>

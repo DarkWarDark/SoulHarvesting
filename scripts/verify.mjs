@@ -91,11 +91,11 @@ await test('HTML stacking context & lazy-loaded champion cutouts', () => {
   const shellIdx = indexHtml.indexOf('<div class="app-shell">');
   assert.ok(canvasIdx > 0 && shellIdx > canvasIdx, '<canvas id="mist-canvas"> must appear before .app-shell');
   assert.ok(
-    indexHtml.includes('data-src="./img/champions/morde-cutout.png'),
+    indexHtml.includes('data-src="./img/champions/morde-cutout.webp'),
     'Mordekaiser presence cutout should use lazy data-src'
   );
   assert.ok(
-    indexHtml.includes('data-src="./img/champions/viego-cutout.png'),
+    indexHtml.includes('data-src="./img/champions/viego-cutout.webp'),
     'Viego presence cutout should use lazy data-src'
   );
 });
@@ -1185,7 +1185,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
 
     // Clear Viego so we can test Twin Harvest doubling a Karthus Requiem (3 -> 6 souls)
     const hourBucket = Math.floor(surgeNow / (60 * 60 * 1000));
-    await kv.delete(`viego:hour:${hourBucket}:ip:203.0.113.10`);
+    await kv.delete(`viego:hour:${hourBucket}:acct:mythicwarden`);
 
     // Roll: stage1 < 0.05 (0.001), stage2 Karthus (0.5), kindred miss (0.99), twinHarvest < 0.01 (0.001)
     seq = [0.001, 0.5, 0.99, 0.001];
@@ -1286,7 +1286,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(await kv.get('soul:kindredkal#euw'), null, 'Expected Kalista 12h ward to be cancelled');
 
     // 9. Kindred bypasses active Viego Ruined King Mode -> deletes viego KV key & ends Ruined King Mode
-    const viegoKvKey = `viego:hour:${hourBucket}:ip:203.0.113.10`;
+    const viegoKvKey = `viego:hour:${hourBucket}:acct:mythicwarden`;
     await kv.put(viegoKvKey, JSON.stringify({
       active: true,
       hourBucket,

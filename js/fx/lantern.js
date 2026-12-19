@@ -179,16 +179,11 @@
       }
 
       if (this.counterText) {
-          // Build the nodes once, then only change their text afterwards
-          if (!this.counterNum) {
-              this.counterNum = document.createElement('strong');
-              this.counterLabel = document.createTextNode('');
-              this.counterText.textContent = '';
-              this.counterText.appendChild(this.counterNum);
-              this.counterText.appendChild(this.counterLabel);
+          this.counterText.textContent = String(soulCount);
+          if (typeof this.lastSoulCount === 'number' && soulCount > this.lastSoulCount && ns.utils && ns.utils.restartCssAnimation) {
+              ns.utils.restartCssAnimation(this.counterText, 'counter-bump', 420);
           }
-          this.counterNum.textContent = soulCount;
-          this.counterLabel.nodeValue = ' ' + (soulCount === 1 ? 'Soul' : 'Souls') + ' Sealed';
+          this.lastSoulCount = soulCount;
       }
 
     // Update wisps in place unless wisp count changed so slider drags never jitter orbit animations

@@ -1149,14 +1149,14 @@
 /* Ko-fi "Tribute to the Lantern" (Floating FAB & Modal) */
 .tribute-fab {
   position: fixed;
-  left: 20px;
-  bottom: 20px;
+  left: 12px;
+  bottom: 12px;
   z-index: var(--z-fab);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 15px 9px 12px;
-  border-radius: 999px;
+  padding: 8px 13px 8px 10px;
+  border-radius: 0;
   border: 1px solid rgba(250, 204, 21, 0.42);
   background: linear-gradient(145deg, rgba(16, 22, 24, 0.96), rgba(7, 13, 16, 0.98));
   color: #fef3c7;
@@ -1180,7 +1180,7 @@
 .tribute-fab-icon {
   width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 0;
   display: grid;
   place-items: center;
   background: rgba(250, 204, 21, 0.14);
@@ -1294,8 +1294,8 @@ body.modal-open .tribute-fab-icon {
   .profile-nav-label { max-width: 92px; }
 
   .tribute-fab {
-    left: 14px;
-    bottom: 14px;
+    left: 10px;
+    bottom: 10px;
     padding: 8px 13px 8px 10px;
     font-size: 0.78rem;
   }
