@@ -633,22 +633,24 @@ body.reap-stage-open .lantern-poke-hint {
 
 .black-mist-surge-banner {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: 8px;
-  margin: -4px 0 12px;
-  padding: 5px 12px;
+  margin: 4px 0 12px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid rgba(138, 168, 154, 0.45);
   background: linear-gradient(90deg, rgba(38, 52, 46, 0.72), rgba(16, 23, 20, 0.85));
   box-shadow: 0 0 18px rgba(118, 148, 135, 0.2);
   font-size: 0.72rem;
+  line-height: 1.2;
   letter-spacing: 0.04em;
 }
 
 .black-mist-surge-banner .surge-title {
   font-family: var(--font-display);
   font-weight: 700;
+  line-height: 1.2;
   text-transform: uppercase;
   color: #dcebe4;
 }
@@ -656,6 +658,7 @@ body.reap-stage-open .lantern-poke-hint {
 .black-mist-surge-banner .surge-detail {
   font-family: var(--font-mono);
   font-weight: 600;
+  line-height: 1.2;
   color: #9ec0b1;
 }
 
