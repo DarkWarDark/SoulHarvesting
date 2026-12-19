@@ -52,10 +52,21 @@ export function buildEmbedMeta(url) {
   };
 }
 
+const CANONICAL_ORIGIN = 'https://soulharvester.org';
+const REDIRECT_HOSTNAMES = new Set(['soulharvesting.pages.dev', 'www.soulharvester.org']);
+
 export async function onRequest({ request, next }) {
+  const url = new URL(request.url);
+  if (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !url.pathname.startsWith('/api/') &&
+    REDIRECT_HOSTNAMES.has(url.hostname.toLowerCase())
+  ) {
+    return Response.redirect(`${CANONICAL_ORIGIN}${url.pathname}${url.search}`, 301);
+  }
+
   if (request.method !== 'GET') return next();
 
-  const url = new URL(request.url);
   if (url.pathname !== '/' && url.pathname !== '/index.html') return next();
 
   const meta = buildEmbedMeta(url);

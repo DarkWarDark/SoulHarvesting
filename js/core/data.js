@@ -313,7 +313,7 @@
     return rank;
   };
 
-  ns.SITE_URL = 'https://soulharvesting.pages.dev';
+  ns.SITE_URL = 'https://soulharvester.org';
 
   ns.REGIONS = [
     { id: 'euw', label: 'EUW', opgg: 'euw' },

@@ -8,48 +8,79 @@
       name="description"
       content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
     />
-    <link rel="canonical" href="https://soulharvesting.pages.dev/" />
-    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://soulharvester.org/" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="google-site-verification" content="aOB3vRHHzSid5DAJ6L7tKBZ9M9l_W_HuiYjvPImTTjw" />
     <meta name="theme-color" content="#2de2b3" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Soul Harvest" />
-    <meta property="og:url" content="https://soulharvesting.pages.dev/" />
+    <meta property="og:url" content="https://soulharvester.org/" />
     <meta
       property="og:title"
       content="Soul Harvest | League of Legends Tilt Relief &amp; Shadow Isles Lantern"
     />
-    <meta 
+    <meta
       property="og:description"
       content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
     />
-    <meta property="og:image" content="https://soulharvesting.pages.dev/og-card.png" />
+    <meta property="og:image" content="https://soulharvester.org/og-card.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Soul Harvest — League of Legends Shadow Isles lantern tilt-relief web app"
+    />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta 
+    <meta
       name="twitter:title"
       content="Soul Harvest | League of Legends Tilt Relief &amp; Shadow Isles Lantern"
-          />
+    />
+    <meta
+      name="twitter:description"
+      content="Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard."
+    />
+    <meta name="twitter:image" content="https://soulharvester.org/og-card.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Soul Harvest — League of Legends Shadow Isles lantern tilt-relief web app"
+    />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Soul Harvest",
-        "alternateName": "Soul Harvester",
-        "url": "https://soulharvesting.pages.dev/",
-        "description": "Free satirical League of Legends tilt-relief web application. Seal your teammate's Riot ID in the Shadow Isles lantern, log their crime, check the Riot ID Soul Shield Vault, and climb the daily harvester leaderboard.",
-        "applicationCategory": "EntertainmentApplication",
-        "operatingSystem": "Any",
-        "browserRequirements": "Requires JavaScript",
-        "isAccessibleForFree": true,
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "image": "https://soulharvesting.pages.dev/og-card.png",
-        "keywords": "Soul Harvest, League of Legends tilt relief, Shadow Isles lantern, Riot ID Soul Shield, LoL ranked tilt, satirical fan app"
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Soul Harvester",
+            "alternateName": "Soul Harvest",
+            "url": "https://soulharvester.org/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Soul Harvest",
+            "alternateName": "Soul Harvester",
+            "url": "https://soulharvester.org/",
+            "description": "Free satirical League of Legends tilt-relief web application. Seal your teammate's Riot ID in the Shadow Isles lantern, log their crime, check the Riot ID Soul Shield Vault, and climb the daily harvester leaderboard.",
+            "applicationCategory": "EntertainmentApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "image": "https://soulharvester.org/og-card.png",
+            "keywords": "Soul Harvest, Soul Harvester, League of Legends tilt relief, Shadow Isles lantern, Thresh lantern, Riot ID Soul Shield, LoL ranked tilt, League of Legends Discord bot, satirical fan app",
+            "featureList": [
+              "5 animated Shadow Isles harvest rituals",
+              "Riot ID Soul Shield Vault cooldown lookup",
+              "Daily harvester leaderboard and Whispers from the Mist feed",
+              "Shareable PNG receipt cards and 9:16 story posters",
+              "Discord OAuth sign-in, achievements, and slash commands (/reap, /daily, /vault)"
+            ]
+          }
+        ]
       }
     </script>
     <link
@@ -70,7 +101,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./css/tokens.css?v=20261253v2" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261256v2" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261219v1" />
     <link rel="stylesheet" href="./css/presences.css?v=20261253v2" />   
     <link rel="stylesheet" href="./css/rituals.css?v=20261253v2" />
     <link rel="stylesheet" href="./css/encounters.css?v=20261253v2" />
@@ -625,6 +656,11 @@
           properties. Riot Games, and all associated properties are trademarks or registered
           trademarks of Riot Games, Inc.
         </span>
+        <nav class="sanctum-footer-links" aria-label="Legal">
+          <a href="/privacy">Privacy Policy</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/terms">Terms of Service</a>
+        </nav>
       </footer>
     </div>
 
@@ -1167,18 +1203,18 @@
 
     <!-- Core Data, Storage & Shield -->
     <script defer src="./js/core/utils.js?v=20261216v1"></script>
-    <script defer src="./js/core/data.js?v=20261216v1"></script>
+    <script defer src="./js/core/data.js?v=20261219v1"></script>
     <script defer src="./js/core/soulStore.js?v=20261213v2"></script>
     <script defer src="./js/core/soulShield.js?v=20261213v2"></script>
-    <script defer src="./js/core/share.js?v=20261213v2"></script>
+    <script defer src="./js/core/share.js?v=20261219v1"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
     <script defer src="./js/fx/audio.js?v=20261213v2"></script>
     <script defer src="./js/fx/mistCanvas.js?v=20261216v3"></script>
     <script defer src="./js/fx/lantern.js?v=20261256v2"></script>
-    <script defer src="./js/fx/receiptCard.js?v=20261213v2"></script>
+    <script defer src="./js/fx/receiptCard.js?v=20261219v1"></script>
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261216v3"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261219v1"></script>
     <script defer src="./js/ui/profile.js?v=20261224v2"></script>
     <script defer src="./js/ui/vault.js?v=20261213v2"></script>
     <script defer src="./js/ui/mistFeed.js?v=20261216v1"></script>

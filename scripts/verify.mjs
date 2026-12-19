@@ -648,7 +648,7 @@ async function importFn(relPath) {
   return import(buildEsmDataUrl(path.join(ROOT, relPath)));
 }
 
-const ORIGIN = 'https://soulharvesting.pages.dev';
+const ORIGIN = 'https://soulharvester.org';
 function makeReq(urlPath, { method = 'GET', body, origin = ORIGIN, cookie, ip = '203.0.113.10' } = {}) {
   const headers = new Headers({ 'CF-Connecting-IP': ip });
   if (origin) headers.set('Origin', origin);
@@ -767,7 +767,7 @@ await test('/api/auth: Discord-only session verify, password actions removed, le
   }
 
   // Cross-site Sec-Fetch-Site rejected on POST
-  const csrfReq = new Request('https://soulharvesting.pages.dev/api/auth', {
+  const csrfReq = new Request('https://soulharvester.org/api/auth', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
     body: JSON.stringify({ action: 'logout' }),
@@ -1071,7 +1071,7 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
 
 await test('_middleware.js: dynamic Discord Bounty Link embeds sanitize input & filter custom sins', () => {
   const meta = middlewareApi.buildEmbedMeta(
-    new URL('https://soulharvesting.pages.dev/?target=Yasuo%23EUW&region=euw&ritual=iron_curse&crime=0%2F10+Powerspike')
+    new URL('https://soulharvester.org/?target=Yasuo%23EUW&region=euw&ritual=iron_curse&crime=0%2F10+Powerspike')
   );
   assert.equal(meta.title, 'Soul Bounty: Yasuo#EUW [EUW] — Iron IV Curse');
   assert.ok(meta.description.startsWith('Crime: 0/10 Powerspike · '));
@@ -1080,7 +1080,7 @@ await test('_middleware.js: dynamic Discord Bounty Link embeds sanitize input & 
 
   // Non-preset custom crime text is omitted from public Discord embeds
   const customCrimeMeta = middlewareApi.buildEmbedMeta(
-    new URL('https://soulharvesting.pages.dev/?target=Teemo%23NA1&region=na&crime=Custom+spam+text')
+    new URL('https://soulharvester.org/?target=Teemo%23NA1&region=na&crime=Custom+spam+text')
   );
   assert.equal(customCrimeMeta.title, 'Soul Bounty: Teemo#NA1 [NA]');
   assert.equal(customCrimeMeta.description.includes('Custom'), false);
