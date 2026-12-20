@@ -67,22 +67,25 @@ function pickChallengeIconId(currentIconId) {
 }
 
 async function riotFetchJson(url, apiKey) {
-  const res = await fetch(url, {
-    cache: 'no-store',
-    cf: { cacheTtl: 0, cacheEverything: false },
-    headers: {
-      'X-Riot-Token': apiKey,
-      Accept: 'application/json',
-      'Cache-Control': 'no-cache',
-    },
-  });
-  let data = null;
   try {
-    data = await res.json();
+    const res = await fetch(url, {
+      cf: { cacheTtl: 0, cacheEverything: false },
+      headers: {
+        'X-Riot-Token': apiKey,
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
+      },
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_err) {
+      data = null;
+    }
+    return { ok: res.ok, status: res.status, data };
   } catch (_err) {
-    data = null;
+    return { ok: false, status: 502, data: null };
   }
-  return { ok: res.ok, status: res.status, data };
 }
 
 function mapRiotHttpError(status, notFoundMessage) {
