@@ -24,9 +24,7 @@ import { getAuthenticatedUserRecord, toPublicUser } from '../auth.js';
 
 const CHALLENGE_TTL_SECONDS = 15 * 60;
 const DDRAGON_VERSION = '14.24.1';
-const STARTER_ICON_IDS = [
-  0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28,
-];
+const STARTER_ICON_IDS = [0, 1, 6, 7, 10, 19, 20, 23, 28];
 
 const REGION_ROUTING = {
   euw: { platform: 'euw1', regional: 'europe' },
@@ -70,9 +68,12 @@ function pickChallengeIconId(currentIconId) {
 
 async function riotFetchJson(url, apiKey) {
   const res = await fetch(url, {
+    cache: 'no-store',
+    cf: { cacheTtl: 0, cacheEverything: false },
     headers: {
       'X-Riot-Token': apiKey,
       Accept: 'application/json',
+      'Cache-Control': 'no-cache',
     },
   });
   let data = null;
@@ -323,12 +324,13 @@ export async function onRequestPost({ request, env }) {
 
     const liveIconId = Number(sumRes.data && sumRes.data.profileIconId);
     if (liveIconId !== challenge.targetIconId) {
+      const seenLabel = Number.isFinite(liveIconId) ? `#${liveIconId}` : 'unknown';
       return jsonResponse(
         {
           error: 'icon_mismatch',
           currentIconId: Number.isFinite(liveIconId) ? liveIconId : null,
           targetIconId: challenge.targetIconId,
-          message: `Profile icon does not match yet (expected starter icon #${challenge.targetIconId}). Change your icon in the League client, wait a few seconds, and click Verify again.`,
+          message: `Profile icon does not match yet (Riot currently sees ${seenLabel}, expected #${challenge.targetIconId}). Save the icon in the League client, wait ~10s, and click Verify again.`,
         },
         409
       );
