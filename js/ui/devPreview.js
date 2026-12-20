@@ -208,6 +208,7 @@
           discordAvatar: null,
           createdAt: (existing && existing.createdAt) || Date.now(),
           achievements: (existing && existing.achievements) || {},
+          stats: (existing && existing.stats) || {},
         });
         ctx.profile.refreshHistory();
         if (ctx.profile.isOpen()) ctx.profile.render();

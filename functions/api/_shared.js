@@ -11,6 +11,9 @@ export const HOUR_MS = 60 * 60 * 1000;
 export const RESET_HOUR_UTC = 0;
 export const DAILY_TTL_SECONDS = 48 * 60 * 60;
 const RATE_LIMIT_TTL_SECONDS = 65 * 60;
+const D1_PRUNE_INTERVAL_MS = 10 * 60 * 1000;
+const TEXT_ENCODER = new TextEncoder();
+let lastD1PruneAt = 0;
 
 export const RITUAL_COLORS = {
   lantern: '#2de2b3',
@@ -55,6 +58,16 @@ export function jsonResponse(body, status = 200, extraHeaders = {}) {
 }
 
 export function createD1Store(db, fallbackKv = null) {
+  function maybePruneExpired() {
+    const now = Date.now();
+    if (now - lastD1PruneAt < D1_PRUNE_INTERVAL_MS) return;
+    lastD1PruneAt = now;
+    db.prepare('DELETE FROM kv_store WHERE expires_at IS NOT NULL AND expires_at > 0 AND expires_at <= ?')
+      .bind(now)
+      .run()
+      .catch(() => {});
+  }
+
   return {
     async get(key) {
       const k = String(key || '');
@@ -107,6 +120,7 @@ export function createD1Store(db, fallbackKv = null) {
         )
         .bind(k, String(value), expiresAt)
         .run();
+      maybePruneExpired();
     },
 
     async delete(key) {
@@ -196,6 +210,23 @@ export function getClientIp(request) {
   return (cfIp || (fwd ? fwd.split(',')[0] : '') || '').trim().slice(0, 64);
 }
 
+export async function hashActorIdentifier(rawValue, env) {
+  const val = String(rawValue || '').trim();
+  if (!val) return 'anon';
+  const secret = String(
+    (env && (env.RATE_LIMIT_SECRET || env.IP_HASH_SECRET || env.DISCORD_CLIENT_SECRET || env.BOT_API_SECRET)) ||
+      'soul-harvest-rl-salt-v1'
+  ).trim();
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', TEXT_ENCODER.encode(`${secret}:${val}`));
+    const bytes = new Uint8Array(digest);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `h:${hex.slice(0, 24)}`;
+  } catch (_err) {
+    return 'anon';
+  }
+}
+
 export function enforceSameOrigin(request) {
   const fetchSite = (request.headers.get('Sec-Fetch-Site') || '').trim().toLowerCase();
   if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'none') {
@@ -231,7 +262,12 @@ export async function enforceWriteGuards(request, kv, endpointName, maxPerHour =
     }
 
     const botDiscordId = isBot ? String(request.headers.get('X-Discord-User-Id') || '').trim() : '';
-    const actorBucket = botDiscordId ? `discord:${botDiscordId}` : (getClientIp(request) || 'anon');
+    const rawIp = getClientIp(request);
+    const actorBucket = botDiscordId
+        ? `discord:${botDiscordId}`
+        : rawIp
+            ? await hashActorIdentifier(rawIp, kv._env)
+            : 'anon';
     const now = Date.now();
     const hourBucket = Math.floor(now / HOUR_MS);
     const resetAt = (hourBucket + 1) * HOUR_MS;
@@ -251,7 +287,7 @@ export async function enforceWriteGuards(request, kv, endpointName, maxPerHour =
                 429
             );
         }
-        await kv.put(rlKey, String(used + 1), { expirationTtl: RATE_TTL_SECONDS });
+        await kv.put(rlKey, String(used + 1), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
     } catch (_err) {
         // Fail open on transient KV read hiccups
     }
@@ -295,6 +331,8 @@ export const ACHIEVEMENT_IDS = Object.freeze({
   ENCORE_DEATHSINGER: 'encore_deathsinger',
   DARK_SOVEREIGNS_CHOSEN: 'dark_sovereigns_chosen',
   HARBINGER_0333: 'harbinger_0333',
+  STREAK_7_DAYS: 'streak_7_days',
+  STREAK_30_DAYS: 'streak_30_days',
 });
 
 export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
@@ -326,7 +364,31 @@ export function normalizeUserStats(raw) {
     karthusStreak: Math.max(0, Math.floor(Number(s.karthusStreak) || 0)),
     surgeKarthusCount: Math.max(0, Math.floor(Number(s.surgeKarthusCount) || 0)),
     surgeDayKey: typeof s.surgeDayKey === 'string' ? s.surgeDayKey.slice(0, 16) : '',
+    dailyStreak: Math.max(0, Math.floor(Number(s.dailyStreak) || 0)),
+    bestDailyStreak: Math.max(0, Math.floor(Number(s.bestDailyStreak) || 0)),
+    lastStreakDayKey: typeof s.lastStreakDayKey === 'string' ? s.lastStreakDayKey.slice(0, 16) : '',
   };
+}
+
+export function computeNextDailyStreak(prevStats, nowMs = Date.now()) {
+  const prev = normalizeUserStats(prevStats);
+  const todayKey = getHarvestDayKey(nowMs, 0);
+  const yesterdayKey = getHarvestDayKey(nowMs - 24 * HOUR_MS, 0);
+
+  let count;
+  let incremented;
+  if (prev.lastStreakDayKey === todayKey && prev.dailyStreak > 0) {
+    count = prev.dailyStreak;
+    incremented = false;
+  } else if (prev.lastStreakDayKey === yesterdayKey && prev.dailyStreak > 0) {
+    count = prev.dailyStreak + 1;
+    incremented = true;
+  } else {
+    count = 1;
+    incremented = true;
+  }
+  const bestCount = Math.max(prev.bestDailyStreak, count);
+  return { count, bestCount, lastDayKey: todayKey, incremented };
 }
 
 export function computeAchievementBonuses(achievements, stats) {
@@ -345,13 +407,17 @@ export function computeAchievementBonuses(achievements, stats) {
   const hasEncore = Boolean(map[ACHIEVEMENT_IDS.ENCORE_DEATHSINGER]);
   const hasDarkSovereign = Boolean(map[ACHIEVEMENT_IDS.DARK_SOVEREIGNS_CHOSEN]);
   const hasHarbinger = Boolean(map[ACHIEVEMENT_IDS.HARBINGER_0333]);
+  const hasStreak7 = Boolean(map[ACHIEVEMENT_IDS.STREAK_7_DAYS]);
+  const hasStreak30 = Boolean(map[ACHIEVEMENT_IDS.STREAK_30_DAYS]);
 
   const rareChanceBonus = Number(
     (
       (hasWhisper ? 0.001 : 0) +
       (hasEncore ? 0.002 : 0) +
       (hasDarkSovereign ? 0.002 : 0) +
-      (hasHarbinger ? 0.001 : 0)
+      (hasHarbinger ? 0.001 : 0) +
+      (hasStreak7 ? 0.001 : 0) +
+      (hasStreak30 ? 0.002 : 0)
     ).toFixed(4)
   );
   const shieldReductionMs =
@@ -361,7 +427,8 @@ export function computeAchievementBonuses(achievements, stats) {
     (hasRelentless ? 1 : 0) +
     (hasDarkSovereign ? 1 : 0) +
     (hasLambsDenial ? 2 : 0) +
-    (hasHarbinger ? 1 : 0);
+    (hasHarbinger ? 1 : 0) +
+    (hasStreak30 ? 1 : 0);
   const viegoEchoBonus = hasSovereign ? 0.02 : 0;
   const twinHarvestChance = hasTwin ? 0.01 : 0;
 

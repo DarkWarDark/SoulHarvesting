@@ -810,6 +810,15 @@
       bonusLabel: '+2% Ruined Echo',
     },
     {
+      id: 'streak_7_days',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      name: 'Seven-Night Vigil',
+      requirement: 'Harvest at least 1 soul for 7 consecutive UTC days.',
+      reward: '+0.1% rare encounter chance',
+      bonusLabel: '+0.1% Rare Chance',
+    },
+    {
       id: 'relentless_harvester',
       tier: 'gold',
       tierLabel: 'GOLD',
@@ -845,6 +854,15 @@
       requirement: 'Defy the Spear of Vengeance twice without pause.',
       reward: '-5m Soul Shield (stacks to 50m)',
       bonusLabel: '-5m Soul Shield',
+    },
+    {
+      id: 'streak_30_days',
+      tier: 'gold',
+      tierLabel: 'GOLD',
+      name: 'Eternal Flame of the Lantern',
+      requirement: 'Harvest at least 1 soul for 30 consecutive UTC days.',
+      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance',
+      bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
     },
     {
       id: 'encore_deathsinger',
@@ -988,13 +1006,17 @@
     var hasEncore = Boolean(map.encore_deathsinger);
     var hasDarkSovereign = Boolean(map.dark_sovereigns_chosen);
     var hasHarbinger = Boolean(map.harbinger_0333 || (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked()));
+    var hasStreak7 = Boolean(map.streak_7_days);
+    var hasStreak30 = Boolean(map.streak_30_days);
 
     var rareChanceBonus = Number(
       (
         (hasWhisper ? 0.001 : 0) +
         (hasEncore ? 0.002 : 0) +
         (hasDarkSovereign ? 0.002 : 0) +
-        (hasHarbinger ? 0.001 : 0)
+        (hasHarbinger ? 0.001 : 0) +
+        (hasStreak7 ? 0.001 : 0) +
+        (hasStreak30 ? 0.002 : 0)
       ).toFixed(4)
     );
     var shieldReductionMs =
@@ -1004,7 +1026,8 @@
       (hasRelentless ? 1 : 0) +
       (hasDarkSovereign ? 1 : 0) +
       (hasLambsDenial ? 2 : 0) +
-      (hasHarbinger ? 1 : 0);
+      (hasHarbinger ? 1 : 0) +
+      (hasStreak30 ? 1 : 0);
     var viegoEchoBonus = hasSovereign ? 0.02 : 0;
     var twinHarvestChance = hasTwin ? 0.01 : 0;
 

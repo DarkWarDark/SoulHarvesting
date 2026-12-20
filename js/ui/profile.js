@@ -69,12 +69,11 @@
     var usernameKey = String(raw.usernameKey || username).trim().toLowerCase();
     var achievements = raw.achievements && typeof raw.achievements === 'object' ? Object.assign({}, raw.achievements) : {};
     var stats = raw.stats && typeof raw.stats === 'object' ? Object.assign({}, raw.stats) : {};
-    var bonuses =
-      raw.bonuses && typeof raw.bonuses === 'object'
+    var bonuses = ns.computeAchievementBonuses
+      ? ns.computeAchievementBonuses(achievements, stats)
+      : raw.bonuses && typeof raw.bonuses === 'object'
         ? Object.assign({}, raw.bonuses)
-        : ns.computeAchievementBonuses
-          ? ns.computeAchievementBonuses(achievements, stats)
-          : { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0, compendium: {} };
+        : { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0, viegoEchoBonus: 0, twinHarvestChance: 0, ironCladReceipt: false, compendium: {} };
     return {
       username: username,
       usernameKey: usernameKey,
@@ -100,6 +99,7 @@
     this.store = opts.store;
     this.callbacks = opts;
     this.authEndpoint = '/api/auth';
+    this.riotVerifyEndpoint = '/api/riot/verify';
     this.backdrop = document.getElementById('profile-backdrop');
     this.body = document.getElementById('profile-modal-body');
     this.closeBtn = document.getElementById('close-profile-btn');
@@ -124,6 +124,10 @@
     this.historySeq = 0;
     this.authScope = 'local';
     this.discordEnabled = false;
+    this.riotEnabled = false;
+    this.riotPending = null;
+    this.riotBusy = false;
+    this.riotNotice = null;
     this.authBanner = consumeAuthRedirectBanner();
     this.history = { incoming: [], outgoing: [], scope: 'local' };
 
@@ -160,6 +164,15 @@
         var revokeBtn = e.target.closest ? e.target.closest('#profile-revoke-sessions-btn') : null;
         if (revokeBtn) { self.revokeAllSessions(revokeBtn); return; }
 
+        var riotConfirmBtn = e.target.closest ? e.target.closest('#riot-verify-confirm-btn') : null;
+        if (riotConfirmBtn) { self.confirmRiotBind(); return; }
+
+        var riotCancelBtn = e.target.closest ? e.target.closest('#riot-verify-cancel-btn') : null;
+        if (riotCancelBtn) { self.cancelRiotBind(); return; }
+
+        var riotUnbindBtn = e.target.closest ? e.target.closest('#riot-unbind-btn') : null;
+        if (riotUnbindBtn) { self.unbindRiotId(); return; }
+
         var tabBtn = e.target.closest ? e.target.closest('[data-tab]') : null;
         if (tabBtn) {
           self.activeTab = tabBtn.getAttribute('data-tab');
@@ -169,6 +182,15 @@
         var reapBtn = e.target.closest ? e.target.closest('[data-reap-again]') : null;
         if (reapBtn) {
           self.triggerBindTarget(reapBtn.getAttribute('data-reap-again'), reapBtn.getAttribute('data-region'));
+        }
+      });
+      this.body.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (form && form.id === 'riot-bind-form') {
+          e.preventDefault();
+          var idInput = form.querySelector('#riot-bind-id-input');
+          var regSelect = form.querySelector('#riot-bind-region-select');
+          self.startRiotBind(idInput ? idInput.value : '', regSelect ? regSelect.value : 'euw');
         }
       });
     }
@@ -203,6 +225,7 @@
         var data = res.data;
         self.authScope = data && data.scope === 'global' ? 'global' : 'local';
         self.discordEnabled = Boolean(data && data.discordEnabled);
+        self.riotEnabled = Boolean(data && data.riotEnabled);
         if (data && data.authenticated && data.user) {
           self.saveProfile(data.user);
           self.refreshHistory();
@@ -537,10 +560,182 @@
       .then(finish);
   };
 
+  ProfileController.prototype.fetchRiotPendingState = function () {
+    var self = this;
+    if (!this.profile || this.profile.boundRiotId || this.authScope !== 'global' || !ns.utils.canUseRemoteHttp()) {
+      return Promise.resolve(null);
+    }
+    return ns.utils
+      .fetchJsonWithTimeout(this.riotVerifyEndpoint, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' }, 5000)
+      .then(function (res) {
+        if (!res.ok || !res.data) return null;
+        if (typeof res.data.riotEnabled === 'boolean') self.riotEnabled = res.data.riotEnabled;
+        self.riotPending = res.data.pending || null;
+        if (self.isOpen()) self.render();
+        return self.riotPending;
+      })
+      .catch(function () { return null; });
+  };
+
+  ProfileController.prototype.startRiotBind = function (rawRiotId, rawRegion) {
+    if (this.riotBusy || !this.profile) return;
+    var riotId = String(rawRiotId || '').trim();
+    var region = String(rawRegion || 'euw').trim().toLowerCase();
+    if (!riotId || riotId.indexOf('#') <= 0) {
+      this.riotNotice = { tone: 'error', text: 'Enter your full Riot ID with #TAG (e.g. Yasuo#EUW).' };
+      this.render();
+      return;
+    }
+    if (!ns.utils.canUseRemoteHttp() || this.authScope !== 'global') {
+      this.riotNotice = { tone: 'error', text: 'Riot API verification requires a live Sanctum connection.' };
+      this.render();
+      return;
+    }
+
+    var self = this;
+    this.riotBusy = true;
+    this.riotNotice = null;
+    this.render();
+
+    ns.utils
+      .fetchJsonWithTimeout(
+        this.riotVerifyEndpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ action: 'start', riotId: riotId, region: region }),
+          cache: 'no-store',
+        },
+        8000
+      )
+      .then(function (res) {
+        self.riotBusy = false;
+        if (res.ok && res.data && res.data.pending) {
+          self.riotPending = res.data.pending;
+          self.riotNotice = { tone: 'success', text: 'Account found! Equip the starter icon below in your League client, then click Verify Icon.' };
+        } else {
+          self.riotNotice = { tone: 'error', text: (res.data && res.data.message) || 'Could not look up that Riot ID.' };
+        }
+        self.render();
+      })
+      .catch(function () {
+        self.riotBusy = false;
+        self.riotNotice = { tone: 'error', text: 'Could not reach the Sanctum Riot verifier right now.' };
+        self.render();
+      });
+  };
+
+  ProfileController.prototype.confirmRiotBind = function () {
+    if (this.riotBusy || !this.profile || !this.riotPending) return;
+    var self = this;
+    this.riotBusy = true;
+    this.riotNotice = null;
+    this.render();
+
+    ns.utils
+      .fetchJsonWithTimeout(
+        this.riotVerifyEndpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ action: 'confirm' }),
+          cache: 'no-store',
+        },
+        8000
+      )
+      .then(function (res) {
+        self.riotBusy = false;
+        if (res.ok && res.data && res.data.user) {
+          self.riotPending = null;
+          self.riotNotice = { tone: 'success', text: 'Riot ID verified! Private anonymous Soul Alerts are now active.' };
+          self.saveProfile(res.data.user);
+          self.refreshHistory();
+          self.render();
+          return;
+        }
+        if (res.status === 410) self.riotPending = null;
+        self.riotNotice = { tone: 'error', text: (res.data && res.data.message) || 'Profile icon did not match yet.' };
+        self.render();
+      })
+      .catch(function () {
+        self.riotBusy = false;
+        self.riotNotice = { tone: 'error', text: 'Could not verify your icon right now. Try again.' };
+        self.render();
+      });
+  };
+
+  ProfileController.prototype.cancelRiotBind = function () {
+    if (this.riotBusy) return;
+    var self = this;
+    this.riotPending = null;
+    this.riotNotice = null;
+    this.render();
+    if (ns.utils.canUseRemoteHttp() && this.authScope === 'global') {
+      ns.utils
+        .fetchJsonWithTimeout(
+          this.riotVerifyEndpoint,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ action: 'cancel' }),
+            cache: 'no-store',
+          },
+          4000
+        )
+        .catch(function () {});
+    }
+  };
+
+  ProfileController.prototype.unbindRiotId = function () {
+    if (this.riotBusy || !this.profile || !this.profile.boundRiotId) return;
+    if (!ns.utils.canUseRemoteHttp() || this.authScope !== 'global') {
+      this.riotNotice = { tone: 'error', text: 'Unbinding requires a live Sanctum connection.' };
+      this.render();
+      return;
+    }
+    var self = this;
+    this.riotBusy = true;
+    this.riotNotice = null;
+    this.render();
+
+    ns.utils
+      .fetchJsonWithTimeout(
+        this.riotVerifyEndpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ action: 'unbind' }),
+          cache: 'no-store',
+        },
+        6000
+      )
+      .then(function (res) {
+        self.riotBusy = false;
+        if (res.ok && res.data && res.data.user) {
+          self.riotPending = null;
+          self.riotNotice = { tone: 'success', text: 'Riot ID unbound from your Sanctum account.' };
+          self.saveProfile(res.data.user);
+          self.refreshHistory();
+          self.render();
+          return;
+        }
+        self.riotNotice = { tone: 'error', text: (res.data && res.data.message) || 'Could not unbind Riot ID.' };
+        self.render();
+      })
+      .catch(function () {
+        self.riotBusy = false;
+        self.riotNotice = { tone: 'error', text: 'Could not reach the Sanctum right now.' };
+        self.render();
+      });
+  };
+
   ProfileController.prototype.open = function () {
     var self = this;
     this.render();
-    if (this.profile) this.refreshHistory();
+    if (this.profile) {
+      this.refreshHistory();
+      if (!this.profile.boundRiotId) this.fetchRiotPendingState();
+    }
     this.modal.open(function () {
       if (self.closeBtn && typeof self.closeBtn.focus === 'function') self.closeBtn.focus();
     });
@@ -596,10 +791,17 @@
     }
 
     if (this.activeTab === 'achievements') {
-      var list = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS : [];
+      var TIER_ORDER = { bronze: 0, silver: 1, gold: 2, mythic: 3 };
+      var list = (Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS.slice() : []).sort(function (a, b) {
+        var ta = TIER_ORDER[a.tier] !== undefined ? TIER_ORDER[a.tier] : 99;
+        var tb = TIER_ORDER[b.tier] !== undefined ? TIER_ORDER[b.tier] : 99;
+        return ta - tb;
+      });
       var unlockedMap = this.getMergedAchievements();
       var stats = p.stats || {};
-      var bonuses = p.bonuses || (ns.computeAchievementBonuses ? ns.computeAchievementBonuses(unlockedMap, stats) : {});
+      var bonuses = ns.computeAchievementBonuses
+        ? ns.computeAchievementBonuses(unlockedMap, stats)
+        : p.bonuses || {};
       var activePerks = [];
       if (bonuses.rareChanceBonus > 0) {
         activePerks.push('+' + (bonuses.rareChanceBonus * 100).toFixed(1) + '% Rare Chance');
@@ -641,6 +843,10 @@
           progressNote = ' <span class="achievement-progress-pill">' + Math.min(100, stats.dailySouls) + '/100 today</span>';
         } else if (!isUnlocked && ach.id === 'twin_harvest' && typeof stats.lifetimeSouls === 'number') {
           progressNote = ' <span class="achievement-progress-pill">' + Math.min(500, stats.lifetimeSouls) + '/500</span>';
+        } else if (!isUnlocked && ach.id === 'streak_7_days' && typeof stats.dailyStreak === 'number') {
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(7, stats.dailyStreak) + '/7 days</span>';
+        } else if (!isUnlocked && ach.id === 'streak_30_days' && typeof stats.dailyStreak === 'number') {
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(30, stats.dailyStreak) + '/30 days</span>';
         }
         return (
           '<div class="achievement-card tier-' + ns.escapeHtml(ach.tier) + (isUnlocked ? ' is-unlocked' : ' is-locked') + '">' +
@@ -689,7 +895,7 @@
         return (
           '<div class="profile-empty">' +
           '  <p>No League account bound yet.</p>' +
-          '  <span>Once Riot API verification is enabled, bind your Riot ID above to receive private, anonymous alerts whenever your soul is sealed in the lantern.</span>' +
+          '  <span>Verify your Riot ID above to receive private, anonymous Soul Alerts whenever someone seals your soul in the lantern.</span>' +
           '</div>'
         );
       }
@@ -745,6 +951,97 @@
       '</div>';
   };
 
+  ProfileController.prototype.renderRiotBindCard = function (p) {
+    var noticeHtml =
+      this.riotNotice && this.riotNotice.text
+        ? '<p class="form-feedback ' +
+          (this.riotNotice.tone === 'error' ? 'error' : 'success') +
+          ' riot-bind-feedback" role="status">' +
+          ns.escapeHtml(this.riotNotice.text) +
+          '</p>'
+        : '';
+
+    if (p.boundRiotId) {
+      var regionMeta = p.boundRegion && ns.getRegion ? ns.getRegion(p.boundRegion) : null;
+      return (
+        '<div class="riot-bind-card is-bound">' +
+        '  <div class="riot-bind-info">' +
+        '    <span class="riot-bind-eyebrow">VERIFIED RIOT ID</span>' +
+        '    <strong>' +
+        ns.escapeHtml(p.boundRiotId) +
+        (regionMeta ? ' <span class="region-tag">' + ns.escapeHtml(regionMeta.label) + '</span>' : '') +
+        '    </strong>' +
+        '    <span class="riot-bind-note">Private anonymous Soul Alerts are active for this account.</span>' +
+        noticeHtml +
+        '  </div>' +
+        '  <div class="riot-bind-actions">' +
+        '    <span class="status-chip shielded">Verified</span>' +
+        '    <button type="button" id="riot-unbind-btn" class="mini-btn"' + (this.riotBusy ? ' disabled' : '') + '>Unbind</button>' +
+        '  </div>' +
+        '</div>'
+      );
+    }
+
+    if (this.riotPending) {
+      var pend = this.riotPending;
+      var pendRegion = pend.region ? String(pend.region).toUpperCase() : '';
+      return (
+        '<div class="riot-bind-card riot-bind-card-column is-pending">' +
+        '  <div class="riot-bind-info">' +
+        '    <span class="riot-bind-eyebrow">VERIFY RIOT ID OWNERSHIP</span>' +
+        '    <strong>' + ns.escapeHtml(pend.riotId) + (pendRegion ? ' [' + ns.escapeHtml(pendRegion) + ']' : '') + '</strong>' +
+        '    <div class="riot-challenge-row">' +
+        '      <img src="' + ns.escapeHtml(pend.iconUrl) + '" alt="Starter icon #' + ns.escapeHtml(pend.targetIconId) + '" class="riot-challenge-icon" width="44" height="44" />' +
+        '      <span class="riot-bind-note">Equip starter Profile Icon <strong>#' + ns.escapeHtml(pend.targetIconId) + '</strong> in your League client, wait a few seconds, then click <strong>Verify Icon</strong>. You can switch back right after.</span>' +
+        '    </div>' +
+        noticeHtml +
+        '  </div>' +
+        '  <div class="riot-bind-actions">' +
+        '    <button type="button" id="riot-verify-confirm-btn" class="mini-btn accent"' + (this.riotBusy ? ' disabled' : '') + '>' + (this.riotBusy ? 'Checking\u2026' : 'Verify Icon') + '</button>' +
+        '    <button type="button" id="riot-verify-cancel-btn" class="mini-btn"' + (this.riotBusy ? ' disabled' : '') + '>Cancel</button>' +
+        '  </div>' +
+        '</div>'
+      );
+    }
+
+    if (!this.riotEnabled && this.authScope === 'global') {
+      return (
+        '<div class="riot-bind-card">' +
+        '  <div class="riot-bind-info">' +
+        '    <span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span>' +
+        '    <strong>Bind Riot ID via Riot API</strong>' +
+        '    <span class="riot-bind-note">Add your <code>RIOT_API_KEY</code> secret on Cloudflare Pages to enable Riot ID verification for private anonymous Soul Alerts.</span>' +
+        '  </div>' +
+        '  <span class="status-chip soon">Awaiting Key</span>' +
+        '</div>'
+      );
+    }
+
+    var regions = Array.isArray(ns.REGIONS) ? ns.REGIONS : [{ id: 'euw', label: 'EUW' }];
+    var defaultReg = p.boundRegion || ns.DEFAULT_REGION || 'euw';
+    var optionsHtml = regions
+      .map(function (r) {
+        return '<option value="' + ns.escapeHtml(r.id) + '"' + (r.id === defaultReg ? ' selected' : '') + '>' + ns.escapeHtml(r.label) + '</option>';
+      })
+      .join('');
+
+    return (
+      '<div class="riot-bind-card riot-bind-card-column">' +
+      '  <div class="riot-bind-info">' +
+      '    <span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span>' +
+      '    <strong>Verify Riot ID for Anonymous Soul Alerts</strong>' +
+      '    <span class="riot-bind-note">Prove ownership with a quick League profile icon check so you receive private alerts whenever someone seals your soul (reapers stay anonymous).</span>' +
+      '  </div>' +
+      '  <form id="riot-bind-form" class="riot-bind-form" novalidate>' +
+      '    <input type="text" id="riot-bind-id-input" class="riot-bind-input" placeholder="GameName#TAG" maxlength="44" autocomplete="off" spellcheck="false" required />' +
+      '    <select id="riot-bind-region-select" class="riot-bind-select" aria-label="League region">' + optionsHtml + '</select>' +
+      '    <button type="submit" class="mini-btn accent"' + (this.riotBusy ? ' disabled' : '') + '>' + (this.riotBusy ? 'Checking\u2026' : 'Verify') + '</button>' +
+      '  </form>' +
+      noticeHtml +
+      '</div>'
+    );
+  };
+
   ProfileController.prototype.renderSignedInView = function () {
     var p = this.profile;
     var historySouls = countHarvestedSouls(this.history.outgoing);
@@ -756,9 +1053,7 @@
     var rank = ns.getReaperRank ? ns.getReaperRank(totalHarvestedSouls) : { title: 'Soul Reaper', tier: 'warden' };
     var incomingCount = p.boundKey ? this.history.incoming.length : 0;
 
-    var riotBindCard = p.boundRiotId
-      ? '<div class="riot-bind-card is-bound"><div class="riot-bind-info"><span class="riot-bind-eyebrow">VERIFIED RIOT ID</span><strong>' + ns.escapeHtml(p.boundRiotId) + '</strong><span class="riot-bind-note">Private anonymous Soul Alerts are active for this account.</span></div><span class="status-chip shielded">Bound</span></div>'
-      : '<div class="riot-bind-card"><div class="riot-bind-info"><span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span><strong>Bind Riot ID via Riot API</strong><span class="riot-bind-note">Coming soon &mdash; verify your summoner once our Riot API key is live to receive private alerts if your soul is sealed (reapers stay anonymous).</span></div><span class="status-chip soon">Coming Soon</span></div>';
+    var riotBindCard = this.renderRiotBindCard(p);
 
     var avatarHtml = p.discordAvatar
       ? '<img src="' + ns.escapeHtml(p.discordAvatar) + '" alt="" class="profile-avatar-img" loading="lazy" />'

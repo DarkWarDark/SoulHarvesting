@@ -14,6 +14,7 @@ import {
   parseJsonBody,
   getKv,
   getClientIp,
+  hashActorIdentifier,
   enforceSameOrigin,
   sanitizeText,
   normalizeSoulKey,
@@ -21,6 +22,7 @@ import {
   toPublicSoulRecord,
   normalizeAchievements,
   normalizeUserStats,
+  computeNextDailyStreak,
   computeAchievementBonuses,
 } from './_shared.js';
 import { getAuthenticatedUserRecord } from './auth.js';
@@ -68,10 +70,10 @@ function rollTwoStageEncounter(nowMs, opts = {}) {
   return eligible[eligible.length - 1].id;
 }
 
-function getActorKey(request, authUserKey, fallbackReaperKey = null) {
+async function getActorKey(request, env, authUserKey, fallbackReaperKey = null) {
     if (authUserKey) return `acct:${authUserKey.slice(0, 64)}`;
     const ip = getClientIp(request);
-    if (ip) return `ip:${ip}`;
+    if (ip) return `ip:${await hashActorIdentifier(ip, env)}`;
     if (fallbackReaperKey) return `reaper:${fallbackReaperKey.slice(0, 64)}`;
     return 'anon';
 }
@@ -142,8 +144,9 @@ export async function handleSoulGet(request, env, keyParam) {
     const activeUser = await getAuthenticatedUserRecord(request, kv);
     const bonuses = computeAchievementBonuses(activeUser && activeUser.achievements, activeUser && activeUser.stats);
     const hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
-      const actorKey = getActorKey(
+      const actorKey = await getActorKey(
           request,
+          env,
           activeUser && activeUser.usernameKey,
           normalizeSoulKey(url.searchParams.get('reaper')) || null
       );
@@ -230,7 +233,7 @@ export async function handleSoulPut(request, env, keyParam) {
   const reaperKey = authUserKey || normalizeSoulKey(body.lastReaperKey) || null;
   const hourBucket = Math.floor(now / HOUR_MS);
   const resetAt = (hourBucket + 1) * HOUR_MS;
-  const actorKey = getActorKey(request, authUserKey, reaperKey);
+  const actorKey = await getActorKey(request, env, authUserKey, reaperKey);
   const rateKey = `rate:hour:${hourBucket}:${actorKey}`;
   const viegoKey = `viego:hour:${hourBucket}:${actorKey}`;
 
@@ -442,6 +445,7 @@ export async function handleSoulPut(request, env, keyParam) {
 
   // Update server-authoritative user stats & evaluate all harvest achievements
   let nextStats = null;
+  let streakResult = null;
   if (updatedUserRecord) {
     const prevStats = normalizeUserStats(updatedUserRecord.stats);
     const dayKey = getHarvestDayKey(now);
@@ -459,6 +463,7 @@ export async function handleSoulPut(request, env, keyParam) {
         : prevStats.surgeDayKey === utcDayKey
           ? prevStats.surgeKarthusCount
           : 0;
+    streakResult = computeNextDailyStreak(prevStats, now);
 
     nextStats = {
       lifetimeSouls: nextLifetimeSouls,
@@ -471,6 +476,9 @@ export async function handleSoulPut(request, env, keyParam) {
       karthusStreak: nextKarthusStreak,
       surgeKarthusCount: nextSurgeKarthus,
       surgeDayKey: isKarthusRequiem && isSurge ? utcDayKey : prevStats.surgeDayKey,
+      dailyStreak: streakResult.count,
+      bestDailyStreak: streakResult.bestCount,
+      lastStreakDayKey: streakResult.lastDayKey,
     };
 
     updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
@@ -485,6 +493,8 @@ export async function handleSoulPut(request, env, keyParam) {
     }
     if (nextDailySouls >= 100) candidates.push(ACHIEVEMENT_IDS.RELENTLESS_HARVESTER);
     if (nextLifetimeSouls >= 500) candidates.push(ACHIEVEMENT_IDS.TWIN_HARVEST);
+    if (streakResult.count >= 7) candidates.push(ACHIEVEMENT_IDS.STREAK_7_DAYS);
+    if (streakResult.count >= 30) candidates.push(ACHIEVEMENT_IDS.STREAK_30_DAYS);
 
     updatedUserRecord = applyAchievementUnlocks(updatedUserRecord, candidates, now);
     bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats);
@@ -552,6 +562,7 @@ export async function handleSoulPut(request, env, keyParam) {
     newlyUnlocked,
     bonuses,
     stats: nextStats,
+    streak: streakResult,
     record: toPublicSoulRecord(record, effectiveCooldownMs),
     hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
     scope: 'global',

@@ -17,8 +17,26 @@ import {
 } from './_shared.js';
 
 export const SESSION_COOKIE_NAME = 'sh_session';
+export const HOST_SESSION_COOKIE_NAME = '__Host-sh_session';
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const TEXT_ENCODER = new TextEncoder();
+
+export function isHttpsRequest(request) {
+    try {
+        return new URL(request.url).protocol === 'https:';
+    } catch (_err) {
+        return true;
+    }
+}
+
+export function getSessionCookieName(request) {
+    return isHttpsRequest(request) ? HOST_SESSION_COOKIE_NAME : SESSION_COOKIE_NAME;
+}
+
+export function readSessionCookie(request) {
+    const cookies = parseCookies(request);
+    return cookies[HOST_SESSION_COOKIE_NAME] || cookies[SESSION_COOKIE_NAME] || '';
+}
 
 function toHex(bytes) {
     return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -62,14 +80,10 @@ export function parseCookies(request) {
 }
 
 export function buildSessionCookie(request, token, maxAgeSeconds) {
-    let isHttps = true;
-    try {
-        isHttps = new URL(request.url).protocol === 'https:';
-    } catch (_err) {
-        // default true
-    }
+    const isHttps = isHttpsRequest(request);
+    const cookieName = isHttps ? HOST_SESSION_COOKIE_NAME : SESSION_COOKIE_NAME;
     const parts = [
-        `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+        `${cookieName}=${encodeURIComponent(token)}`,
         'Path=/',
         'HttpOnly',
         'SameSite=Lax',
@@ -185,7 +199,7 @@ export async function getAuthenticatedUserRecord(request, kv) {
         }
     }
 
-    const token = parseCookies(request)[SESSION_COOKIE_NAME];
+    const token = readSessionCookie(request);
     if (!token) return null;
 
     try {
@@ -211,14 +225,19 @@ export async function getAuthenticatedUser(request, kv) {
     return record ? toPublicUser(record) : null;
 }
 
+export function isRiotApiConfigured(env) {
+    return Boolean(env && typeof env.RIOT_API_KEY === 'string' && env.RIOT_API_KEY.trim());
+}
+
 export async function onRequestGet({ request, env }) {
     const kv = getKv(env);
     const discordEnabled = isDiscordOAuthConfigured(env);
-    if (!kv) return kvUnavailableResponse({ authenticated: false, user: null, discordEnabled });
+    const riotEnabled = isRiotApiConfigured(env);
+    if (!kv) return kvUnavailableResponse({ authenticated: false, user: null, discordEnabled, riotEnabled });
 
     const user = await getAuthenticatedUser(request, kv);
     return jsonResponse(
-        { authenticated: Boolean(user), user: user || null, discordEnabled, scope: 'global' },
+        { authenticated: Boolean(user), user: user || null, discordEnabled, riotEnabled, scope: 'global' },
         200
     );
 }
@@ -235,7 +254,7 @@ export async function onRequestPost({ request, env }) {
         const guardErr = await enforceWriteGuards(request, kv, 'auth_logout', 30);
         if (guardErr) return guardErr;
 
-        const token = parseCookies(request)[SESSION_COOKIE_NAME];
+        const token = readSessionCookie(request);
         if (token) {
             try {
                 await kv.delete(`session:${await hashSessionToken(token)}`);

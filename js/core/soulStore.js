@@ -69,6 +69,9 @@
     if (src.stats && typeof src.stats === 'object') {
       target.stats = Object.assign({}, src.stats);
     }
+    if (src.streak && typeof src.streak === 'object') {
+      target.streak = Object.assign({}, src.streak);
+    }
     if (typeof src.bonusSouls === 'number' && src.bonusSouls > 0) target.bonusSouls = src.bonusSouls;
     return target;
   }
