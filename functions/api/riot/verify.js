@@ -22,7 +22,7 @@ import {
 } from '../_shared.js';
 import { getAuthenticatedUserRecord, toPublicUser } from '../auth.js';
 
-const CHALLENGE_TTL_SECONDS = 15 * 60;
+const CHALLENGE_TTL_SECONDS = 30 * 60;
 const DDRAGON_VERSION = '14.24.1';
 const STARTER_ICON_IDS = [0, 1, 6, 7, 10, 19, 20, 23, 28];
 
@@ -343,7 +343,7 @@ export async function onRequestPost({ request, env }) {
           error: 'icon_mismatch',
           currentIconId: Number.isFinite(liveIconId) ? liveIconId : null,
           targetIconId: challenge.targetIconId,
-          message: `Profile icon does not match yet (Riot currently sees ${seenLabel}, expected #${challenge.targetIconId}). Equip any different starter icon in the League client, wait ~10s, and click Verify again.`,
+          message: `Riot's API still sees icon ${seenLabel} (waiting for #${challenge.targetIconId}). Riot caches profile icons for up to ~5 minutes — keep the icon equipped and click Verify again shortly.`,
         },
         409
       );
