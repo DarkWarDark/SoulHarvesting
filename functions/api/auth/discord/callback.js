@@ -12,7 +12,11 @@ import {
   createSessionCookie,
   isDiscordOAuthConfigured,
 } from '../../auth.js';
-import { DISCORD_STATE_COOKIE, buildDiscordStateCookie } from '../discord.js';
+import {
+  DISCORD_STATE_COOKIE,
+  HOST_DISCORD_STATE_COOKIE,
+  buildDiscordStateCookie,
+} from '../discord.js';
 
 const DISCORD_ID_PATTERN = /^\d{15,22}$/;
 const DISCORD_AVATAR_PATTERN = /^[a-zA-Z0-9_-]{4,64}$/;
@@ -92,7 +96,8 @@ export async function onRequestGet({ request, env }) {
 
   const code = String(url.searchParams.get('code') || '').trim();
   const state = String(url.searchParams.get('state') || '').trim();
-  const cookieState = parseCookies(request)[DISCORD_STATE_COOKIE] || '';
+  const cookies = parseCookies(request);
+  const cookieState = cookies[HOST_DISCORD_STATE_COOKIE] || cookies[DISCORD_STATE_COOKIE] || '';
 
   if (!code || !state || !cookieState || !constantTimeEqual(state, cookieState)) {
     return redirectWithCookies(request, origin, 'auth_error', 'discord_invalid_state');

@@ -198,7 +198,15 @@
       return y + '-' + m + '-' + day;
     }
 
-    function recordDailyStreak() {
+    function recordDailyStreak(serverStreak) {
+      if (serverStreak && typeof serverStreak.count === 'number' && serverStreak.count >= 1) {
+        var sCount = Math.max(1, Math.floor(serverStreak.count));
+        var sDayKey = typeof serverStreak.lastDayKey === 'string' ? serverStreak.lastDayKey : formatUtcDayKey(Date.now());
+        if (ns.utils && ns.utils.storage) {
+          ns.utils.storage.set(STREAK_STORAGE_KEY, JSON.stringify({ count: sCount, lastDayKey: sDayKey }));
+        }
+        return { count: sCount, incremented: Boolean(serverStreak.incremented) };
+      }
       var now = Date.now();
       var todayKey = formatUtcDayKey(now);
       var yesterdayKey = formatUtcDayKey(now - 24 * 60 * 60 * 1000);
@@ -528,6 +536,7 @@
             ? Number(prev.surgeKarthusCount) || 0
             : 0;
 
+      var streakInfo = recordDailyStreak();
       var nextStats = {
         lifetimeSouls: nextLifetime,
         dailySouls: nextDaily,
@@ -539,6 +548,9 @@
         karthusStreak: nextKarStreak,
         surgeKarthusCount: nextSurgeKar,
         surgeDayKey: opts.isKarthus && isSurge ? utcDayKey : prev.surgeDayKey || '',
+        dailyStreak: streakInfo.count,
+        bestDailyStreak: Math.max(Number(prev.bestDailyStreak) || 0, streakInfo.count),
+        lastStreakDayKey: utcDayKey,
       };
 
       var ids = [];
@@ -550,10 +562,13 @@
       if (opts.reapsUnderViego >= 7) ids.push('sovereigns_dominion');
       if (nextDaily >= 100) ids.push('relentless_harvester');
       if (nextLifetime >= 500) ids.push('twin_harvest');
+      if (streakInfo.count >= 7) ids.push('streak_7_days');
+      if (streakInfo.count >= 30) ids.push('streak_30_days');
 
       profile.handleUnlockedAchievements(ids, null, nextStats);
       eventsHud.renderHourlyQuota();
       eventsHud.syncMordeAura();
+      return streakInfo;
     }
 
     function executeReap(rawName, rawOffense, ritualObj) {
@@ -692,12 +707,13 @@
           var effectiveRitualId = isKarthus ? 'karthus_requiem' : isViegoTrigger ? 'viego_domination' : ritualObj.id;
           var isFirstHarvestReceipt = isFirstVisitZeroSouls();
 
+          var localStreak = null;
           if (shield.getStoreMode() !== 'remote') {
             var viegoCount =
               (attempt.record && attempt.record.viego && attempt.record.viego.reapsUnderViego) ||
               (attempt.viego && attempt.viego.reapsUnderViego) ||
               0;
-            evaluateLocalAchievements({
+            localStreak = evaluateLocalAchievements({
               isKarthus: isKarthus,
               isViegoTrigger: isViegoTrigger,
               ritualId: ritualObj.id,
@@ -771,7 +787,7 @@
             ironCladReceipt: ironCladReceipt,
             fiddleTerrified: fiddleTerrified,
             isFirstHarvest: isFirstHarvestReceipt,
-            streak: recordDailyStreak(),
+            streak: localStreak || recordDailyStreak(attempt.streak),
             timestamp: attempt.record.reapedAt,
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,

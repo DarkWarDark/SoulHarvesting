@@ -9,21 +9,23 @@ import {
   generateToken,
   hashSessionToken,
   isDiscordOAuthConfigured,
+  isHttpsRequest,
 } from '../auth.js';
 
 export const DISCORD_STATE_COOKIE = 'sh_discord_state';
+export const HOST_DISCORD_STATE_COOKIE = '__Host-sh_discord_state';
 const STATE_TTL_SECONDS = 10 * 60;
 
+export function getDiscordStateCookieName(request) {
+  return isHttpsRequest(request) ? HOST_DISCORD_STATE_COOKIE : DISCORD_STATE_COOKIE;
+}
+
 export function buildDiscordStateCookie(request, value, maxAgeSeconds) {
-  let isHttps = true;
-  try {
-    isHttps = new URL(request.url).protocol === 'https:';
-  } catch (_err) {
-    // default true
-  }
+  const isHttps = isHttpsRequest(request);
+  const cookieName = isHttps ? HOST_DISCORD_STATE_COOKIE : DISCORD_STATE_COOKIE;
   const parts = [
-    `${DISCORD_STATE_COOKIE}=${encodeURIComponent(value)}`,
-    'Path=/api/auth/discord',
+    `${cookieName}=${encodeURIComponent(value)}`,
+    'Path=/',
     'HttpOnly',
     'SameSite=Lax',
     `Max-Age=${maxAgeSeconds}`,

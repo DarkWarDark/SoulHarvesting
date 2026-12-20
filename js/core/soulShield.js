@@ -724,6 +724,7 @@
               newlyUnlocked: saved && Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
               bonuses: (saved && saved.bonuses) || null,
               stats: (saved && saved.stats) || null,
+              streak: (saved && saved.streak) || null,
               record: saved,
               status: self.buildStatus(id, saved),
               hourly: nextHourly,
