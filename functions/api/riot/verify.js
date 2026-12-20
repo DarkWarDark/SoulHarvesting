@@ -155,7 +155,7 @@ export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse();
 
-  const guardErr = await enforceWriteGuards(request, kv, 'riot_verify', 20);
+  const guardErr = await enforceWriteGuards(request, kv, 'riot_verify_v2', 60);
   if (guardErr) return guardErr;
 
   const userRecord = await getAuthenticatedUserRecord(request, kv);

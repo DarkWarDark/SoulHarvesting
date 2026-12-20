@@ -280,6 +280,7 @@ export async function enforceWriteGuards(request, kv, endpointName, maxPerHour =
             return jsonResponse(
                 {
                     error: 'rate_limited',
+                    message: 'Too many requests this hour. Please wait a bit before trying again.',
                     limit: maxPerHour,
                     resetAt,
                     retryAfterMs: Math.max(1000, resetAt - now),
