@@ -275,6 +275,7 @@ export async function onRequestPost({ request, env }) {
       boundKey: normalizeSoulKey(canonicalName),
       region,
       platform: route.platform,
+      initialIconId: Number.isFinite(currentIconId) ? currentIconId : null,
       targetIconId,
       expiresAt,
     };
@@ -326,14 +327,23 @@ export async function onRequestPost({ request, env }) {
     }
 
     const liveIconId = Number(sumRes.data && sumRes.data.profileIconId);
-    if (liveIconId !== challenge.targetIconId) {
+    const matchedTarget = Number.isFinite(liveIconId) && liveIconId === challenge.targetIconId;
+    const matchedDifferentStarter =
+      Number.isFinite(liveIconId) &&
+      liveIconId >= 0 &&
+      liveIconId <= 28 &&
+      challenge.initialIconId !== null &&
+      challenge.initialIconId !== undefined &&
+      liveIconId !== challenge.initialIconId;
+
+    if (!matchedTarget && !matchedDifferentStarter) {
       const seenLabel = Number.isFinite(liveIconId) ? `#${liveIconId}` : 'unknown';
       return jsonResponse(
         {
           error: 'icon_mismatch',
           currentIconId: Number.isFinite(liveIconId) ? liveIconId : null,
           targetIconId: challenge.targetIconId,
-          message: `Profile icon does not match yet (Riot currently sees ${seenLabel}, expected #${challenge.targetIconId}). Save the icon in the League client, wait ~10s, and click Verify again.`,
+          message: `Profile icon does not match yet (Riot currently sees ${seenLabel}, expected #${challenge.targetIconId}). Equip any different starter icon in the League client, wait ~10s, and click Verify again.`,
         },
         409
       );
