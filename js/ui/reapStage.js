@@ -1080,8 +1080,13 @@
         btn.disabled = true;
         if (label) label.textContent = busyText;
       }
-      Promise.resolve()
-        .then(actionFn)
+      var actionPromise;
+      try {
+        actionPromise = Promise.resolve(actionFn());
+      } catch (syncErr) {
+        actionPromise = Promise.reject(syncErr);
+      }
+      actionPromise
         .then(function (outcome) {
           btn.disabled = false;
           if (outcome && outcome.cancelled) {
