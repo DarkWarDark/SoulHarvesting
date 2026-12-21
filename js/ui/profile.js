@@ -242,6 +242,17 @@
   };
 
   ProfileController.prototype.getProfile = function () { return this.profile; };
+  ProfileController.prototype.getTotalHarvestedSouls = function () {
+    if (!this.profile) return null;
+    var historySouls = countHarvestedSouls(this.history && this.history.outgoing);
+    var statLifetimeSouls =
+      this.profile.stats &&
+      typeof this.profile.stats.lifetimeSouls === 'number' &&
+      Number.isFinite(this.profile.stats.lifetimeSouls)
+        ? Math.max(0, Math.floor(this.profile.stats.lifetimeSouls))
+        : 0;
+    return Math.max(statLifetimeSouls, historySouls);
+  };
   ProfileController.prototype.isOpen = function () { return this.modal.isOpen(); };
   ProfileController.prototype.isCompendiumOpen = function () { return this.compendiumModal.isOpen(); };
 
@@ -357,6 +368,7 @@
           scope: data.scope || 'local',
         };
         self.syncNavButton();
+        if (self.callbacks.onSoulsChange) self.callbacks.onSoulsChange(self.getTotalHarvestedSouls());
         if (self.isOpen()) self.render();
         return self.history;
       })
@@ -847,6 +859,16 @@
           progressNote = ' <span class="achievement-progress-pill">' + Math.min(7, stats.dailyStreak) + '/7 days</span>';
         } else if (!isUnlocked && ach.id === 'streak_30_days' && typeof stats.dailyStreak === 'number') {
           progressNote = ' <span class="achievement-progress-pill">' + Math.min(30, stats.dailyStreak) + '/30 days</span>';
+        } else if (!isUnlocked && ach.id === 'chain_apprentice') {
+          var rc = stats.ritualCounts && typeof stats.ritualCounts === 'object' ? stats.ritualCounts : {};
+          var doneRituals = ['lantern', 'shatter', 'iron_curse', 'perma_mute'].filter(function (k) {
+            return (Number(rc[k]) || 0) >= 3;
+          }).length;
+          progressNote = ' <span class="achievement-progress-pill">' + doneRituals + '/4 rituals</span>';
+        } else if (!isUnlocked && ach.id === 'world_reaper') {
+          var regCount = Array.isArray(stats.regionsHarvested) ? stats.regionsHarvested.length : 0;
+          var totalRegs = Array.isArray(ns.REGIONS) ? ns.REGIONS.length : 11;
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(totalRegs, regCount) + '/' + totalRegs + ' regions</span>';
         }
         return (
           '<div class="achievement-card tier-' + ns.escapeHtml(ach.tier) + (isUnlocked ? ' is-unlocked' : ' is-locked') + '">' +
@@ -864,7 +886,37 @@
         );
       }).join('');
 
-      return perksHtml + '<div class="achievement-list">' + cardsHtml + '</div>';
+      var allBadges = Array.isArray(ns.PROFILE_BADGES) ? ns.PROFILE_BADGES : [];
+      var compProgress = this.getCompendiumProgress();
+      var badgesShowcaseHtml = allBadges.length
+        ? '<div class="profile-badges-showcase">' +
+          '  <span class="bonuses-label">Profile Badges</span>' +
+          '  <div class="profile-badges-grid">' +
+          allBadges
+            .map(function (b) {
+              var hasBadge = typeof b.check === 'function' && b.check(p, unlockedMap, compProgress);
+              var hideSecret = Boolean(b.secret && !hasBadge);
+              var label = hideSecret ? '?????' : b.label;
+              var desc = hideSecret ? 'Secret badge \u2014 discover how to unlock.' : b.description;
+              return (
+                '<span class="profile-badge-pill badge-' +
+                ns.escapeHtml(b.style || 'riot') +
+                (hasBadge ? ' is-earned' : ' is-locked') +
+                '" title="' +
+                ns.escapeHtml(desc) +
+                '">' +
+                (hasBadge ? b.iconSvg : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>') +
+                '<span>' +
+                ns.escapeHtml(label) +
+                '</span></span>'
+              );
+            })
+            .join('') +
+          '  </div>' +
+          '</div>'
+        : '';
+
+      return perksHtml + badgesShowcaseHtml + '<div class="achievement-list">' + cardsHtml + '</div>';
     }
 
     if (this.activeTab === 'security') {
@@ -1044,12 +1096,7 @@
 
   ProfileController.prototype.renderSignedInView = function () {
     var p = this.profile;
-    var historySouls = countHarvestedSouls(this.history.outgoing);
-    var statLifetimeSouls =
-      p.stats && typeof p.stats.lifetimeSouls === 'number' && Number.isFinite(p.stats.lifetimeSouls)
-        ? Math.max(0, Math.floor(p.stats.lifetimeSouls))
-        : 0;
-    var totalHarvestedSouls = Math.max(statLifetimeSouls, historySouls);
+    var totalHarvestedSouls = this.getTotalHarvestedSouls() || 0;
     var rank = ns.getReaperRank ? ns.getReaperRank(totalHarvestedSouls) : { title: 'Soul Reaper', tier: 'warden' };
     var incomingCount = p.boundKey ? this.history.incoming.length : 0;
 
@@ -1059,15 +1106,35 @@
       ? '<img src="' + ns.escapeHtml(p.discordAvatar) + '" alt="" class="profile-avatar-img" loading="lazy" />'
       : ns.escapeHtml(getInitials(p.username));
 
-    var unlockedCount = Object.keys(this.getMergedAchievements()).length;
+    var unlockedMap = this.getMergedAchievements();
+    var unlockedCount = Object.keys(unlockedMap).length;
     var totalAch = Array.isArray(ns.ACHIEVEMENTS) ? ns.ACHIEVEMENTS.length : 3;
+    var earnedBadges =
+      typeof ns.getEarnedProfileBadges === 'function'
+        ? ns.getEarnedProfileBadges(p, unlockedMap, this.getCompendiumProgress())
+        : [];
+    var earnedBadgesHtml = earnedBadges
+      .map(function (b) {
+        return (
+          '<span class="profile-badge-pill badge-' +
+          ns.escapeHtml(b.style || 'riot') +
+          ' is-earned" title="' +
+          ns.escapeHtml(b.description || b.label) +
+          '">' +
+          b.iconSvg +
+          '<span>' +
+          ns.escapeHtml(b.label) +
+          '</span></span>'
+        );
+      })
+      .join('');
 
     this.body.innerHTML =
       this.renderAuthBanner() +
       '<div class="profile-identity-banner">' +
       '  <div class="profile-id-left">' +
       '    <div class="profile-avatar" aria-hidden="true">' + avatarHtml + '</div>' +
-      '    <div><div class="profile-id-row"><strong class="profile-riot-id">' + ns.escapeHtml(p.username) + '</strong></div><div class="profile-badges-row"><span class="reaper-rank-badge tier-' + ns.escapeHtml(rank.tier) + '">' + ns.escapeHtml(rank.title) + '</span><span class="reaper-rank-badge tier-discord">Discord</span></div></div>' +
+      '    <div><div class="profile-id-row"><strong class="profile-riot-id">' + ns.escapeHtml(p.username) + '</strong></div><div class="profile-badges-row"><span class="reaper-rank-badge tier-' + ns.escapeHtml(rank.tier) + '">' + ns.escapeHtml(rank.title) + '</span><span class="reaper-rank-badge tier-discord">Discord</span>' + earnedBadgesHtml + '</div></div>' +
       '  </div>' +
       '  <div class="profile-id-actions"><button type="button" id="profile-signout-btn" class="mini-btn" title="Sign out of your Sanctum account">Sign Out</button></div>' +
       '</div>' +

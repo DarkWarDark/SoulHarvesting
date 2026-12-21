@@ -236,6 +236,41 @@
         });
       };
 
+      ns.unlockAll = function () {
+        if (!ctx.profile) return null;
+        if (!ctx.profile.getProfile()) ns.devSignIn();
+        var p = ctx.profile.getProfile();
+        var now = Date.now();
+        var allAch = {};
+        (ns.ACHIEVEMENTS || []).forEach(function (a) { allAch[a.id] = now; });
+        if (ns.markFiddlesticksLocalUnlocked) ns.markFiddlesticksLocalUnlocked();
+        var nextStats = Object.assign({}, p.stats || {}, {
+          lifetimeSouls: Math.max(500, (p.stats && p.stats.lifetimeSouls) || 0),
+          dailySouls: Math.max(100, (p.stats && p.stats.dailySouls) || 0),
+          mordeWindowSouls: Math.max(10, (p.stats && p.stats.mordeWindowSouls) || 0),
+          dailyStreak: Math.max(30, (p.stats && p.stats.dailyStreak) || 0),
+          bestDailyStreak: Math.max(30, (p.stats && p.stats.bestDailyStreak) || 0),
+          viegoWitnessed: true,
+          kindredWitnessed: true,
+          fiddlesticksWitnessed: true,
+          ritualCounts: { lantern: 3, shatter: 3, iron_curse: 3, perma_mute: 3 },
+          regionsHarvested: (ns.REGIONS || []).map(function (r) { return r.id; }),
+        });
+        ctx.profile.saveProfile(
+          Object.assign({}, p, {
+            boundRiotId: p.boundRiotId || 'LocalWarden#EUW',
+            boundKey: p.boundKey || 'localwarden#euw',
+            boundRegion: p.boundRegion || 'euw',
+            riotVerified: true,
+            achievements: allAch,
+            stats: nextStats,
+          })
+        );
+        ctx.profile.activeTab = 'achievements';
+        ctx.profile.open();
+        return ctx.profile.getProfile();
+      };
+
       ns.resetAchievements = function () {
         if (!ctx.profile || !ctx.profile.getProfile()) return;
         var p = ctx.profile.getProfile();

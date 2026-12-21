@@ -19,6 +19,7 @@ import { getAuthenticatedUserRecord, toPublicUser } from './auth.js';
 const CLIENT_CLAIMABLE_ACHIEVEMENTS = new Set([
   ACHIEVEMENT_IDS.WHISPER_LANTERN,
   ACHIEVEMENT_IDS.HARBINGER_0333,
+  ACHIEVEMENT_IDS.MIRROR_WARD,
 ]);
 
 export async function onRequestPost({ request, env }) {
@@ -43,6 +44,13 @@ export async function onRequestPost({ request, env }) {
   if (!CLIENT_CLAIMABLE_ACHIEVEMENTS.has(id)) {
     return jsonResponse(
       { error: 'forbidden_achievement', message: 'This achievement can only be awarded by the Sanctum server.' },
+      403
+    );
+  }
+
+  if (id === ACHIEVEMENT_IDS.MIRROR_WARD && (!userRecord.riotVerified || !userRecord.boundKey)) {
+    return jsonResponse(
+      { error: 'riot_verification_required', message: 'Verify your Riot ID first to unlock this secret.' },
       403
     );
   }

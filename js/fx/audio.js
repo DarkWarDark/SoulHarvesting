@@ -278,6 +278,9 @@
     this.volume = 0.85;
     this.decodedBuffers = {};
     this.audioElements = {};
+    this.preloadPromises = {};
+    this.failedAudioSrcs = {};
+    this.preloadedGroups = {};
     this.activeVoiceNode = null;
     this.activeVoiceGain = null;
     this.activeVoiceEl = null;
@@ -571,30 +574,108 @@
       source.start(startAt, safeOffset);
     };
 
+    var isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    var failedAt = this.failedAudioSrcs && this.failedAudioSrcs[src];
+    var recentlyFailed = Boolean(failedAt && Date.now() - failedAt < 60000);
+
     if (ctx && this.decodedBuffers[src]) {
       startBuffer(this.decodedBuffers[src], delay);
       return;
     }
 
+    if ((isOffline || recentlyFailed) && ns.utils.canUseRemoteHttp()) {
+      if (!isCancelled() && fallbackFn) fallbackFn();
+      return;
+    }
+
     if (ctx && ns.utils.canUseRemoteHttp()) {
       var requestedAt = ctx.currentTime;
-      fetch(src)
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.arrayBuffer();
-        })
-        .then(function (arr) { return ctx.decodeAudioData(arr); })
+      var loader =
+        this.preloadPromises[src] ||
+        fetch(src)
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.arrayBuffer();
+          })
+          .then(function (arr) { return ctx.decodeAudioData(arr); })
+          .then(function (buffer) {
+            self.decodedBuffers[src] = buffer;
+            delete self.preloadPromises[src];
+            delete self.failedAudioSrcs[src];
+            return buffer;
+          });
+      loader
         .then(function (buffer) {
-          self.decodedBuffers[src] = buffer;
-          startBuffer(buffer, delay - (ctx.currentTime - requestedAt));
+          if (buffer) startBuffer(buffer, delay - (ctx.currentTime - requestedAt));
         })
         .catch(function () {
-          if (!isCancelled()) playViaElement(Math.max(0, delay - (ctx.currentTime - requestedAt)));
+          delete self.preloadPromises[src];
+          self.failedAudioSrcs[src] = Date.now();
+          if (!isCancelled()) {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              if (fallbackFn) fallbackFn();
+            } else {
+              playViaElement(Math.max(0, delay - (ctx.currentTime - requestedAt)));
+            }
+          }
         });
       return;
     }
 
     playViaElement(delay);
+  };
+
+  /** Safely preloads a single audio asset on demand (hover/focus), never blocking first paint or failing offline. */
+  SoulAudioEngine.prototype.preloadAsset = function (src) {
+    if (!src || this.muted || this.volume <= 0) return;
+    if (this.decodedBuffers[src] || this.preloadPromises[src]) return;
+    if (!ns.utils || !ns.utils.canUseRemoteHttp || !ns.utils.canUseRemoteHttp()) return;
+    if (typeof navigator !== 'undefined') {
+      if (navigator.onLine === false) return;
+      if (navigator.connection && navigator.connection.saveData) return;
+    }
+    var failedAt = this.failedAudioSrcs[src];
+    if (failedAt && Date.now() - failedAt < 60000) return;
+
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var self = this;
+    this.preloadPromises[src] = fetch(src)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.arrayBuffer();
+      })
+      .then(function (arr) { return ctx.decodeAudioData(arr); })
+      .then(function (buffer) {
+        self.decodedBuffers[src] = buffer;
+        delete self.preloadPromises[src];
+        delete self.failedAudioSrcs[src];
+        return buffer;
+      })
+      .catch(function () {
+        delete self.preloadPromises[src];
+        self.failedAudioSrcs[src] = Date.now();
+        return null;
+      });
+  };
+
+  /** Lazily warms 1–2 relevant champion clips when hovering/focusing a ritual card or the Reap button. */
+  SoulAudioEngine.prototype.preloadForRitual = function (ritualId, opts) {
+    if (this.muted || this.volume <= 0) return;
+    var o = opts || {};
+    var groupKey = o.viegoActive ? 'viego' : ritualId === 'realm_of_death' ? 'mordekaiser' : 'thresh';
+    if (this.preloadedGroups[groupKey]) return;
+    this.preloadedGroups[groupKey] = true;
+
+    if (groupKey === 'viego') {
+      this.preloadAsset(VIEGO_VOICES[0]);
+    } else if (groupKey === 'mordekaiser') {
+      this.preloadAsset(MORDE_Q_SFX);
+      this.preloadAsset(MORDE_CYCLE_TILT_VOICES[0]);
+    } else {
+      this.preloadAsset(CYCLE_TILT_VOICES[0]);
+      if (HIGH_TILT_VOICES[0]) this.preloadAsset(HIGH_TILT_VOICES[0].src);
+    }
   };
 
   SoulAudioEngine.prototype.playVoiceClip = function (src, delaySec, fallbackFn, onEnded) {

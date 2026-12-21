@@ -132,6 +132,10 @@
           eventsHud.renderHourlyQuota();
           eventsHud.syncViegoPresence();
         }
+        if (typeof syncLantern === 'function') syncLantern();
+      },
+      onSoulsChange: function () {
+        if (typeof syncLantern === 'function') syncLantern();
       },
       onReapTarget: function (target) {
         if (!target || !target.riotId || !summonerInput) return;
@@ -289,8 +293,11 @@
             : ritual.accent;
       document.documentElement.style.setProperty('--ritual-accent', effectiveAccent);
       mistCanvas.setAccent(effectiveAccent);
+      var profileSouls =
+        profile && typeof profile.getTotalHarvestedSouls === 'function' ? profile.getTotalHarvestedSouls() : null;
+      var displayedSouls = typeof profileSouls === 'number' ? profileSouls : localSoulCount;
       lantern.update({
-        soulCount: localSoulCount,
+        soulCount: displayedSouls,
         tiltLevel: state.tiltValue,
         accent: effectiveAccent,
         viegoActive: viegoActive,
@@ -537,6 +544,23 @@
             : 0;
 
       var streakInfo = recordDailyStreak();
+      var stdRituals = ['lantern', 'shatter', 'iron_curse', 'perma_mute'];
+      var prevRc = prev.ritualCounts && typeof prev.ritualCounts === 'object' ? prev.ritualCounts : {};
+      var nextRitualCounts = {
+        lantern: Math.max(0, Math.floor(Number(prevRc.lantern) || 0)),
+        shatter: Math.max(0, Math.floor(Number(prevRc.shatter) || 0)),
+        iron_curse: Math.max(0, Math.floor(Number(prevRc.iron_curse) || 0)),
+        perma_mute: Math.max(0, Math.floor(Number(prevRc.perma_mute) || 0)),
+      };
+      if (stdRituals.indexOf(opts.ritualId) >= 0) {
+        nextRitualCounts[opts.ritualId] += gained;
+      }
+      var nextRegions = Array.isArray(prev.regionsHarvested) ? prev.regionsHarvested.slice() : [];
+      if (opts.region && nextRegions.indexOf(opts.region) === -1) {
+        nextRegions.push(opts.region);
+      }
+      var totalRegionCount = Array.isArray(ns.REGIONS) ? ns.REGIONS.length : 11;
+
       var nextStats = {
         lifetimeSouls: nextLifetime,
         dailySouls: nextDaily,
@@ -551,10 +575,14 @@
         dailyStreak: streakInfo.count,
         bestDailyStreak: Math.max(Number(prev.bestDailyStreak) || 0, streakInfo.count),
         lastStreakDayKey: utcDayKey,
+        ritualCounts: nextRitualCounts,
+        regionsHarvested: nextRegions,
       };
 
       var ids = [];
       if (nextLifetime >= 1) ids.push('first_sin_sealed');
+      if (stdRituals.every(function (r) { return (nextRitualCounts[r] || 0) >= 3; })) ids.push('chain_apprentice');
+      if (nextRegions.length >= totalRegionCount) ids.push('world_reaper');
       if (nextMordeWin >= 10) ids.push('iron_revenant');
       if (opts.isKarthus) ids.push('chorus_deathsinger');
       if (nextKarStreak >= 2) ids.push('encore_deathsinger');
@@ -592,6 +620,9 @@
         var parsedTarget = ns.normalizeRiotId ? ns.normalizeRiotId(cleanName) : null;
         if (parsedTarget && parsedTarget.key && parsedTarget.key === activeProfile.key) {
           ns.audio.playSelfReapBlock();
+          if (profile && typeof profile.unlockAchievement === 'function') {
+            profile.unlockAchievement('mirror_ward');
+          }
           reapStage.showSelfReap({
             riotId: activeProfile.riotId || parsedTarget.display || cleanName,
             quip: selfReapDeck.next('The Black Mist stares back. You cannot seal your own soul.'),
@@ -717,6 +748,7 @@
               isKarthus: isKarthus,
               isViegoTrigger: isViegoTrigger,
               ritualId: ritualObj.id,
+              region: region,
               bonusSouls: bonusSouls,
               reapsUnderViego: viegoCount,
             });
@@ -1071,6 +1103,28 @@
     }
 
     // Boot sequence
+    // Safe lazy audio preloading on hover/focus (keeps initial page load instant)
+    if (ritualGridEl && ns.audio && typeof ns.audio.preloadForRitual === 'function') {
+      var warmRitual = function (e) {
+        var card = e.target && e.target.closest ? e.target.closest('.ritual-card[data-ritual]') : null;
+        if (!card) return;
+        ns.audio.preloadForRitual(card.getAttribute('data-ritual'), {
+          viegoActive: Boolean(eventsHud && eventsHud.isViegoModeActive()),
+        });
+      };
+      ritualGridEl.addEventListener('pointerenter', warmRitual, true);
+      ritualGridEl.addEventListener('focusin', warmRitual);
+    }
+    if (reapCtaBtn && ns.audio && typeof ns.audio.preloadForRitual === 'function') {
+      var warmSubmit = function () {
+        ns.audio.preloadForRitual(state.selectedRitualId, {
+          viegoActive: Boolean(eventsHud && eventsHud.isViegoModeActive()),
+        });
+      };
+      reapCtaBtn.addEventListener('pointerenter', warmSubmit, { passive: true });
+      reapCtaBtn.addEventListener('focus', warmSubmit);
+    }
+
     var initialCachedProfile = profile.getProfile();
     if (initialCachedProfile && initialCachedProfile.bonuses) {
       shield.setAccountBonuses(initialCachedProfile.bonuses);

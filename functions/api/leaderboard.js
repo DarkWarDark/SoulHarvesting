@@ -17,7 +17,7 @@ import {
   resolvePublicSin,
   parseIntClamped,
 } from './_shared.js';
-import { getAuthenticatedUser } from './auth.js';
+import { getAuthenticatedUserRecord } from './auth.js';
 
 const MAX_STORED_ENTRIES = 50;
 const TOP_HARVESTERS_LIMIT = 10;
@@ -88,7 +88,9 @@ export async function onRequestGet({ env }) {
   if (!kv) return offlineBoardResponse(dayKey, now);
 
   const board = await readBoard(kv, dayKey);
-  return jsonResponse(buildPayload(dayKey, now, board, 'global'));
+  return jsonResponse(buildPayload(dayKey, now, board, 'global'), 200, {
+    'Cache-Control': 'public, max-age=10, s-maxage=15',
+  });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -97,14 +99,14 @@ export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return offlineBoardResponse(dayKey, now);
 
-  const guardErr = await enforceWriteGuards(request, kv, 'leaderboard', 20);
+  const guardErr = await enforceWriteGuards(request, kv, 'leaderboard', 30);
   if (guardErr) return guardErr;
 
   const parsed = await parseJsonBody(request);
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 
-  const authUser = await getAuthenticatedUser(request, kv);
+  const authUser = await getAuthenticatedUserRecord(request, kv);
   const wardenName = authUser
     ? sanitizeText(authUser.username, MAX_WARDEN_LEN, DEFAULT_WARDEN, true)
     : DEFAULT_WARDEN;
@@ -119,5 +121,7 @@ export async function onRequestPost({ request, env }) {
   board.sins = trimMapToTop(board.sins, MAX_STORED_ENTRIES, crime || null);
 
   await kv.put(`leaderboard:${dayKey}`, JSON.stringify(board), { expirationTtl: DAILY_TTL_SECONDS });
-  return jsonResponse(buildPayload(dayKey, now, board, 'global'));
+  return jsonResponse(buildPayload(dayKey, now, board, 'global'), 200, {
+    'Cache-Control': 'public, max-age=10, s-maxage=15',
+  });
 }

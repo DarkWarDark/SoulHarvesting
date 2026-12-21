@@ -281,6 +281,7 @@ body.viego-intervening .mist-canvas {
   position: relative;
   width: 220px;
   height: 270px;
+  overflow: visible;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -318,6 +319,67 @@ body.viego-intervening .mist-canvas {
 
 .lantern-reaping .lantern-svg {
   transform: scale(1.08);
+}
+
+/* Seasonal Santa Hat perched on the lantern cap */
+.lantern-santa-hat-group {
+  pointer-events: auto;
+}
+
+.lantern-santa-shadow {
+  pointer-events: none;
+  filter: blur(3px);
+}
+
+.lantern-santa-underglow {
+  pointer-events: none;
+  opacity: 0.42;
+  mix-blend-mode: screen;
+  filter: blur(4px);
+  animation: corePulse var(--pulse-duration, 2.4s) ease-in-out infinite;
+}
+
+.lantern-santa-hat {
+  transform-box: view-box;
+  transform-origin: 110px 84px;
+  transform: rotate(-3deg);
+  filter:
+    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.88))
+    drop-shadow(0 4px 12px color-mix(in srgb, var(--lantern-accent, #2de2b3) 42%, transparent));
+  transition: transform 0.28s ease, filter 0.28s ease;
+}
+
+.lantern-svg.lantern-poke-right .lantern-santa-hat {
+  animation: santaHatBounceRight 0.62s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.lantern-svg.lantern-poke-left .lantern-santa-hat {
+  animation: santaHatBounceLeft 0.62s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.lantern-svg.lantern-milestone-flare .lantern-santa-hat {
+  filter:
+    brightness(0.88)
+    contrast(1.1)
+    saturate(0.92)
+    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.85))
+    drop-shadow(0 0 18px color-mix(in srgb, var(--lantern-accent, #2de2b3) 75%, #ffffff));
+}
+
+@keyframes santaHatBounceRight {
+  0% { transform: rotate(-3deg) translateY(0); }
+  22% { transform: rotate(7deg) translateY(-6px) scaleY(1.05); }
+  52% { transform: rotate(-9deg) translateY(-2px) scaleY(0.97); }
+  78% { transform: rotate(-1deg) translateY(-1px); }
+  100% { transform: rotate(-3deg) translateY(0); }
+}
+
+@keyframes santaHatBounceLeft {
+  0% { transform: rotate(-3deg) translateY(0); }
+  22% { transform: rotate(-13deg) translateY(-6px) scaleY(1.05); }
+  52% { transform: rotate(4deg) translateY(-2px) scaleY(0.97); }
+  78% { transform: rotate(-6deg) translateY(-1px); }
+  100% { transform: rotate(-3deg) translateY(0); }
 }
 
 .lantern-core-pulse {
