@@ -135,6 +135,15 @@ export async function createSessionCookie(request, kv, userRecord, extraWrites =
     return buildSessionCookie(request, token, SESSION_TTL_SECONDS);
 }
 
+const INTERNAL_AUTH_USERS = new WeakMap();
+
+export function attachInternalAuthUser(request, userRecord) {
+    if (request && userRecord && userRecord.discordId) {
+        INTERNAL_AUTH_USERS.set(request, userRecord);
+    }
+    return request;
+}
+
 export async function findUserRecordByDiscordId(env, kv, discordId) {
     const id = String(discordId || '').trim();
     if (!id) return null;
@@ -161,6 +170,20 @@ export async function findUserRecordByDiscordId(env, kv, discordId) {
 
 export async function getAuthenticatedUserRecord(request, kv) {
     if (!request || !kv) return null;
+
+    const internalUser = INTERNAL_AUTH_USERS.get(request);
+    if (internalUser && internalUser.discordId) {
+        try {
+            const freshRaw = await kv.get(`user:${internalUser.usernameKey}`);
+            if (freshRaw) {
+                const freshUser = JSON.parse(freshRaw);
+                if (freshUser && freshUser.discordId) return freshUser;
+            }
+        } catch (_err) {
+            // Fall back to attached record
+        }
+        return internalUser;
+    }
 
     if (isTrustedBotRequest(request, kv)) {
         const discordId = String(request.headers.get('X-Discord-User-Id') || '').trim();
