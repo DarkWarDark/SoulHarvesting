@@ -492,7 +492,7 @@
   /* ---- 1200x630 Landscape Soul Receipt Card ---- */
 
   function drawCard(canvas, rawData, champImg) {
-    var ctx = canvas.getContext('2d');
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
     var m = normalizeCardData(rawData);
 
@@ -687,7 +687,7 @@
   /* ---- 1080x1920 Vertical 9:16 Wanted Story Poster ---- */
 
   function drawStoryPoster(canvas, rawData, champImg) {
-    var ctx = canvas.getContext('2d');
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
     var m = normalizeCardData(rawData);
     var cx = POSTER_W / 2;
