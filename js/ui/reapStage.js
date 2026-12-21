@@ -1211,7 +1211,7 @@
 
     var bottomHtml;
     if (isRitual) {
-      bottomHtml = '<div class="ritual-progress-note"><span class="pulse-dot"></span><span>' + ns.escapeHtml(reap.ritualNote || 'Harvesting spectral essence...') + '</span></div>';
+      bottomHtml = '<div class="ritual-progress-note"><span>' + ns.escapeHtml(reap.ritualNote || 'Harvesting spectral essence...') + '</span></div>';
     } else {
       var calmSub = tilt.level >= 9
         ? 'Even the Shadow Isles laughed at <strong>' + tilt.level + '/10</strong> tilt &middot; Take one slow breath before you queue again.'

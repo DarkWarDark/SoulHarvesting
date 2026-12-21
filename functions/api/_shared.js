@@ -24,6 +24,7 @@ export const RITUAL_COLORS = {
 };
 
 export const BASE_RITUALS = new Set(Object.keys(RITUAL_COLORS));
+export const STANDARD_RITUAL_IDS = ['lantern', 'shatter', 'iron_curse', 'perma_mute'];
 export const ALL_FEED_RITUALS = new Set([
   ...BASE_RITUALS,
   'kalista_save',
@@ -244,14 +245,23 @@ export function enforceSameOrigin(request) {
   return null;
 }
 
+export function constantTimeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export function isRiotApiConfigured(env) {
+  return Boolean(env && typeof env.RIOT_API_KEY === 'string' && env.RIOT_API_KEY.trim());
+}
+
 export function isTrustedBotRequest(request, envOrKv) {
     if (!request || !envOrKv) return false;
     const expected = String(envOrKv.BOT_API_SECRET || envOrKv._env?.BOT_API_SECRET || '').trim();
     const provided = String(request.headers.get('X-Bot-Secret') || '').trim();
-    if (!expected || !provided || expected.length !== provided.length) return false;
-    let diff = 0;
-    for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ provided.charCodeAt(i);
-    return diff === 0;
+    if (!expected || !provided) return false;
+    return constantTimeEqual(expected, provided);
 }
 
 export async function enforceWriteGuards(request, kv, endpointName, maxPerHour = 20) {
@@ -334,6 +344,9 @@ export const ACHIEVEMENT_IDS = Object.freeze({
   HARBINGER_0333: 'harbinger_0333',
   STREAK_7_DAYS: 'streak_7_days',
   STREAK_30_DAYS: 'streak_30_days',
+  MIRROR_WARD: 'mirror_ward',
+  CHAIN_APPRENTICE: 'chain_apprentice',
+  WORLD_REAPER: 'world_reaper',
 });
 
 export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
@@ -354,6 +367,18 @@ export function normalizeAchievements(raw) {
 
 export function normalizeUserStats(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
+  const rawRituals = s.ritualCounts && typeof s.ritualCounts === 'object' ? s.ritualCounts : {};
+  const ritualCounts = {};
+  for (const rId of STANDARD_RITUAL_IDS) {
+    ritualCounts[rId] = Math.max(0, Math.floor(Number(rawRituals[rId]) || 0));
+  }
+  const regionSet = new Set();
+  if (Array.isArray(s.regionsHarvested)) {
+    for (const reg of s.regionsHarvested) {
+      const clean = String(reg || '').trim().toLowerCase();
+      if (VALID_REGIONS.has(clean)) regionSet.add(clean);
+    }
+  }
   return {
     lifetimeSouls: Math.max(0, Math.floor(Number(s.lifetimeSouls) || 0)),
     dailySouls: Math.max(0, Math.floor(Number(s.dailySouls) || 0)),
@@ -368,6 +393,8 @@ export function normalizeUserStats(raw) {
     dailyStreak: Math.max(0, Math.floor(Number(s.dailyStreak) || 0)),
     bestDailyStreak: Math.max(0, Math.floor(Number(s.bestDailyStreak) || 0)),
     lastStreakDayKey: typeof s.lastStreakDayKey === 'string' ? s.lastStreakDayKey.slice(0, 16) : '',
+    ritualCounts,
+    regionsHarvested: Array.from(regionSet),
   };
 }
 
@@ -410,6 +437,8 @@ export function computeAchievementBonuses(achievements, stats) {
   const hasHarbinger = Boolean(map[ACHIEVEMENT_IDS.HARBINGER_0333]);
   const hasStreak7 = Boolean(map[ACHIEVEMENT_IDS.STREAK_7_DAYS]);
   const hasStreak30 = Boolean(map[ACHIEVEMENT_IDS.STREAK_30_DAYS]);
+  const hasChainApprentice = Boolean(map[ACHIEVEMENT_IDS.CHAIN_APPRENTICE]);
+  const hasWorldReaper = Boolean(map[ACHIEVEMENT_IDS.WORLD_REAPER]);
 
   const rareChanceBonus = Number(
     (
@@ -418,7 +447,8 @@ export function computeAchievementBonuses(achievements, stats) {
       (hasDarkSovereign ? 0.002 : 0) +
       (hasHarbinger ? 0.001 : 0) +
       (hasStreak7 ? 0.001 : 0) +
-      (hasStreak30 ? 0.002 : 0)
+      (hasStreak30 ? 0.002 : 0) +
+      (hasWorldReaper ? 0.001 : 0)
     ).toFixed(4)
   );
   const shieldReductionMs =
@@ -429,7 +459,8 @@ export function computeAchievementBonuses(achievements, stats) {
     (hasDarkSovereign ? 1 : 0) +
     (hasLambsDenial ? 2 : 0) +
     (hasHarbinger ? 1 : 0) +
-    (hasStreak30 ? 1 : 0);
+    (hasStreak30 ? 1 : 0) +
+    (hasChainApprentice ? 1 : 0);
   const viegoEchoBonus = hasSovereign ? 0.02 : 0;
   const twinHarvestChance = hasTwin ? 0.01 : 0;
 

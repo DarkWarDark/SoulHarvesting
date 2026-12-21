@@ -7,6 +7,7 @@
 import {
   HOUR_MS,
   BASE_RITUALS,
+  STANDARD_RITUAL_IDS,
   VALID_REGIONS,
   ACHIEVEMENT_IDS,
   jsonResponse,
@@ -104,9 +105,8 @@ async function readSoulRecord(kv, key) {
   }
 }
 
-async function readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt, hourlyLimit = HOURLY_REAP_LIMIT) {
+function parseViegoState(raw, hourBucket, usedThisHour, resetAt, hourlyLimit = HOURLY_REAP_LIMIT) {
   try {
-    const raw = await kv.get(viegoKey);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed || typeof parsed !== 'object' || !parsed.active || parsed.hourBucket !== hourBucket) {
       return null;
@@ -150,18 +150,12 @@ export async function handleSoulGet(request, env, keyParam) {
           activeUser && activeUser.usernameKey,
           normalizeSoulKey(url.searchParams.get('reaper')) || null
       );
-    const usedThisHour = Math.max(
-      0,
-      parseInt((await kv.get(`rate:hour:${hourBucket}:${actorKey}`)) || '0', 10) || 0
-    );
-    const viegoState = await readViegoState(
-      kv,
-      `viego:hour:${hourBucket}:${actorKey}`,
-      hourBucket,
-      usedThisHour,
-      resetAt,
-      hourlyLimit
-    );
+    const [rawUsed, rawViego] = await Promise.all([
+      kv.get(`rate:hour:${hourBucket}:${actorKey}`),
+      kv.get(`viego:hour:${hourBucket}:${actorKey}`),
+    ]);
+    const usedThisHour = Math.max(0, parseInt(rawUsed || '0', 10) || 0);
+    const viegoState = parseViegoState(rawViego, hourBucket, usedThisHour, resetAt, hourlyLimit);
 
     return jsonResponse({
       hourly: { used: usedThisHour, limit: hourlyLimit, resetAt, hourBucket },
@@ -205,7 +199,10 @@ export async function handleSoulPut(request, env, keyParam) {
   if (!key || !riotId) return jsonResponse({ error: 'missing_target', scope: 'global' }, 400);
 
   const now = Date.now();
-  const existing = await readSoulRecord(kv, key);
+  const [existing, activeUser] = await Promise.all([
+    readSoulRecord(kv, key),
+    getAuthenticatedUserRecord(request, kv),
+  ]);
 
   // 1. Enforce active Soul Shield before consuming hourly quota
   if (existing) {
@@ -224,7 +221,6 @@ export async function handleSoulPut(request, env, keyParam) {
   }
 
   // 2. Load authenticated user bonuses, enforce hourly limit & load persistent Viego state
-  const activeUser = await getAuthenticatedUserRecord(request, kv);
   let bonuses = computeAchievementBonuses(activeUser && activeUser.achievements, activeUser && activeUser.stats);
   let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
   const effectiveCooldownMs = Math.max(5 * 60 * 1000, COOLDOWN_MS - bonuses.shieldReductionMs);
@@ -237,7 +233,8 @@ export async function handleSoulPut(request, env, keyParam) {
   const rateKey = `rate:hour:${hourBucket}:${actorKey}`;
   const viegoKey = `viego:hour:${hourBucket}:${actorKey}`;
 
-  const usedThisHour = Math.max(0, parseInt((await kv.get(rateKey)) || '0', 10) || 0);
+  const [rawUsed, rawViego] = await Promise.all([kv.get(rateKey), kv.get(viegoKey)]);
+  const usedThisHour = Math.max(0, parseInt(rawUsed || '0', 10) || 0);
   if (usedThisHour >= hourlyLimit) {
     return jsonResponse(
       {
@@ -252,7 +249,7 @@ export async function handleSoulPut(request, env, keyParam) {
     );
   }
 
-  const activeViego = await readViegoState(kv, viegoKey, hourBucket, usedThisHour, resetAt, hourlyLimit);
+  const activeViego = parseViegoState(rawViego, hourBucket, usedThisHour, resetAt, hourlyLimit);
   const region = sanitizeRegion(body.region) || (existing && existing.region) || null;
   const lastCrime = sanitizeText(body.lastCrime, 160) || (existing && existing.lastCrime) || '';
   const lastRitual = sanitizeRitual(body.lastRitual);
@@ -465,6 +462,14 @@ export async function handleSoulPut(request, env, keyParam) {
           : 0;
     streakResult = computeNextDailyStreak(prevStats, now);
 
+    const nextRitualCounts = { ...prevStats.ritualCounts };
+    if (STANDARD_RITUAL_IDS.includes(lastRitual)) {
+      nextRitualCounts[lastRitual] = (Number(nextRitualCounts[lastRitual]) || 0) + bonusSouls;
+    }
+    const nextRegionSet = new Set(prevStats.regionsHarvested || []);
+    if (region && VALID_REGIONS.has(region)) nextRegionSet.add(region);
+    const nextRegionsHarvested = Array.from(nextRegionSet);
+
     nextStats = {
       lifetimeSouls: nextLifetimeSouls,
       dailySouls: nextDailySouls,
@@ -479,11 +484,19 @@ export async function handleSoulPut(request, env, keyParam) {
       dailyStreak: streakResult.count,
       bestDailyStreak: streakResult.bestCount,
       lastStreakDayKey: streakResult.lastDayKey,
+      ritualCounts: nextRitualCounts,
+      regionsHarvested: nextRegionsHarvested,
     };
 
     updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
     const candidates = [];
     if (nextLifetimeSouls >= 1) candidates.push(ACHIEVEMENT_IDS.FIRST_SIN_SEALED);
+    if (STANDARD_RITUAL_IDS.every((rId) => (Number(nextRitualCounts[rId]) || 0) >= 3)) {
+      candidates.push(ACHIEVEMENT_IDS.CHAIN_APPRENTICE);
+    }
+    if (nextRegionsHarvested.length >= VALID_REGIONS.size) {
+      candidates.push(ACHIEVEMENT_IDS.WORLD_REAPER);
+    }
     if (nextMordeWindowSouls >= 10) candidates.push(ACHIEVEMENT_IDS.IRON_REVENANT);
     if (isKarthusRequiem) candidates.push(ACHIEVEMENT_IDS.CHORUS_DEATHSINGER);
     if (nextKarthusStreak >= 2) candidates.push(ACHIEVEMENT_IDS.ENCORE_DEATHSINGER);

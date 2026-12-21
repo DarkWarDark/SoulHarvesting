@@ -54,14 +54,16 @@ async function readFeed(kv) {
 export async function onRequestGet({ env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse({ scope: 'local', items: [] });
-  return jsonResponse({ items: await readFeed(kv), scope: 'global' }, 200);
+  return jsonResponse({ items: await readFeed(kv), scope: 'global' }, 200, {
+    'Cache-Control': 'public, max-age=10, s-maxage=15',
+  });
 }
 
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse({ scope: 'local', items: [] });
 
-  const guardErr = await enforceWriteGuards(request, kv, 'feed', 20);
+  const guardErr = await enforceWriteGuards(request, kv, 'feed', 30);
   if (guardErr) return guardErr;
 
   const parsed = await parseJsonBody(request);

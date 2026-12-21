@@ -12,9 +12,13 @@ import {
     enforceWriteGuards,
     normalizeAchievements,
     normalizeUserStats,
+    constantTimeEqual,
+    isRiotApiConfigured,
     isTrustedBotRequest,
     computeAchievementBonuses,
 } from './_shared.js';
+
+export { constantTimeEqual, isRiotApiConfigured };
 
 export const SESSION_COOKIE_NAME = 'sh_session';
 export const HOST_SESSION_COOKIE_NAME = '__Host-sh_session';
@@ -29,10 +33,6 @@ export function isHttpsRequest(request) {
     }
 }
 
-export function getSessionCookieName(request) {
-    return isHttpsRequest(request) ? HOST_SESSION_COOKIE_NAME : SESSION_COOKIE_NAME;
-}
-
 export function readSessionCookie(request) {
     const cookies = parseCookies(request);
     return cookies[HOST_SESSION_COOKIE_NAME] || cookies[SESSION_COOKIE_NAME] || '';
@@ -40,13 +40,6 @@ export function readSessionCookie(request) {
 
 function toHex(bytes) {
     return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export function constantTimeEqual(a, b) {
-    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    return diff === 0;
 }
 
 export async function hashSessionToken(token) {
@@ -225,10 +218,6 @@ export async function getAuthenticatedUser(request, kv) {
     return record ? toPublicUser(record) : null;
 }
 
-export function isRiotApiConfigured(env) {
-    return Boolean(env && typeof env.RIOT_API_KEY === 'string' && env.RIOT_API_KEY.trim());
-}
-
 export async function onRequestGet({ request, env }) {
     const kv = getKv(env);
     const discordEnabled = isDiscordOAuthConfigured(env);
@@ -262,10 +251,17 @@ export async function onRequestPost({ request, env }) {
                 // Ignore deletion error
             }
         }
-        return jsonResponse(
-            { ok: true, authenticated: false, user: null, scope: 'global' },
-            200,
-            { 'Set-Cookie': buildSessionCookie(request, '', 0) }
+        const headers = new Headers({
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'no-store',
+        });
+        headers.append('Set-Cookie', buildSessionCookie(request, '', 0));
+        if (isHttpsRequest(request)) {
+            headers.append('Set-Cookie', `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Secure`);
+        }
+        return new Response(
+            JSON.stringify({ ok: true, authenticated: false, user: null, scope: 'global' }),
+            { status: 200, headers }
         );
     }
 

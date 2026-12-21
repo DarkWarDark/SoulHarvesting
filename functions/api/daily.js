@@ -32,14 +32,16 @@ export async function onRequestGet({ env }) {
   const now = Date.now();
   const dayKey = getHarvestDayKey(now);
   const count = Math.max(0, parseInt((await kv.get(`daily:${dayKey}`)) || '0', 10) || 0);
-  return jsonResponse(dailyPayload(dayKey, count, now));
+  return jsonResponse(dailyPayload(dayKey, count, now), 200, {
+    'Cache-Control': 'public, max-age=10, s-maxage=15',
+  });
 }
 
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse();
 
-  const guardErr = await enforceWriteGuards(request, kv, 'daily', 20);
+  const guardErr = await enforceWriteGuards(request, kv, 'daily', 30);
   if (guardErr) return guardErr;
 
   let amount = 1;

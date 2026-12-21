@@ -13,7 +13,7 @@ import {
   normalizeSoulKey,
   parseIntClamped,
 } from './_shared.js';
-import { getAuthenticatedUser } from './auth.js';
+import { getAuthenticatedUserRecord } from './auth.js';
 
 const KV_TTL_SECONDS = 90 * 24 * 60 * 60;
 const MAX_EVENTS_PER_BUCKET = 50;
@@ -42,7 +42,7 @@ export async function onRequestGet({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse();
 
-  const user = await getAuthenticatedUser(request, kv);
+  const user = await getAuthenticatedUserRecord(request, kv);
   if (!user) {
     return jsonResponse({ error: 'unauthorized', incoming: [], outgoing: [], scope: 'global' }, 401);
   }
@@ -72,7 +72,7 @@ export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse();
 
-  const guardErr = await enforceWriteGuards(request, kv, 'reaps', 20);
+  const guardErr = await enforceWriteGuards(request, kv, 'reaps', 30);
   if (guardErr) return guardErr;
 
   const parsed = await parseJsonBody(request);
@@ -85,7 +85,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: 'missing_target' }, 400);
   }
 
-  const authUser = await getAuthenticatedUser(request, kv);
+  const authUser = await getAuthenticatedUserRecord(request, kv);
   const accountKey = authUser ? normalizeSoulKey(authUser.usernameKey) : '';
   const ts =
     typeof body.timestamp === 'number' && Number.isFinite(body.timestamp)

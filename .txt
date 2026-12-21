@@ -1,0 +1,30 @@
+SOUL HARVESTER (soulharvester.org) — 20-ITEM ROADMAP
+====================================================
+
+SECURITY & HARDENING
+[ ] 1. Strict Content-Security-Policy (CSP) header in _headers — restrict scripts, styles, and connect origins to 'self', Google Fonts, and Discord CDN.
+[ ] 2. HSTS header (Strict-Transport-Security: max-age=31536000; includeSubDomains) in _headers once soulharvester.org SSL is active.
+[ ] 3. Salt & hash IP rate-limit keys in functions/api/_shared.js — hash CF-Connecting-IP with a server secret so raw IPs never appear in rl: keys (matching Privacy Policy).
+[ ] 4. D1 expired-row cleanup — periodically prune expired kv_store rows (expires_at <= now) so D1 storage stays fast and lean.
+[ ] 5. __Host- cookie prefix audit — apply __Host- on sh_session and sh_discord_state over HTTPS so cookies cannot be overridden by subdomains.
+
+FEATURES & REPLAYABILITY
+[ ] 6. Server-synced Daily Streak — store the UTC daily streak on the user's D1 account record (not just localStorage) and add 7-day / 30-day streak achievements.
+[ ] 7. Riot API Account Verification — enable the "Coming Soon" Riot ID binding in Sanctum Account for private anonymous Soul Alerts when someone seals your soul.
+[ ] 8. More Shadow Isles / Runeterra Champions — add Hecarim (Onslaught rush), Yorick (Mist Maiden bonus soul), or Gwen (Hallowed Mist shield counter) to grow the Compendium to 10.
+[ ] 9. Seasonal / Patch Tilt Events — limited-time themes and sins (Clash weekend, Arena, Split Reset) with boosted rare encounter rates.
+[ ] 10. Personal Vault Quick-History Chips — save the last 5 Riot IDs checked or harvested locally as 1-tap chips in the Vault lookup tab.
+[ ] 11. Weekly / All-Time Leaderboard Tab — add a Weekly or All-Time Top Harvesters view alongside the 00:00 UTC Daily Board.
+[ ] 12. Equippable Harvester Titles & Card Borders — let players equip unlocked rank/achievement borders or receipt themes from their Sanctum Account.
+
+UX, AUDIO & PERFORMANCE
+[ ] 13. Low-FX / Performance Mode toggle — add a toggle in Sanctum Account (or auto-detect battery saver) to pause the mist canvas and heavy FX on low-end devices.
+[ ] 14. Safe audio preloading & offline fallback — lazy-load champion voicelines on hover/ritual start with graceful fallback so first load stays instant.
+[ ] 15. Square-off remaining modals — match Vault, Compendium, Profile, and Tribute modal corners (border-radius: 0) to the sharp Shadow Isles aesthetic.
+[ ] 16. Mobile 375px top-bar audit — verify Sign In, Vault, Compendium, Discord, and volume controls on narrow phones so nothing wraps awkwardly.
+[ ] 17. Keyboard power-user shortcuts — / to focus Summoner Name, Esc to close any stage/modal, and 1-5 to switch harvest methods.
+
+COMMUNITY & VIRAL POLISH
+[ ] 18. Dynamic Bounty OG Images — generate per-target Discord embed cards (?target=Yasuo#EUW&ritual=shatter) via a Cloudflare Worker showing the actual summoner name and ritual color.
+[ ] 19. Global Community Milestone Goals — a shared daily/weekly community bar (e.g. "1,000 Souls Today -> Unlock a 1-Hour Bonus Black Mist Surge for everyone").
+[ ] 20. Customizable Receipt & Poster Themes — let users choose between unlocked card styles (Standard Emerald, Iron-Clad, Ruined King, Kindred Frost) and favorite champion quotes before saving PNGs.

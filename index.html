@@ -116,12 +116,12 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/tokens.css?v=20261219v6" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261220v12" />
+    <link rel="stylesheet" href="./css/tokens.css?v=20261220v2" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261220v16" />
     <link rel="stylesheet" href="./css/presences.css?v=20261220v12" />
-    <link rel="stylesheet" href="./css/rituals.css?v=20261220v4" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261220v5" />
     <link rel="stylesheet" href="./css/encounters.css?v=20261253v2" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261220v7" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261220v12" />
   </head>
   <body>
     <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
@@ -491,6 +491,113 @@
                 stroke-width="1.5"
               />
               <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" />
+
+              <!-- Seasonal Holiday Santa Hat (auto-expires after Jan 1, 2027) -->
+              <g id="lantern-santa-hat-group" class="lantern-santa-hat-group hidden" aria-hidden="true">
+                <defs>
+                  <linearGradient id="santaVelvet" x1="15%" y1="0%" x2="85%" y2="100%">
+                    <stop offset="0%" stop-color="#8b1d2c" />
+                    <stop offset="52%" stop-color="#580e1a" />
+                    <stop offset="100%" stop-color="#29070e" />
+                  </linearGradient>
+                  <linearGradient id="santaMistFur" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#b8d0cc" />
+                    <stop offset="58%" stop-color="#759490" />
+                    <stop offset="100%" stop-color="#3c5a57" />
+                  </linearGradient>
+                  <radialGradient id="santaPomGrad" cx="35%" cy="30%" r="70%">
+                    <stop offset="0%" stop-color="#c8deda" />
+                    <stop offset="60%" stop-color="#7c9c97" />
+                    <stop offset="100%" stop-color="#3a5754" />
+                  </radialGradient>
+                </defs>
+                <ellipse class="lantern-santa-shadow" cx="110" cy="94" rx="49" ry="7" fill="rgba(2, 8, 10, 0.8)" />
+                <g id="lantern-santa-hat" class="lantern-santa-hat">
+                  <!-- Shadow Isles Velvet Hat Body -->
+                  <path
+                    d="M62 72 C68 42, 86 18, 112 14 C135 11, 152 24, 165 54 L152 60 C143 44, 134 39, 128 40 C138 50, 145 60, 149 72 Z"
+                    fill="url(#santaVelvet)"
+                    stroke="#091115"
+                    stroke-width="2.6"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"
+                  />
+                  <!-- Spectral Edge Rim Highlight on Left Crown -->
+                  <path
+                    d="M66 66 C73 41, 89 21, 111 17"
+                    fill="none"
+                    stroke="url(#spectralEdge)"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    opacity="0.55"
+                  />
+                  <!-- Subtle Fold Creases -->
+                  <path
+                    d="M114 38 C126 36, 136 41, 146 53"
+                    fill="none"
+                    stroke="#1b0509"
+                    stroke-width="2.2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M126 24 C132 31, 135 37, 137 42"
+                    fill="none"
+                    stroke="#1b0509"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M74 65 C76 58, 79 52, 82 47"
+                    fill="none"
+                    stroke="#1b0509"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    opacity="0.65"
+                  />
+                  <!-- Spectral-Frosted Fur Brim (wraps fully over lantern cap) -->
+                  <path
+                    d="M57 76 C56 69, 64 66, 75 65 C87 63, 99 63, 112 63 C127 63, 142 64, 155 68 C163 70, 165 78, 162 86 C160 92, 152 94, 140 93 C121 92, 95 92, 72 95 C61 96, 56 90, 57 76 Z"
+                    fill="url(#santaMistFur)"
+                    stroke="#091115"
+                    stroke-width="2.6"
+                    stroke-linejoin="round"
+                  />
+                  <!-- Under-lit Spectral Glow along Brim Underside -->
+                  <path
+                    d="M64 90 C88 88, 124 88, 154 90"
+                    fill="none"
+                    stroke="url(#spectralEdge)"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    opacity="0.72"
+                  />
+                  <!-- Frosted Mist Pom-Pom -->
+                  <circle
+                    cx="166"
+                    cy="59"
+                    r="12.5"
+                    fill="url(#santaPomGrad)"
+                    stroke="#091115"
+                    stroke-width="2.6"
+                  />
+                  <path
+                    d="M160 54 C162 50, 168 49, 172 52"
+                    fill="none"
+                    stroke="#dff4f0"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    opacity="0.6"
+                  />
+                </g>
+                <ellipse
+                  class="lantern-santa-underglow"
+                  cx="110"
+                  cy="93"
+                  rx="48"
+                  ry="10"
+                  fill="url(#coreGlow)"
+                />
+              </g>
             </svg>
 
             <div class="lantern-stats-bar">
@@ -1236,25 +1343,25 @@
     <div id="achievement-toast-host" class="achievement-toast-host" aria-live="polite"></div>
 
     <!-- Core Data, Storage & Shield -->
-    <script defer src="./js/core/utils.js?v=20261216v1"></script>
-    <script defer src="./js/core/data.js?v=20261220v2"></script>
+    <script defer src="./js/core/utils.js?v=20261220v2"></script>
+    <script defer src="./js/core/data.js?v=20261220v6"></script>
     <script defer src="./js/core/soulStore.js?v=20261220v1"></script>
     <script defer src="./js/core/soulShield.js?v=20261220v1"></script>
     <script defer src="./js/core/share.js?v=20261219v1"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
-    <script defer src="./js/fx/audio.js?v=20261213v2"></script>
-    <script defer src="./js/fx/mistCanvas.js?v=20261216v3"></script>
-    <script defer src="./js/fx/lantern.js?v=20261220v10"></script>
+    <script defer src="./js/fx/audio.js?v=20261220v1"></script>
+    <script defer src="./js/fx/mistCanvas.js?v=20261220v2"></script>
+    <script defer src="./js/fx/lantern.js?v=20261220v12"></script>
     <script defer src="./js/fx/receiptCard.js?v=20261219v5"></script>
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261221v1"></script>
-    <script defer src="./js/ui/profile.js?v=20261220v12"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261220v5"></script>
+    <script defer src="./js/ui/profile.js?v=20261220v17"></script>
     <script defer src="./js/ui/vault.js?v=20261220v10"></script>
     <script defer src="./js/ui/mistFeed.js?v=20261219v3"></script>
     <script defer src="./js/ui/eventsHud.js?v=20261219v3"></script>
     <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
-    <script defer src="./js/ui/devPreview.js?v=20261220v1"></script>
-    <script defer src="./js/ui/app.js?v=20261220v4"></script>
+    <script defer src="./js/ui/devPreview.js?v=20261220v3"></script>
+    <script defer src="./js/ui/app.js?v=20261220v9"></script>
   </body>
 </html>
