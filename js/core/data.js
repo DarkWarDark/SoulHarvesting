@@ -297,11 +297,11 @@
 
   ns.REAPER_RANKS = [
     { min: 0, title: 'Wandering Wisp', tier: 'wisp' },
-    { min: 1, title: 'Mist Initiate', tier: 'initiate' },
-    { min: 3, title: 'Chain Warden', tier: 'warden' },
-    { min: 7, title: 'Lantern Keeper', tier: 'keeper' },
-    { min: 15, title: 'Shadow Reaper', tier: 'reaper' },
-    { min: 30, title: 'Lord of the Black Mist', tier: 'lord' },
+    { min: 10, title: 'Mist Initiate', tier: 'initiate' },
+    { min: 50, title: 'Chain Warden', tier: 'warden' },
+    { min: 100, title: 'Lantern Keeper', tier: 'keeper' },
+    { min: 250, title: 'Shadow Reaper', tier: 'reaper' },
+    { min: 500, title: 'Lord of the Black Mist', tier: 'lord' },
   ];
 
   ns.getReaperRank = function getReaperRank(reapedCount) {
@@ -774,13 +774,31 @@
       bonusLabel: '+0.1% Rare Chance',
     },
     {
+      id: 'chain_apprentice',
+      tier: 'bronze',
+      tierLabel: 'BRONZE',
+      name: 'Chain Apprentice',
+      requirement: 'Harvest at least 3 souls with each of the 4 standard rituals (Lantern, Shatter, Iron IV, Perma-Mute).',
+      reward: '+1 hourly reap cap',
+      bonusLabel: '+1 Hourly Reap Cap',
+    },
+    {
+      id: 'world_reaper',
+      tier: 'bronze',
+      tierLabel: 'BRONZE',
+      name: 'World Reaper',
+      requirement: 'Harvest at least 1 soul on every League region.',
+      reward: '+0.1% rare encounter chance \u00B7 World Reaper Badge',
+      bonusLabel: '+0.1% Rare \u00B7 Badge',
+    },
+    {
       id: 'iron_revenant',
       tier: 'silver',
       tierLabel: 'SILVER',
       name: 'Iron Revenant',
       requirement: 'Harvest 10 souls with Realm of Death (20:00\u201300:00 UTC).',
-      reward: 'Mordekaiser Compendium \u00B7 Iron-clad receipt accent',
-      bonusLabel: 'Iron-Clad Receipt',
+      reward: 'Mordekaiser Compendium \u00B7 Iron-clad receipt accent \u00B7 Iron Revenant Badge',
+      bonusLabel: 'Iron-Clad Receipt \u00B7 Badge',
     },
     {
       id: 'oathsworn_piercer',
@@ -815,8 +833,18 @@
       tierLabel: 'SILVER',
       name: 'Seven-Night Vigil',
       requirement: 'Harvest at least 1 soul for 7 consecutive UTC days.',
-      reward: '+0.1% rare encounter chance',
+      reward: '+0.1% rare encounter chance \u00B7 7-Day Vigil Badge',
       bonusLabel: '+0.1% Rare Chance',
+    },
+    {
+      id: 'mirror_ward',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      secret: true,
+      name: 'Shattered Reflection',
+      requirement: 'Attempt to seal your own verified Riot ID inside the lantern.',
+      reward: 'Mirror-Bound Profile Badge',
+      bonusLabel: 'Mirror-Bound Badge',
     },
     {
       id: 'relentless_harvester',
@@ -861,7 +889,7 @@
       tierLabel: 'GOLD',
       name: 'Eternal Flame of the Lantern',
       requirement: 'Harvest at least 1 soul for 30 consecutive UTC days.',
-      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance',
+      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance \u00B7 Eternal Flame Badge',
       bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
     },
     {
@@ -871,8 +899,8 @@
       secret: true,
       name: 'Encore of the Deathsinger',
       requirement: 'Hear the Deathsinger\u2019s final song twice in a single breath.',
-      reward: '+0.2% rare encounter chance',
-      bonusLabel: '+0.2% Rare Chance',
+      reward: '+0.2% rare encounter chance \u00B7 Mythic Warden Badge',
+      bonusLabel: '+0.2% Rare \u00B7 Badge',
     },
     {
       id: 'dark_sovereigns_chosen',
@@ -881,8 +909,8 @@
       secret: true,
       name: 'Dark Sovereign\u2019s Chosen',
       requirement: 'Reap the Deathsinger\u2019s harvest thrice while the Iron Revenant reigns.',
-      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance',
-      bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
+      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance \u00B7 Mythic Warden Badge',
+      bonusLabel: '+1 Cap \u00B7 +0.2% Rare \u00B7 Badge',
     },
     {
       id: 'harbinger_0333',
@@ -891,8 +919,8 @@
       secret: true,
       name: 'Harbinger of 03:33',
       requirement: 'Survive Fiddlesticks\u2019s Crowstorm ambush during the Witching Hour (03:33\u201304:44 local time).',
-      reward: 'Fiddlesticks Compendium \u00B7 +1 hourly reap cap \u00B7 +0.1% rare chance \u00B7 03:33 TERRIFIED stamp',
-      bonusLabel: '+1 Cap \u00B7 +0.1% Rare',
+      reward: 'Fiddlesticks Compendium \u00B7 +1 hourly reap cap \u00B7 +0.1% rare chance \u00B7 03:33 Survivor & Mythic Warden Badges',
+      bonusLabel: '+1 Cap \u00B7 +0.1% Rare \u00B7 Badges',
     },
   ];
 
@@ -983,6 +1011,99 @@
     },
   ];
 
+  ns.PROFILE_BADGES = [
+    {
+      id: 'riot_verified',
+      label: 'Riot Verified',
+      style: 'riot',
+      description: 'Verified League of Legends Riot ID ownership.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+      check: function (p) { return Boolean(p && p.riotVerified && p.boundRiotId); },
+    },
+    {
+      id: 'mirror_ward',
+      label: 'Mirror-Bound',
+      style: 'mirror',
+      secret: true,
+      description: 'Tried to seal your own verified Riot ID inside the lantern.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.mirror_ward); },
+    },
+    {
+      id: 'streak_7',
+      label: '7-Day Vigil',
+      style: 'silver',
+      description: 'Maintained a 7-day UTC harvest streak.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.7 3.2-1.4 5.2-1.4 7.4 0 1.4 1 2.4 2.3 2.4 1.8 0 2.7-1.6 2.7-3.4 2.5 2 3.9 4.7 3.9 7.5A7.5 7.5 0 0 1 4.5 16c0-4.6 3.2-7.8 7.5-14z"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.streak_7_days); },
+    },
+    {
+      id: 'streak_30',
+      label: 'Eternal Flame',
+      style: 'gold',
+      description: 'Maintained a 30-day UTC harvest streak.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.7 3.2-1.4 5.2-1.4 7.4 0 1.4 1 2.4 2.3 2.4 1.8 0 2.7-1.6 2.7-3.4 2.5 2 3.9 4.7 3.9 7.5A7.5 7.5 0 0 1 4.5 16c0-4.6 3.2-7.8 7.5-14z"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.streak_30_days); },
+    },
+    {
+      id: 'iron_revenant',
+      label: 'Iron Revenant',
+      style: 'iron',
+      description: 'Claimed 10 souls in Mordekaiser\u2019s Realm of Death.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 14 10"/><path d="m12 6 6 6"/><path d="M15 3 21 9 18 12 12 6Z"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.iron_revenant); },
+    },
+    {
+      id: 'harbinger_0333',
+      label: '03:33 Survivor',
+      style: 'crimson',
+      secret: true,
+      description: 'Survived Fiddlesticks\u2019s Witching Hour ambush.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7c3 0 5.5 2 9 6 3.5-4 6-6 9-6-2 3-4.5 5.5-9 10-4.5-4.5-7-7-9-10z"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.harbinger_0333); },
+    },
+    {
+      id: 'mythic_warden',
+      label: 'Mythic Warden',
+      style: 'mythic',
+      description: 'Unlocked any Mythic Sanctum achievement.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6L22 9.3l-5.4 4.7 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.3l7.1-.7L12 2z"/></svg>',
+      check: function (_p, ach) {
+        return Boolean(ach && (ach.encore_deathsinger || ach.dark_sovereigns_chosen || ach.harbinger_0333));
+      },
+    },
+    {
+      id: 'world_reaper',
+      label: 'World Reaper',
+      style: 'riot',
+      description: 'Harvested at least 1 soul on every League region.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a13.5 13.5 0 0 0 0 18 13.5 13.5 0 0 0 0-18z"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.world_reaper); },
+    },
+    {
+      id: 'compendium_master',
+      label: 'Lorekeeper',
+      style: 'emerald',
+      description: 'Unlocked every champion in the Shadow Isles Compendium.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+      check: function (_p, _ach, comp) {
+        return Boolean(comp && comp.total > 0 && comp.unlocked >= comp.total);
+      },
+    },
+  ];
+
+  ns.getEarnedProfileBadges = function getEarnedProfileBadges(profile, unlockedAchievements, compendiumProgress) {
+    var earned = [];
+    var list = ns.PROFILE_BADGES || [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (b && typeof b.check === 'function' && b.check(profile, unlockedAchievements, compendiumProgress)) {
+        earned.push(b);
+      }
+    }
+    return earned;
+  };
+
   ns.getAchievementMeta = function getAchievementMeta(id) {
     for (var i = 0; i < ns.ACHIEVEMENTS.length; i++) {
       if (ns.ACHIEVEMENTS[i].id === id) return ns.ACHIEVEMENTS[i];
@@ -1008,6 +1129,8 @@
     var hasHarbinger = Boolean(map.harbinger_0333 || (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked()));
     var hasStreak7 = Boolean(map.streak_7_days);
     var hasStreak30 = Boolean(map.streak_30_days);
+    var hasChainApprentice = Boolean(map.chain_apprentice);
+    var hasWorldReaper = Boolean(map.world_reaper);
 
     var rareChanceBonus = Number(
       (
@@ -1016,7 +1139,8 @@
         (hasDarkSovereign ? 0.002 : 0) +
         (hasHarbinger ? 0.001 : 0) +
         (hasStreak7 ? 0.001 : 0) +
-        (hasStreak30 ? 0.002 : 0)
+        (hasStreak30 ? 0.002 : 0) +
+        (hasWorldReaper ? 0.001 : 0)
       ).toFixed(4)
     );
     var shieldReductionMs =
@@ -1027,7 +1151,8 @@
       (hasDarkSovereign ? 1 : 0) +
       (hasLambsDenial ? 2 : 0) +
       (hasHarbinger ? 1 : 0) +
-      (hasStreak30 ? 1 : 0);
+      (hasStreak30 ? 1 : 0) +
+      (hasChainApprentice ? 1 : 0);
     var viegoEchoBonus = hasSovereign ? 0.02 : 0;
     var twinHarvestChance = hasTwin ? 0.01 : 0;
 

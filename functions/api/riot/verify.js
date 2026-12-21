@@ -19,6 +19,7 @@ import {
   enforceWriteGuards,
   sanitizeText,
   normalizeSoulKey,
+  isRiotApiConfigured,
 } from '../_shared.js';
 import { getAuthenticatedUserRecord, toPublicUser } from '../auth.js';
 
@@ -39,10 +40,6 @@ const REGION_ROUTING = {
   jp: { platform: 'jp1', regional: 'asia' },
   oce: { platform: 'oc1', regional: 'sea' },
 };
-
-export function isRiotApiConfigured(env) {
-  return Boolean(env && typeof env.RIOT_API_KEY === 'string' && env.RIOT_API_KEY.trim());
-}
 
 function buildIconUrl(iconId) {
   return `https://ddragon.leagueoflegends.com/cdn/${DDRAGON_VERSION}/img/profileicon/${iconId}.png`;

@@ -1063,14 +1063,6 @@
   color: var(--text-secondary);
 }
 
-.pulse-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ritual-accent, #2de2b3);
-  animation: corePulse 0.8s ease-in-out infinite;
-}
-
 /* Synchronized Progress Track for Rare Boss Encounters */
 .ritual-progress {
   position: relative;

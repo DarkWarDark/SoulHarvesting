@@ -2,6 +2,13 @@
   'use strict';
 
   var SVG_NS = 'http://www.w3.org/2000/svg';
+  // Active through Jan 1, 2027 (auto-hides starting Jan 2, 2027 UTC)
+  var CHRISTMAS_HAT_UNTIL_UTC = Date.UTC(2027, 0, 2, 0, 0, 0);
+
+  function isChristmasHatActive(nowMs) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    return ts < CHRISTMAS_HAT_UNTIL_UTC;
+  }
 
   function mixWithDark(hex, ratio) {
     var c = ns.utils.hexToRgb(hex);
@@ -32,6 +39,10 @@
     this.bottomSpike = document.getElementById('lantern-bottom-spike');
     this.gem = document.getElementById('lantern-gem');
     this.whisperEl = document.getElementById('lantern-whisper');
+    this.santaHatGroup = document.getElementById('lantern-santa-hat-group');
+    this.santaHatImg = document.getElementById('lantern-santa-hat');
+
+    this.syncSeasonalHat();
 
     this.pokeCount = 0;
     this.kindredPokeCount = 0;
@@ -51,6 +62,15 @@
       });
     }
   }
+
+  LanternController.prototype.syncSeasonalHat = function () {
+    if (!this.santaHatGroup) return;
+    if (isChristmasHatActive()) {
+      this.santaHatGroup.classList.remove('hidden');
+    } else {
+      this.santaHatGroup.classList.add('hidden');
+    }
+  };
 
   LanternController.prototype.showWhisper = function (text) {
     var self = this;
