@@ -1227,9 +1227,13 @@
         ? '<div class="calm-tribute"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><span>' + ns.escapeHtml(ns.KOFI.calmPrompt) + '</span><a href="' + ns.escapeHtml(ns.KOFI.url) + '" target="_blank" rel="noopener noreferrer" class="calm-tribute-link">' + ns.escapeHtml(ns.KOFI.calmCta) + '</a></div>'
         : '';
 
+      var wispBonusBadge = reap.wispEmpoweredConsumed
+        ? '<div class="wisp-bonus-callout"><span class="wisp-bonus-badge">WISP EMPOWERED \u2014 +1 BONUS SOUL CLAIMED</span></div>'
+        : '';
+
       bottomHtml =
         '<div class="calm-panel">' +
-        karthusBadge + viegoBadge + viegoSigBlock +
+        karthusBadge + viegoBadge + viegoSigBlock + wispBonusBadge +
         '  <div class="breath-guide"><div class="breath-ring"></div><svg class="breath-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg></div>' +
         '  <p class="calm-quote">' + ns.escapeHtml(reap.calmQuote || ritual.calmQuote) + '</p>' +
         '  <p class="calm-sub">' + calmSub + '</p>' +

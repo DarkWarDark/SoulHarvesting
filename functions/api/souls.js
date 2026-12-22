@@ -37,6 +37,9 @@ const KARTHUS_BONUS_SOULS = 3;
 const HOURLY_REAP_LIMIT = 14;
 const SOUL_TTL_SECONDS = 90 * 24 * 60 * 60;
 const RATE_TTL_SECONDS = 65 * 60;
+const WISP_COOLDOWN_MS = 110 * 1000;
+const WISP_COOLDOWN_TTL_SECONDS = 120;
+const WISP_BUFF_TTL_SECONDS = 24 * 60 * 60;
 
 const RARE_BASE_CHANCE = 0.02;
 const RARE_SURGE_CHANCE = 0.05;
@@ -153,16 +156,20 @@ export async function handleSoulGet(request, env, keyParam) {
           activeUser && activeUser.usernameKey,
           normalizeSoulKey(url.searchParams.get('reaper')) || null
       );
-    const [rawUsed, rawViego] = await Promise.all([
+    const [rawUsed, rawViego, rawWispBuff] = await Promise.all([
       kv.get(`rate:hour:${hourBucket}:${actorKey}`),
       kv.get(`viego:hour:${hourBucket}:${actorKey}`),
+      kv.get(`wisp:buff:${actorKey}`),
     ]);
     const usedThisHour = Math.max(0, parseInt(rawUsed || '0', 10) || 0);
     const viegoState = parseViegoState(rawViego, hourBucket, usedThisHour, resetAt, hourlyLimit);
+    const activeStats = activeUser ? normalizeUserStats(activeUser.stats) : null;
 
     return jsonResponse({
       hourly: { used: usedThisHour, limit: hourlyLimit, resetAt, hourBucket },
       viego: viegoState || inactiveViegoState(hourBucket, resetAt, Math.max(0, hourlyLimit - usedThisHour)),
+      wispEmpowered: rawWispBuff === '1',
+      wispCount: activeStats ? activeStats.wispCount : 0,
       blackMistSurge: isBlackMistSurgeActive(now),
       bonuses,
       scope: 'global',
@@ -235,8 +242,14 @@ export async function handleSoulPut(request, env, keyParam) {
   const actorKey = await getActorKey(request, env, authUserKey, reaperKey);
   const rateKey = `rate:hour:${hourBucket}:${actorKey}`;
   const viegoKey = `viego:hour:${hourBucket}:${actorKey}`;
+  const wispBuffKey = `wisp:buff:${actorKey}`;
 
-  const [rawUsed, rawViego] = await Promise.all([kv.get(rateKey), kv.get(viegoKey)]);
+  const [rawUsed, rawViego, rawWispBuff] = await Promise.all([
+    kv.get(rateKey),
+    kv.get(viegoKey),
+    kv.get(wispBuffKey),
+  ]);
+  const hasWispBuff = rawWispBuff === '1';
   const usedThisHour = Math.max(0, parseInt(rawUsed || '0', 10) || 0);
   if (usedThisHour >= hourlyLimit) {
     return jsonResponse(
@@ -459,6 +472,13 @@ export async function handleSoulPut(request, env, keyParam) {
     bonusSouls *= 2;
   }
 
+  // Wisp Empowered buff: +1 bonus soul on top of normal harvest/encounter yield (no extra hourly charge)
+  let isWispEmpowered = false;
+  if (hasWispBuff) {
+    isWispEmpowered = true;
+    bonusSouls += 1;
+  }
+
   // Update server-authoritative user stats & evaluate all harvest achievements
   let nextStats = null;
   let streakResult = null;
@@ -505,6 +525,8 @@ export async function handleSoulPut(request, env, keyParam) {
       lastStreakDayKey: streakResult.lastDayKey,
       ritualCounts: nextRitualCounts,
       regionsHarvested: nextRegionsHarvested,
+      wispCount: prevStats.wispCount,
+      wispTrials: prevStats.wispTrials,
     };
 
     updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
@@ -579,6 +601,14 @@ export async function handleSoulPut(request, env, keyParam) {
     );
   }
 
+  if (isWispEmpowered) {
+    writes.push(
+      typeof kv.delete === 'function'
+        ? kv.delete(wispBuffKey)
+        : kv.put(wispBuffKey, '0', { expirationTtl: 60 })
+    );
+  }
+
   const feedRitualId = isViegoDouble ? 'viego_echo' : effectiveLastRitual;
   const feedCrime = isKarthusRequiem
     ? 'Marked by Requiem (+3)'
@@ -623,6 +653,8 @@ export async function handleSoulPut(request, env, keyParam) {
     viegoDouble: isViegoDouble,
     viegoEnded: isViegoEnded,
     twinHarvest: isTwinHarvest,
+    wispEmpoweredConsumed: isWispEmpowered,
+    wispEmpowered: false,
     viego: nextViegoState || inactiveViegoState(hourBucket, resetAt, remainingAfterReap),
     bonusSouls,
     newlyUnlocked,
@@ -639,10 +671,193 @@ export async function handleSoulPut(request, env, keyParam) {
   });
 }
 
+export async function handleWispClaim(request, env) {
+  const kv = getKv(env);
+  if (!kv) return kvUnavailableResponse();
+
+  const originErr = enforceSameOrigin(request);
+  if (originErr) return originErr;
+
+  const parsed = await parseJsonBody(request);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.body;
+
+  if (body.action === 'catch_wisp') {
+    const activeUser = await getAuthenticatedUserRecord(request, kv);
+    if (!activeUser) {
+      return jsonResponse({ ok: true, persisted: false, wispCount: 0, scope: 'local' });
+    }
+    const prevStats = normalizeUserStats(activeUser.stats);
+    const nextWispCount = Math.min(2, prevStats.wispCount + 1);
+    const nextStats = { ...prevStats, wispCount: nextWispCount };
+    const updated = { ...activeUser, stats: nextStats };
+    await kv.put(`user:${updated.usernameKey}`, JSON.stringify(updated));
+    return jsonResponse({
+      ok: true,
+      persisted: true,
+      wispCount: nextWispCount,
+      stats: nextStats,
+      scope: 'global',
+    });
+  }
+
+  if (body.action !== 'claim_wisp') {
+    return jsonResponse({ error: 'invalid_action', scope: 'global' }, 400);
+  }
+
+  const now = Date.now();
+  const activeUser = await getAuthenticatedUserRecord(request, kv);
+  let bonuses = computeAchievementBonuses(activeUser && activeUser.achievements, activeUser && activeUser.stats);
+  let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+
+  const authUserKey = activeUser && activeUser.usernameKey ? activeUser.usernameKey : null;
+  const reaperKey = authUserKey || normalizeSoulKey(body.reaperKey) || null;
+  const hourBucket = Math.floor(now / HOUR_MS);
+  const resetAt = (hourBucket + 1) * HOUR_MS;
+  const actorKey = await getActorKey(request, env, authUserKey, reaperKey);
+
+  const cooldownKey = `ratelimit:wisp:${actorKey}`;
+  const rateKey = `rate:hour:${hourBucket}:${actorKey}`;
+  const wispBuffKey = `wisp:buff:${actorKey}`;
+
+  const [rawLastClaim, rawUsed] = await Promise.all([kv.get(cooldownKey), kv.get(rateKey)]);
+  const lastClaimTs = parseInt(rawLastClaim || '0', 10) || 0;
+  if (lastClaimTs > 0 && now - lastClaimTs < WISP_COOLDOWN_MS) {
+    return jsonResponse(
+      {
+        error: 'wisp_cooldown',
+        retryAfterMs: Math.max(1000, WISP_COOLDOWN_MS - (now - lastClaimTs)),
+        scope: 'global',
+      },
+      429
+    );
+  }
+
+  const usedThisHour = Math.max(0, parseInt(rawUsed || '0', 10) || 0);
+  const isAtHourlyLimit = usedThisHour >= hourlyLimit;
+
+  const newlyUnlocked = [];
+  let updatedUserRecord = activeUser ? { ...activeUser } : null;
+  let userDirty = false;
+  let nextStats = null;
+
+  function unlockIds(candidateIds) {
+    if (!updatedUserRecord || !candidateIds.length) return;
+    const achMap = normalizeAchievements(updatedUserRecord.achievements);
+    let changed = false;
+    for (const id of candidateIds) {
+      if (id && !achMap[id]) {
+        achMap[id] = now;
+        newlyUnlocked.push(id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      updatedUserRecord = { ...updatedUserRecord, achievements: achMap };
+      userDirty = true;
+    }
+  }
+
+  unlockIds([ACHIEVEMENT_IDS.WISPING]);
+
+  const writes = [kv.put(cooldownKey, String(now), { expirationTtl: WISP_COOLDOWN_TTL_SECONDS })];
+  let boardResult = null;
+  let wispEmpowered = false;
+
+  if (updatedUserRecord) {
+    const prevStats = normalizeUserStats(updatedUserRecord.stats);
+    const nextWispTrials = prevStats.wispTrials + 1;
+    if (isAtHourlyLimit) {
+      const dayKey = getHarvestDayKey(now);
+      const nextDailySouls = (prevStats.dailyDayKey === dayKey ? prevStats.dailySouls : 0) + 1;
+      const nextLifetimeSouls = prevStats.lifetimeSouls + 1;
+      const streakResult = computeNextDailyStreak(prevStats, now);
+      nextStats = {
+        ...prevStats,
+        lifetimeSouls: nextLifetimeSouls,
+        dailySouls: nextDailySouls,
+        dailyDayKey: dayKey,
+        dailyStreak: streakResult.count,
+        bestDailyStreak: streakResult.bestCount,
+        lastStreakDayKey: streakResult.lastDayKey,
+        wispCount: 0,
+        wispTrials: nextWispTrials,
+      };
+      updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+      userDirty = true;
+
+      const candidates = [];
+      if (nextWispTrials >= 10) candidates.push(ACHIEVEMENT_IDS.FISHING_OF_THE_WISPING);
+      if (nextLifetimeSouls >= 1) candidates.push(ACHIEVEMENT_IDS.FIRST_SIN_SEALED);
+      if (nextDailySouls >= 100) candidates.push(ACHIEVEMENT_IDS.RELENTLESS_HARVESTER);
+      if (nextLifetimeSouls >= 500) candidates.push(ACHIEVEMENT_IDS.TWIN_HARVEST);
+      if (streakResult.count >= 7) candidates.push(ACHIEVEMENT_IDS.STREAK_7_DAYS);
+      if (streakResult.count >= 30) candidates.push(ACHIEVEMENT_IDS.STREAK_30_DAYS);
+      unlockIds(candidates);
+    } else {
+      nextStats = {
+        ...prevStats,
+        wispCount: 0,
+        wispTrials: nextWispTrials,
+      };
+      updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+      userDirty = true;
+      if (nextWispTrials >= 10) unlockIds([ACHIEVEMENT_IDS.FISHING_OF_THE_WISPING]);
+    }
+  }
+
+  if (isAtHourlyLimit) {
+    if (updatedUserRecord && userDirty) {
+      bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats || updatedUserRecord.stats);
+      hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+      writes.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
+    }
+
+    const [, lbRes] = await Promise.all([
+      Promise.all(writes),
+      recordLeaderboardAndDaily(kv, {
+        now,
+        wardenName: updatedUserRecord ? updatedUserRecord.username : 'Anonymous Warden',
+        crime: '',
+        amount: 1,
+      }).catch(() => null),
+    ]);
+    boardResult = lbRes;
+  } else {
+    wispEmpowered = true;
+    writes.push(kv.put(wispBuffKey, '1', { expirationTtl: WISP_BUFF_TTL_SECONDS }));
+    if (updatedUserRecord && userDirty) {
+      bonuses = computeAchievementBonuses(updatedUserRecord.achievements, nextStats || updatedUserRecord.stats);
+      hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus;
+      writes.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
+    }
+    await Promise.all(writes);
+  }
+
+  return jsonResponse({
+    ok: true,
+    mode: isAtHourlyLimit ? 'direct_soul' : 'empowered_buff',
+    bonusSouls: isAtHourlyLimit ? 1 : 0,
+    wispEmpowered,
+    wispCount: 0,
+    newlyUnlocked,
+    bonuses,
+    stats: nextStats || (updatedUserRecord ? updatedUserRecord.stats : null),
+    daily: boardResult ? boardResult.daily : null,
+    leaderboard: boardResult ? boardResult.leaderboard : null,
+    hourly: { used: usedThisHour, limit: hourlyLimit, resetAt },
+    scope: 'global',
+  });
+}
+
 export async function onRequestGet({ request, env }) {
   return handleSoulGet(request, env, null);
 }
 
 export async function onRequestPut({ request, env }) {
   return handleSoulPut(request, env, null);
+}
+
+export async function onRequestPost({ request, env }) {
+  return handleWispClaim(request, env);
 }

@@ -347,6 +347,8 @@ export const ACHIEVEMENT_IDS = Object.freeze({
   MIRROR_WARD: 'mirror_ward',
   CHAIN_APPRENTICE: 'chain_apprentice',
   WORLD_REAPER: 'world_reaper',
+  WISPING: 'wisping',
+  FISHING_OF_THE_WISPING: 'fishing_of_the_wisping',
 });
 
 export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
@@ -395,6 +397,8 @@ export function normalizeUserStats(raw) {
     lastStreakDayKey: typeof s.lastStreakDayKey === 'string' ? s.lastStreakDayKey.slice(0, 16) : '',
     ritualCounts,
     regionsHarvested: Array.from(regionSet),
+    wispCount: Math.max(0, Math.min(2, Math.floor(Number(s.wispCount) || 0))),
+    wispTrials: Math.max(0, Math.floor(Number(s.wispTrials) || 0)),
   };
 }
 
@@ -439,6 +443,8 @@ export function computeAchievementBonuses(achievements, stats) {
   const hasStreak30 = Boolean(map[ACHIEVEMENT_IDS.STREAK_30_DAYS]);
   const hasChainApprentice = Boolean(map[ACHIEVEMENT_IDS.CHAIN_APPRENTICE]);
   const hasWorldReaper = Boolean(map[ACHIEVEMENT_IDS.WORLD_REAPER]);
+  const hasWisping = Boolean(map[ACHIEVEMENT_IDS.WISPING]);
+  const hasFishingOfTheWisping = Boolean(map[ACHIEVEMENT_IDS.FISHING_OF_THE_WISPING]);
 
   const rareChanceBonus = Number(
     (
@@ -448,7 +454,8 @@ export function computeAchievementBonuses(achievements, stats) {
       (hasHarbinger ? 0.001 : 0) +
       (hasStreak7 ? 0.001 : 0) +
       (hasStreak30 ? 0.002 : 0) +
-      (hasWorldReaper ? 0.001 : 0)
+      (hasWorldReaper ? 0.001 : 0) +
+      (hasWisping ? 0.001 : 0)
     ).toFixed(4)
   );
   const shieldReductionMs =
@@ -456,11 +463,11 @@ export function computeAchievementBonuses(achievements, stats) {
   const hourlyLimitBonus =
     (hasChorus ? 1 : 0) +
     (hasRelentless ? 1 : 0) +
-    (hasDarkSovereign ? 1 : 0) +
     (hasLambsDenial ? 2 : 0) +
     (hasHarbinger ? 1 : 0) +
     (hasStreak30 ? 1 : 0) +
-    (hasChainApprentice ? 1 : 0);
+    (hasChainApprentice ? 1 : 0) +
+    (hasFishingOfTheWisping ? 1 : 0);
   const viegoEchoBonus = hasSovereign ? 0.02 : 0;
   const twinHarvestChance = hasTwin ? 0.01 : 0;
 

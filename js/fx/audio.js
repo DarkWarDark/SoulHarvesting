@@ -243,6 +243,16 @@
     calmExhale: [
       { kind: 'chord', freqs: [261.63, 392, 523.25], types: ['sine'], bend: 1, dur: 1.4, gain: 0.045, at: 0, step: 0.08 },
     ],
+    wispCatch: [
+      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1318.5, dur: 0.24, gain: 0.075, at: 0 },
+      { kind: 'tone', type: 'triangle', f0: 1567.98, f1: 1760, dur: 0.34, gain: 0.055, at: 0.04 },
+      { kind: 'tone', type: 'sine', f0: 2093, f1: 2093, dur: 0.28, gain: 0.035, at: 0.08 },
+    ],
+    wispComplete: [
+      { kind: 'tone', type: 'sine', f0: 523.25, f1: 659.25, dur: 0.48, gain: 0.08, at: 0 },
+      { kind: 'chord', freqs: [783.99, 1046.5, 1318.51, 1567.98], types: ['sine', 'triangle'], bend: 1.0, dur: 0.85, gains: [0.065, 0.075, 0.085, 0.09], at: 0.04, step: 0.065 },
+      { kind: 'tone', type: 'sine', f0: 2093, f1: 2093, dur: 0.72, gain: 0.045, at: 0.24 },
+    ],
     kindredDraw: [
       { kind: 'noise', at: 0, dur: 0.32, f0: 850, f1: 2100, q: 3.4, gain: 0.055 },
       { kind: 'tone', type: 'sine', f0: 329.63, f1: 493.88, dur: 0.36, gain: 0.04, at: 0.02 },
@@ -802,6 +812,8 @@
   SoulAudioEngine.prototype.playSelfReapBlock = function () { this.playRecipe('selfReapBlock'); };
   SoulAudioEngine.prototype.playKalistaBlock = function () { this.playRecipe('kalistaBlock'); };
   SoulAudioEngine.prototype.playCalmExhale = function () { this.playRecipe('calmExhale'); };
+  SoulAudioEngine.prototype.playWispCatch = function () { this.playRecipe('wispCatch'); };
+  SoulAudioEngine.prototype.playWispComplete = function () { this.playRecipe('wispComplete'); };
 
   SoulAudioEngine.prototype.playKalistaFatesCall = function () {
     this.playRecipe('kalistaFatesCall');

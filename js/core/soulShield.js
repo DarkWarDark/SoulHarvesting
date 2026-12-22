@@ -4,6 +4,7 @@
   var LEGACY_COOLDOWN_KEY = 'soul_harvester_shield_cooldown_v1';
   var HOURLY_QUOTA_KEY = 'soul_harvester_hourly_limit_v1';
   var VIEGO_STATE_KEY = 'soul_harvester_viego_v1';
+  var WISP_EMPOWERED_KEY = 'soul_harvester_wisp_empowered_v1';
   var HOUR_MS = 60 * 60 * 1000;
 
   var LIMITS = {
@@ -293,6 +294,15 @@
     this.saveViegoState(null);
   };
 
+  SoulShieldRegistry.prototype.isWispEmpowered = function () {
+    return ns.utils.storage.get(WISP_EMPOWERED_KEY, '0') === '1';
+  };
+
+  SoulShieldRegistry.prototype.setWispEmpowered = function (active) {
+    if (active) ns.utils.storage.set(WISP_EMPOWERED_KEY, '1');
+    else ns.utils.storage.remove(WISP_EMPOWERED_KEY);
+  };
+
   SoulShieldRegistry.prototype.syncActorStatusFromServer = function (statusData) {
     if (!statusData || typeof statusData !== 'object') return this.getViegoState();
     if (statusData.bonuses && typeof statusData.bonuses === 'object') {
@@ -303,6 +313,9 @@
     }
     if (statusData.viego && typeof statusData.viego === 'object') {
       this.saveViegoState(statusData.viego.active ? statusData.viego : null);
+    }
+    if (typeof statusData.wispEmpowered === 'boolean') {
+      this.setWispEmpowered(statusData.wispEmpowered);
     }
     return this.getViegoState();
   };
@@ -536,6 +549,8 @@
     var bonusSouls = roll && roll.karthus ? karthusCfg.bonusSouls || 3 : roll && roll.viegoDouble ? 2 : 1;
     var twinHarvest = Boolean(this.bonuses && this.bonuses.twinHarvestChance > 0 && Math.random() < this.bonuses.twinHarvestChance);
     if (twinHarvest) bonusSouls *= 2;
+    var wispEmpoweredConsumed = Boolean(opts.consumeWispBuff);
+    if (wispEmpoweredConsumed) bonusSouls += 1;
     var resolvedRitual =
       roll && roll.karthus
         ? 'karthus_requiem'
@@ -558,6 +573,7 @@
       viegoDouble: Boolean(roll && roll.viegoDouble),
       viegoEnded: Boolean(roll && roll.viegoEnded),
       twinHarvest: twinHarvest,
+      wispEmpoweredConsumed: wispEmpoweredConsumed,
       viego: (roll && roll.nextViego) || null,
       bonusSouls: bonusSouls,
       reapCount: (existing ? existing.reapCount || 0 : 0) + bonusSouls,
@@ -637,7 +653,8 @@
         var freshHourly = self.getHourlyQuotaStatus(now);
         var isOfflineMode = self.getStoreMode() !== 'remote';
         var roll = isOfflineMode ? self.rollOfflineEncounter(now, freshHourly, id) : null;
-        var payload = self.buildReapPayload(Object.assign({ now: now, existing: existing, roll: roll }, safeOpts));
+        var consumeWispBuff = isOfflineMode && self.isWispEmpowered();
+        var payload = self.buildReapPayload(Object.assign({ now: now, existing: existing, roll: roll, consumeWispBuff: consumeWispBuff }, safeOpts));
 
         return self.store.upsertSoulRecord(id.key, payload).then(
           function (saved) {
@@ -701,6 +718,10 @@
             if (saved && saved.viego && typeof saved.viego === 'object') {
               self.saveViegoState(saved.viego.active ? saved.viego : null);
             }
+            var wispConsumed = Boolean(saved && saved.wispEmpoweredConsumed);
+            if (wispConsumed || (saved && saved.wispEmpowered === false)) {
+              self.setWispEmpowered(false);
+            }
 
             var isKarthus = Boolean(saved && saved.karthusRequiem);
             var isViegoDouble = Boolean(saved && saved.viegoDouble);
@@ -723,6 +744,7 @@
               viegoDouble: isViegoDouble,
               viegoEnded: Boolean(saved && saved.viegoEnded),
               twinHarvest: isTwinHarvest,
+              wispEmpoweredConsumed: wispConsumed,
               viego: currentViego,
               bonusSouls: finalBonus,
               newlyUnlocked: saved && Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
