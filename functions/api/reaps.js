@@ -68,6 +68,31 @@ export async function onRequestGet({ request, env }) {
   return jsonResponse({ key: boundKey || accountKey, incoming, outgoing, scope: 'global' });
 }
 
+export async function recordReapEvents(kv, payload = {}) {
+  const targetKey = normalizeSoulKey(payload.targetKey);
+  const targetRiotId = sanitizeText(payload.targetRiotId, 48);
+  if (!targetKey || !targetRiotId) return null;
+
+  const accountKey = normalizeSoulKey(payload.accountKey);
+  const ts =
+    typeof payload.timestamp === 'number' && Number.isFinite(payload.timestamp)
+      ? payload.timestamp
+      : Date.now();
+  const id = sanitizeText(payload.id, 48) || `${ts}-${Math.random().toString(36).slice(2, 8)}`;
+  const targetRegion = sanitizeText(payload.targetRegion, 12) || null;
+  const ritualId = sanitizeText(payload.ritualId, 24) || 'lantern';
+  const crime = sanitizeText(payload.crime, 160);
+  const bonusSouls = parseIntClamped(payload.bonusSouls, 1, 6, ritualId === 'karthus_requiem' ? 3 : 1);
+
+  const incomingEvent = { id, targetKey, targetRegion, ritualId, crime, bonusSouls, timestamp: ts };
+  const outgoingEvent = { ...incomingEvent, targetRiotId };
+
+  const writes = [prependEvent(kv, `reaps:in:${targetKey}`, incomingEvent)];
+  if (accountKey) writes.push(prependEvent(kv, `reaps:out:acct:${accountKey}`, outgoingEvent));
+  await Promise.all(writes);
+  return outgoingEvent;
+}
+
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse();
@@ -87,22 +112,12 @@ export async function onRequestPost({ request, env }) {
 
   const authUser = await getAuthenticatedUserRecord(request, kv);
   const accountKey = authUser ? normalizeSoulKey(authUser.usernameKey) : '';
-  const ts =
-    typeof body.timestamp === 'number' && Number.isFinite(body.timestamp)
-      ? body.timestamp
-      : Date.now();
-  const id = sanitizeText(body.id, 48) || `${ts}-${Math.random().toString(36).slice(2, 8)}`;
-  const targetRegion = sanitizeText(body.targetRegion, 12) || null;
-  const ritualId = sanitizeText(body.ritualId, 24) || 'lantern';
-  const crime = sanitizeText(body.crime, 160);
-  const bonusSouls = parseIntClamped(body.bonusSouls, 1, 6, ritualId === 'karthus_requiem' ? 3 : 1);
-
-  const incomingEvent = { id, targetKey, targetRegion, ritualId, crime, bonusSouls, timestamp: ts };
-  const outgoingEvent = { ...incomingEvent, targetRiotId };
-
-  const writes = [prependEvent(kv, `reaps:in:${targetKey}`, incomingEvent)];
-  if (accountKey) writes.push(prependEvent(kv, `reaps:out:acct:${accountKey}`, outgoingEvent));
-  await Promise.all(writes);
+  const outgoingEvent = await recordReapEvents(kv, {
+    ...body,
+    targetKey,
+    targetRiotId,
+    accountKey,
+  });
 
   return jsonResponse({ ok: true, event: outgoingEvent, scope: 'global' });
 }

@@ -14,6 +14,7 @@ import {
   getNextResetAt,
   parseIntClamped,
 } from './_shared.js';
+import { readBoard } from './leaderboard.js';
 
 function dailyPayload(dayKey, count, now) {
   return {
@@ -31,8 +32,8 @@ export async function onRequestGet({ env }) {
 
   const now = Date.now();
   const dayKey = getHarvestDayKey(now);
-  const count = Math.max(0, parseInt((await kv.get(`daily:${dayKey}`)) || '0', 10) || 0);
-  return jsonResponse(dailyPayload(dayKey, count, now), 200, {
+  const board = await readBoard(kv, dayKey);
+  return jsonResponse(dailyPayload(dayKey, board.total, now), 200, {
     'Cache-Control': 'public, max-age=10, s-maxage=15',
   });
 }
@@ -54,9 +55,9 @@ export async function onRequestPost({ request, env }) {
 
   const now = Date.now();
   const dayKey = getHarvestDayKey(now);
-  const kvKey = `daily:${dayKey}`;
-  const nextCount = Math.max(0, parseInt((await kv.get(kvKey)) || '0', 10) || 0) + amount;
+  const board = await readBoard(kv, dayKey);
+  board.total = (Number(board.total) || 0) + amount;
 
-  await kv.put(kvKey, String(nextCount), { expirationTtl: DAILY_TTL_SECONDS });
-  return jsonResponse(dailyPayload(dayKey, nextCount, now));
+  await kv.put(`leaderboard:${dayKey}`, JSON.stringify(board), { expirationTtl: DAILY_TTL_SECONDS });
+  return jsonResponse(dailyPayload(dayKey, board.total, now));
 }

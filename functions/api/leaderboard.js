@@ -52,29 +52,70 @@ function trimMapToTop(map, maxEntries, protectedKey) {
   return Object.fromEntries(entries);
 }
 
-async function readBoard(kv, dayKey) {
+export async function readBoard(kv, dayKey) {
   try {
     const raw = await kv.get(`leaderboard:${dayKey}`);
     const parsed = raw ? JSON.parse(raw) : null;
     const isPlainObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    let total =
+      parsed && typeof parsed.total === 'number' && Number.isFinite(parsed.total)
+        ? Math.max(0, Math.floor(parsed.total))
+        : null;
+    if (total === null) {
+      const legacyDaily = await kv.get(`daily:${dayKey}`);
+      total = Math.max(0, parseInt(legacyDaily || '0', 10) || 0);
+    }
     return {
+      total,
       harvesters: parsed && isPlainObj(parsed.harvesters) ? parsed.harvesters : {},
       sins: parsed && isPlainObj(parsed.sins) ? parsed.sins : {},
     };
   } catch (_err) {
-    return { harvesters: {}, sins: {} };
+    return { total: 0, harvesters: {}, sins: {} };
   }
 }
 
-function buildPayload(dayKey, now, board, scope) {
+export function buildLeaderboardPayload(dayKey, now, board, scope) {
   return {
     dayKey,
+    total: Math.max(0, Math.floor(Number(board.total) || 0)),
     harvesters: toSortedTop(board.harvesters, TOP_HARVESTERS_LIMIT),
     sins: toSortedTop(board.sins, TOP_SINS_LIMIT),
     resetHourUtc: RESET_HOUR_UTC,
     nextResetAt: getNextResetAt(now),
     scope,
   };
+}
+
+export async function recordLeaderboardAndDaily(kv, { now = Date.now(), wardenName = DEFAULT_WARDEN, crime = '', amount = 1 } = {}) {
+  const dayKey = getHarvestDayKey(now);
+  const safeWarden = sanitizeText(wardenName, MAX_WARDEN_LEN, DEFAULT_WARDEN, true);
+  const safeCrime = resolvePublicSin(crime);
+  const safeAmount = parseIntClamped(amount, 1, 6, 1);
+
+  const board = await readBoard(kv, dayKey);
+  board.total = (Number(board.total) || 0) + safeAmount;
+  board.harvesters[safeWarden] = (Number(board.harvesters[safeWarden]) || 0) + safeAmount;
+  if (safeCrime) board.sins[safeCrime] = (Number(board.sins[safeCrime]) || 0) + 1;
+
+  board.harvesters = trimMapToTop(board.harvesters, MAX_STORED_ENTRIES, safeWarden);
+  board.sins = trimMapToTop(board.sins, MAX_STORED_ENTRIES, safeCrime || null);
+
+  await kv.put(`leaderboard:${dayKey}`, JSON.stringify(board), { expirationTtl: DAILY_TTL_SECONDS });
+  return {
+    daily: {
+      dayKey,
+      count: board.total,
+      resetHourUtc: RESET_HOUR_UTC,
+      nextResetAt: getNextResetAt(now),
+      scope: 'global',
+    },
+    leaderboard: buildLeaderboardPayload(dayKey, now, board, 'global'),
+  };
+}
+
+function buildPayload(dayKey, now, board, scope) {
+  return buildLeaderboardPayload(dayKey, now, board, scope);
 }
 
 function offlineBoardResponse(dayKey, now) {
@@ -110,18 +151,13 @@ export async function onRequestPost({ request, env }) {
   const wardenName = authUser
     ? sanitizeText(authUser.username, MAX_WARDEN_LEN, DEFAULT_WARDEN, true)
     : DEFAULT_WARDEN;
-  const crime = resolvePublicSin(body.crime);
-  const amount = parseIntClamped(body.amount, 1, 6, 1);
-
-  const board = await readBoard(kv, dayKey);
-  board.harvesters[wardenName] = (Number(board.harvesters[wardenName]) || 0) + amount;
-  if (crime) board.sins[crime] = (Number(board.sins[crime]) || 0) + 1;
-
-  board.harvesters = trimMapToTop(board.harvesters, MAX_STORED_ENTRIES, wardenName);
-  board.sins = trimMapToTop(board.sins, MAX_STORED_ENTRIES, crime || null);
-
-  await kv.put(`leaderboard:${dayKey}`, JSON.stringify(board), { expirationTtl: DAILY_TTL_SECONDS });
-  return jsonResponse(buildPayload(dayKey, now, board, 'global'), 200, {
+  const { leaderboard } = await recordLeaderboardAndDaily(kv, {
+    now,
+    wardenName,
+    crime: body.crime,
+    amount: body.amount,
+  });
+  return jsonResponse(leaderboard, 200, {
     'Cache-Control': 'public, max-age=10, s-maxage=15',
   });
 }

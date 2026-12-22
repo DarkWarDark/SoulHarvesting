@@ -27,6 +27,9 @@ import {
   computeAchievementBonuses,
 } from './_shared.js';
 import { getAuthenticatedUserRecord } from './auth.js';
+import { recordLeaderboardAndDaily } from './leaderboard.js';
+import { appendFeedEvent } from './feed.js';
+import { recordReapEvents } from './reaps.js';
 
 const COOLDOWN_MS = 1 * HOUR_MS;
 const KALISTA_COOLDOWN_MS = 12 * HOUR_MS;
@@ -330,9 +333,16 @@ export async function handleSoulPut(request, env, keyParam) {
       kindredWrites.push(kv.put(`user:${updatedUserRecord.usernameKey}`, JSON.stringify(updatedUserRecord)));
     }
     await Promise.all(kindredWrites);
+    const feed = await appendFeedEvent(kv, {
+      region: region || 'NA',
+      ritualId: 'kindred_respite',
+      crime: "Denied by Kindred's Respite (+0)",
+      now,
+    }).catch(() => null);
 
     return jsonResponse({
       ok: true,
+      bundled: true,
       kindredDenied: true,
       kindredInterrupted,
       bonusSouls: 0,
@@ -341,6 +351,7 @@ export async function handleSoulPut(request, env, keyParam) {
       stats: nextStats,
       hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
       viego: inactiveViegoState(hourBucket, resetAt, remainingAfterReap),
+      feed,
       scope: 'global',
     });
   }
@@ -401,9 +412,16 @@ export async function handleSoulPut(request, env, keyParam) {
       }
 
       await Promise.all(kalWrites);
+      const feed = await appendFeedEvent(kv, {
+        region: region || 'NA',
+        ritualId: 'kalista_save',
+        crime: 'Saved by Kalista (12h Ward)',
+        now,
+      }).catch(() => null);
 
       return jsonResponse({
         ok: true,
+        bundled: true,
         kalistaSaved: true,
         newlyUnlocked,
         bonuses,
@@ -411,6 +429,7 @@ export async function handleSoulPut(request, env, keyParam) {
         record: toPublicSoulRecord(kalistaRecord, COOLDOWN_MS),
         hourly: { used: usedThisHour, limit: hourlyLimit, resetAt },
         viego: inactiveViegoState(hourBucket, resetAt, Math.max(0, hourlyLimit - usedThisHour)),
+        feed,
         scope: 'global',
       });
     }
@@ -560,10 +579,44 @@ export async function handleSoulPut(request, env, keyParam) {
     );
   }
 
-  await Promise.all(writes);
+  const feedRitualId = isViegoDouble ? 'viego_echo' : effectiveLastRitual;
+  const feedCrime = isKarthusRequiem
+    ? 'Marked by Requiem (+3)'
+    : isViegoTriggered
+      ? 'Possessed by the Ruined King'
+      : isViegoDouble
+        ? 'Ruined Echo (+2)'
+        : lastCrime;
+
+  const [, boardResult, feedResult, reapEvent] = await Promise.all([
+    Promise.all(writes),
+    recordLeaderboardAndDaily(kv, {
+      now,
+      wardenName: updatedUserRecord ? updatedUserRecord.username : 'Anonymous Warden',
+      crime: lastCrime,
+      amount: bonusSouls,
+    }).catch(() => null),
+    appendFeedEvent(kv, {
+      region: region || 'NA',
+      ritualId: feedRitualId,
+      crime: feedCrime,
+      now,
+    }).catch(() => null),
+    recordReapEvents(kv, {
+      targetKey: key,
+      targetRiotId: riotId,
+      targetRegion: region,
+      ritualId: effectiveLastRitual,
+      crime: lastCrime,
+      bonusSouls,
+      timestamp: now,
+      accountKey: updatedUserRecord ? updatedUserRecord.usernameKey : '',
+    }).catch(() => null),
+  ]);
 
   return jsonResponse({
     ok: true,
+    bundled: true,
     karthusRequiem: isKarthusRequiem,
     viegoTriggered: isViegoTriggered,
     viegoActive: Boolean(nextViegoState && nextViegoState.active),
@@ -578,6 +631,10 @@ export async function handleSoulPut(request, env, keyParam) {
     streak: streakResult,
     record: toPublicSoulRecord(record, effectiveCooldownMs),
     hourly: { used: nextUsed, limit: hourlyLimit, resetAt },
+    daily: boardResult ? boardResult.daily : null,
+    leaderboard: boardResult ? boardResult.leaderboard : null,
+    feed: feedResult || null,
+    reapEvent: reapEvent || null,
     scope: 'global',
   });
 }

@@ -59,6 +59,24 @@ export async function onRequestGet({ env }) {
   });
 }
 
+export async function appendFeedEvent(kv, { region = 'NA', ritualId = 'lantern', crime = '', now = Date.now() } = {}) {
+  const safeRegion = sanitizeText(region, 8, 'NA', true).toUpperCase();
+  const rawRitual = sanitizeText(ritualId, 24, 'lantern').toLowerCase();
+  const safeRitualId = ALL_FEED_RITUALS.has(rawRitual) ? rawRitual : 'lantern';
+
+  const entry = {
+    id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
+    region: safeRegion,
+    ritualId: safeRitualId,
+    crime: sanitizePublicSin(crime, safeRitualId),
+    timestamp: now,
+  };
+
+  const next = [entry, ...(await readFeed(kv))].slice(0, MAX_FEED_ITEMS);
+  await kv.put(FEED_KEY, JSON.stringify(next), { expirationTtl: FEED_TTL_SECONDS });
+  return { items: next, scope: 'global' };
+}
+
 export async function onRequestPost({ request, env }) {
   const kv = getKv(env);
   if (!kv) return kvUnavailableResponse({ scope: 'local', items: [] });
@@ -70,20 +88,11 @@ export async function onRequestPost({ request, env }) {
   if (!parsed.ok) return parsed.response;
   const body = parsed.body;
 
-  const region = sanitizeText(body.region, 8, 'NA', true).toUpperCase();
-  const rawRitual = sanitizeText(body.ritualId, 24, 'lantern').toLowerCase();
-  const ritualId = ALL_FEED_RITUALS.has(rawRitual) ? rawRitual : 'lantern';
-  const now = Date.now();
-
-  const entry = {
-    id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
-    region,
-    ritualId,
-    crime: sanitizePublicSin(body.crime, ritualId),
-    timestamp: now,
-  };
-
-  const next = [entry, ...(await readFeed(kv))].slice(0, MAX_FEED_ITEMS);
-  await kv.put(FEED_KEY, JSON.stringify(next), { expirationTtl: FEED_TTL_SECONDS });
-  return jsonResponse({ items: next, scope: 'global' }, 200);
+  const result = await appendFeedEvent(kv, {
+    region: body.region,
+    ritualId: body.ritualId,
+    crime: body.crime,
+    now: Date.now(),
+  });
+  return jsonResponse(result, 200);
 }

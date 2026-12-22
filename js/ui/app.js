@@ -672,7 +672,11 @@
                 mistCanvas.triggerBurst(ritualObj.id);
               }
               eventsHud.syncViegoPresence();
-              mistFeed.push({ region: region, ritualId: 'kindred_respite', crime: "Denied by Kindred's Respite (+0)" });
+              if (attempt.bundled && attempt.feed) {
+                mistFeed.render(attempt.feed);
+              } else {
+                mistFeed.push({ region: region, ritualId: 'kindred_respite', crime: "Denied by Kindred's Respite (+0)" });
+              }
               reapStage.startKindredRespite({
                 interrupted: interrupted,
                 targetName: (attempt.record && attempt.record.riotId) || cleanName,
@@ -693,7 +697,11 @@
               var kalQuip = (kCfg.quips && kCfg.quips[Math.floor(Math.random() * kCfg.quips.length)]) || shieldQuipDeck.next();
               ns.audio.playKalistaFatesCall();
               mistCanvas.triggerBurst('kalista_save');
-              mistFeed.push({ region: region, ritualId: 'kalista_save', crime: 'Saved by Kalista (12h Ward)' });
+              if (attempt.bundled && attempt.feed) {
+                mistFeed.render(attempt.feed);
+              } else {
+                mistFeed.push({ region: region, ritualId: 'kalista_save', crime: 'Saved by Kalista (12h Ward)' });
+              }
               reapStage.startKalistaSave({
                 status: attempt.status,
                 ritual: ritualObj,
@@ -765,26 +773,7 @@
           if (isViegoDouble) setTimeout(function () { mistCanvas.triggerBurst('viego_echo'); }, 680);
 
           bumpLocalSoulCount(bonusSouls);
-          soulStore.incrementDailyCount(bonusSouls).then(function (d) { vault.applyDailyPayload(d); }).catch(function () {});
-
           var publicSin = ns.getPublicSin ? ns.getPublicSin(cleanOffense) : '';
-          soulStore
-            .recordLeaderboardHarvest({ wardenName: activeProfile ? activeProfile.username : '', crime: publicSin, amount: bonusSouls })
-            .then(function (d) { vault.renderLeaderboard(d); })
-            .catch(function () {});
-
-          profile
-            .recordHarvest({
-              targetKey: attempt.record.key,
-              targetRiotId: displayName,
-              targetRegion: region,
-              ritualId: effectiveRitualId,
-              crime: cleanOffense,
-              bonusSouls: bonusSouls,
-              timestamp: attempt.record.reapedAt,
-            })
-            .catch(function () {});
-
           var feedRitualId = isViegoDouble ? 'viego_echo' : effectiveRitualId;
           var feedCrime = isKarthus
             ? 'Marked by Requiem (+3)'
@@ -793,7 +782,54 @@
               : isViegoDouble
                 ? 'Ruined Echo (+2)'
                 : publicSin;
-          mistFeed.push({ region: region, ritualId: feedRitualId, crime: feedCrime });
+
+          if (attempt.bundled) {
+            if (attempt.daily) {
+              vault.applyDailyPayload(
+                soulStore.normalizeDailyPayload ? soulStore.normalizeDailyPayload(attempt.daily) : attempt.daily
+              );
+            }
+            if (attempt.leaderboard) {
+              vault.renderLeaderboard(attempt.leaderboard);
+            }
+            if (attempt.feed) {
+              mistFeed.render(attempt.feed);
+            }
+            if (profile.recordLocalHarvest) {
+              profile.recordLocalHarvest(
+                attempt.reapEvent || {
+                  targetKey: attempt.record.key,
+                  targetRiotId: displayName,
+                  targetRegion: region,
+                  ritualId: effectiveRitualId,
+                  crime: cleanOffense,
+                  bonusSouls: bonusSouls,
+                  timestamp: attempt.record.reapedAt,
+                }
+              );
+            }
+          } else {
+            soulStore.incrementDailyCount(bonusSouls).then(function (d) { vault.applyDailyPayload(d); }).catch(function () {});
+
+            soulStore
+              .recordLeaderboardHarvest({ wardenName: activeProfile ? activeProfile.username : '', crime: publicSin, amount: bonusSouls })
+              .then(function (d) { vault.renderLeaderboard(d); })
+              .catch(function () {});
+
+            profile
+              .recordHarvest({
+                targetKey: attempt.record.key,
+                targetRiotId: displayName,
+                targetRegion: region,
+                ritualId: effectiveRitualId,
+                crime: cleanOffense,
+                bonusSouls: bonusSouls,
+                timestamp: attempt.record.reapedAt,
+              })
+              .catch(function () {});
+
+            mistFeed.push({ region: region, ritualId: feedRitualId, crime: feedCrime });
+          }
 
           if (!isViegoTrigger) {
             eventsHud.syncViegoPresence();
