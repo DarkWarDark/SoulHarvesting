@@ -186,6 +186,71 @@
     }
   };
 
+  MistCanvasController.prototype.emitWispTrail = function (clientX, clientY, vx, vy, accentColor) {
+    if (!this.canvas || this.reducedMotion) return;
+    var rect = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
+    var scaleX = rect && rect.width ? this.canvas.width / rect.width : 1;
+    var scaleY = rect && rect.height ? this.canvas.height / rect.height : 1;
+    var cx = rect ? (clientX - rect.left) * scaleX : clientX;
+    var cy = rect ? (clientY - rect.top) * scaleY : clientY;
+    var primary = accentColor || this.accent || '#2de2b3';
+    var tint = ns.utils && ns.utils.mixWithWhite ? ns.utils.mixWithWhite(primary, 0.58) : '#99f6e4';
+    var driftX = -(Number(vx) || 0) * 0.14;
+    var driftY = -(Number(vy) || 0) * 0.14;
+
+    // 1 soft mist mote + 1 bright rising ember spark
+    for (var i = 0; i < 2; i++) {
+      var isSpark = i === 1;
+      this.burstParticles.push({
+        x: cx + (Math.random() - 0.5) * (isSpark ? 10 : 16),
+        y: cy + (Math.random() - 0.5) * (isSpark ? 10 : 14),
+        vx: driftX + (Math.random() - 0.5) * (isSpark ? 0.9 : 0.45),
+        vy: driftY - (isSpark ? 0.45 + Math.random() * 0.65 : 0.2 + Math.random() * 0.35),
+        size: isSpark ? 1.4 + Math.random() * 1.9 : 3.2 + Math.random() * 3.4,
+        alpha: isSpark ? 0.88 : 0.44,
+        decay: isSpark ? 0.022 + Math.random() * 0.014 : 0.014 + Math.random() * 0.01,
+        color: isSpark ? (Math.random() < 0.45 ? '#ffffff' : tint) : primary,
+        mode: 'ember',
+      });
+    }
+    if (this.burstParticles.length > MAX_BURST_PARTICLES) {
+      this.burstParticles.splice(0, this.burstParticles.length - MAX_BURST_PARTICLES);
+    }
+    if (typeof this.resume === 'function') this.resume();
+  };
+
+  MistCanvasController.prototype.emitWispBurst = function (clientX, clientY, accentColor) {
+    if (!this.canvas) return;
+    var rect = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
+    var scaleX = rect && rect.width ? this.canvas.width / rect.width : 1;
+    var scaleY = rect && rect.height ? this.canvas.height / rect.height : 1;
+    var cx = rect ? (clientX - rect.left) * scaleX : clientX;
+    var cy = rect ? (clientY - rect.top) * scaleY : clientY;
+    var primary = accentColor || this.accent || '#2de2b3';
+    var tint = ns.utils && ns.utils.mixWithWhite ? ns.utils.mixWithWhite(primary, 0.55) : '#a7f3d0';
+    this.emitShockwave(cx, cy, 8, 92, 0.72, primary);
+    this.emitRadial(cx, cy, {
+      count: 26,
+      even: false,
+      posJitter: 12,
+      speedMin: 1.8,
+      speedSpread: 4.4,
+      sizeMin: 2.2,
+      sizeSpread: 3.6,
+      alpha: 0.95,
+      decayMin: 0.018,
+      decaySpread: 0.016,
+      pickColor: function (idx) {
+        return idx % 3 === 0 ? '#ffffff' : idx % 2 === 0 ? tint : primary;
+      },
+      mode: 'shard',
+    });
+    if (this.burstParticles.length > MAX_BURST_PARTICLES) {
+      this.burstParticles.splice(0, this.burstParticles.length - MAX_BURST_PARTICLES);
+    }
+    if (typeof this.resume === 'function') this.resume();
+  };
+
   MistCanvasController.prototype.triggerBurst = function (ritualId) {
     if (!this.canvas) return;
     var w = this.canvas.width;

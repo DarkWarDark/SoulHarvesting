@@ -132,6 +132,9 @@
           eventsHud.renderHourlyQuota();
           eventsHud.syncViegoPresence();
         }
+        if (wisps && typeof wisps.syncFromProfile === 'function') {
+          wisps.syncFromProfile(activeProfile);
+        }
         if (typeof syncLantern === 'function') syncLantern();
       },
       onSoulsChange: function () {
@@ -170,6 +173,7 @@
     var eventsHud;
     var reapStage;
     var fiddlesticks;
+    var wisps;
 
     var LOCAL_SOULS_KEY = 'soul_harvester_local_souls_v1';
     var localSoulCount = (function () {
@@ -503,6 +507,31 @@
       onSyncLantern: syncLantern,
     });
 
+    if (typeof ns.WispController === 'function') {
+      wisps = new ns.WispController({
+        store: soulStore,
+        shield: shield,
+        profile: profile,
+        vault: vault,
+        mistCanvas: mistCanvas,
+        isPaused: function () {
+          return Boolean(
+            vault.isOpen() ||
+            profile.isOpen() ||
+            profile.isCompendiumOpen() ||
+            tributeModal.isOpen() ||
+            state.isReaping ||
+            reapStage.isOpen() ||
+            (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive())
+          );
+        },
+        onLocalSoulAward: bumpLocalSoulCount,
+        onSyncLantern: syncLantern,
+      });
+      ns.spawnWisp = function () { return wisps.spawnWisp(); };
+      if (typeof window !== 'undefined') window.spawnWisp = ns.spawnWisp;
+    }
+
     /* ---- Core Reap Execution (Immediate Re-Entrancy Lock) ---- */
 
     function evaluateLocalAchievements(opts) {
@@ -773,6 +802,7 @@
           if (isViegoDouble) setTimeout(function () { mistCanvas.triggerBurst('viego_echo'); }, 680);
 
           bumpLocalSoulCount(bonusSouls);
+          if (wisps && typeof wisps.syncEmpoweredUI === 'function') wisps.syncEmpoweredUI();
           var publicSin = ns.getPublicSin ? ns.getPublicSin(cleanOffense) : '';
           var feedRitualId = isViegoDouble ? 'viego_echo' : effectiveRitualId;
           var feedCrime = isKarthus
@@ -852,6 +882,7 @@
             viegoTriggered: isViegoTrigger,
             viegoDouble: isViegoDouble,
             viegoEnded: isViegoEnded,
+            wispEmpoweredConsumed: Boolean(attempt.wispEmpoweredConsumed),
             ironCladReceipt: ironCladReceipt,
             fiddleTerrified: fiddleTerrified,
             isFirstHarvest: isFirstHarvestReceipt,
@@ -1178,6 +1209,7 @@
     mistFeed.startPolling();
     eventsHud.startTicker();
     fiddlesticks.startTicker();
+    if (wisps) wisps.start();
     syncTiltUI();
     applyUrlParams();
     syncBountyLinkVisibility();
@@ -1191,6 +1223,9 @@
           shield.syncActorStatusFromServer(statusData);
           eventsHud.renderHourlyQuota();
           eventsHud.syncViegoPresence();
+          if (wisps && typeof wisps.syncFromServerStatus === 'function') {
+            wisps.syncFromServerStatus(statusData);
+          }
           syncLantern();
         })
         .catch(function () {});

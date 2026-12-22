@@ -73,6 +73,8 @@
       target.streak = Object.assign({}, src.streak);
     }
     if (src.bundled) target.bundled = true;
+    if (src.wispEmpoweredConsumed) target.wispEmpoweredConsumed = true;
+    if (typeof src.wispEmpowered === 'boolean') target.wispEmpowered = src.wispEmpowered;
     if (src.daily && typeof src.daily === 'object') target.daily = Object.assign({}, src.daily);
     if (src.leaderboard && typeof src.leaderboard === 'object') target.leaderboard = Object.assign({}, src.leaderboard);
     if (src.feed && typeof src.feed === 'object') target.feed = Object.assign({}, src.feed);
@@ -205,6 +207,14 @@
         limitErr.retryAfterMs = data.retryAfterMs;
         throw limitErr;
       }
+      if (res.status === 429 && data && data.error === 'wisp_cooldown') {
+        var wispErr = new Error('Wisp essence cooldown active');
+        wispErr.isDomainError = true;
+        wispErr.status = 429;
+        wispErr.code = 'wisp_cooldown';
+        wispErr.retryAfterMs = data.retryAfterMs || 110000;
+        throw wispErr;
+      }
       if (!res.ok) throw new Error('Soul Store HTTP ' + res.status);
       return data;
     });
@@ -233,6 +243,20 @@
   RemoteSoulAdapter.prototype.getActorStatus = function (reaperKey) {
     var qs = '?status=1' + (reaperKey ? '&reaper=' + encodeURIComponent(reaperKey) : '');
     return this.request(qs, { method: 'GET' });
+  };
+
+  RemoteSoulAdapter.prototype.claimWisp = function (reaperKey) {
+    return this.request('', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'claim_wisp', reaperKey: reaperKey || null }),
+    });
+  };
+
+  RemoteSoulAdapter.prototype.catchWisp = function () {
+    return this.request('', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'catch_wisp' }),
+    });
   };
 
   RemoteSoulAdapter.prototype.searchSoulRecords = function (query) {
@@ -380,6 +404,28 @@
         return null;
       }
     );
+  };
+
+  SoulStoreService.prototype.claimWisp = function (reaperKey) {
+    var self = this;
+    if (this.adapter === this.fallbackAdapter || typeof this.adapter.claimWisp !== 'function') {
+      return Promise.resolve(null);
+    }
+    return this.adapter.claimWisp(reaperKey).then(function (data) {
+      self.degradedToLocal = false;
+      return data || null;
+    });
+  };
+
+  SoulStoreService.prototype.catchWisp = function () {
+    var self = this;
+    if (this.adapter === this.fallbackAdapter || typeof this.adapter.catchWisp !== 'function') {
+      return Promise.resolve(null);
+    }
+    return this.adapter.catchWisp().then(function (data) {
+      self.degradedToLocal = false;
+      return data || null;
+    });
   };
 
   /* ---- Daily Counter ---- */

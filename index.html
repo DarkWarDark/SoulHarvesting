@@ -117,9 +117,9 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./css/tokens.css?v=20261222v1" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261220v16" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261222v5" />
     <link rel="stylesheet" href="./css/presences.css?v=20261220v12" />
-    <link rel="stylesheet" href="./css/rituals.css?v=20261220v5" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261222v1" />
     <link rel="stylesheet" href="./css/encounters.css?v=20261253v2" />
     <link rel="stylesheet" href="./css/modals.css?v=20261220v12" />
   </head>
@@ -612,6 +612,18 @@
               </div>
             </div>
 
+            <div id="wisp-essence-pill" class="wisp-essence-pill hidden" title="Catch drifting Wisp Essences (0/3) for +1 Bonus Soul" aria-live="polite">
+              <span class="wisp-essence-label">Wisp Essence</span>
+              <span id="wisp-essence-pips" class="wisp-essence-pips" aria-hidden="true">
+                <span class="wisp-pip"></span>
+                <span class="wisp-pip"></span>
+                <span class="wisp-pip"></span>
+              </span>
+              <strong id="wisp-essence-count" class="wisp-essence-count">0/3</strong>
+            </div>
+
+            <div id="wisp-payoff-banner" class="wisp-payoff-banner hidden" role="status" aria-live="polite"></div>
+
             <div id="viego-mode-banner" class="viego-mode-banner hidden" role="status" aria-live="polite">
               <div class="viego-mode-head">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -748,6 +760,10 @@
                 <div class="hourly-quota-bar" aria-hidden="true">
                   <span id="hourly-quota-fill" style="width: 0%;"></span>
                 </div>
+              </div>
+
+              <div id="wisp-empowered-badge" class="wisp-empowered-badge hidden" role="status" aria-live="polite">
+                Wisp Empowered (+1 Bonus Soul on Next Harvest)
               </div>
 
               <button type="submit" id="reap-submit-btn" class="reap-cta-btn" style="--cta-accent: #2de2b3;">
@@ -1344,24 +1360,25 @@
 
     <!-- Core Data, Storage & Shield -->
     <script defer src="./js/core/utils.js?v=20261220v2"></script>
-    <script defer src="./js/core/data.js?v=20261220v6"></script>
-    <script defer src="./js/core/soulStore.js?v=20261222v1"></script>
-    <script defer src="./js/core/soulShield.js?v=20261222v1"></script>
+    <script defer src="./js/core/data.js?v=20261222v2"></script>
+    <script defer src="./js/core/soulStore.js?v=20261222v3"></script>
+    <script defer src="./js/core/soulShield.js?v=20261222v2"></script>
     <script defer src="./js/core/share.js?v=20261219v1"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
-    <script defer src="./js/fx/audio.js?v=20261220v1"></script>
-    <script defer src="./js/fx/mistCanvas.js?v=20261220v2"></script>
+    <script defer src="./js/fx/audio.js?v=20261222v1"></script>
+    <script defer src="./js/fx/mistCanvas.js?v=20261222v2"></script>
     <script defer src="./js/fx/lantern.js?v=20261220v12"></script>
     <script defer src="./js/fx/receiptCard.js?v=20261221v1"></script>
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261220v6"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261222v1"></script>
     <script defer src="./js/ui/profile.js?v=20261222v1"></script>
     <script defer src="./js/ui/vault.js?v=20261220v10"></script>
     <script defer src="./js/ui/mistFeed.js?v=20261219v3"></script>
     <script defer src="./js/ui/eventsHud.js?v=20261219v3"></script>
     <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
+    <script defer src="./js/ui/wisps.js?v=20261222v8"></script>
     <script defer src="./js/ui/devPreview.js?v=20261220v3"></script>
-    <script defer src="./js/ui/app.js?v=20261222v1"></script>
+    <script defer src="./js/ui/app.js?v=20261222v3"></script>
   </body>
 </html>

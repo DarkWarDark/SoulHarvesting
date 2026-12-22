@@ -1142,7 +1142,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.ok(kar3.newlyUnlocked.includes('dark_sovereigns_chosen'), 'Expected dark_sovereigns_chosen on 3rd Surge Karthus');
     assert.equal(kar3.record.shieldUntil - kar3.record.reapedAt, 50 * 60 * 1000, 'Expected stacked 50m Soul Shield');
     assert.equal(kar3.bonuses.rareChanceBonus, 0.004);
-    assert.equal(kar3.hourly.limit, 16);
+    assert.equal(kar3.hourly.limit, 15);
 
     // 3. Trigger Viego (stage2 > 200/300 -> 0.9) and complete 7 reaps under Viego -> sovereigns_dominion (+2% Ruined Echo)
     seq = [0.001, 0.9];
@@ -1181,7 +1181,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.ok(grindRes.newlyUnlocked.includes('relentless_harvester'), 'Expected relentless_harvester at 100 daily souls');
     assert.ok(grindRes.newlyUnlocked.includes('twin_harvest'), 'Expected twin_harvest at 500 lifetime souls');
     assert.equal(grindRes.bonuses.twinHarvestChance, 0.01);
-    assert.equal(grindRes.hourly.limit, 17, 'Expected 14 + 3 = 17/hr cap with Chorus + Dark Sovereign + Relentless');
+    assert.equal(grindRes.hourly.limit, 16, 'Expected 14 + 2 = 16/hr cap with Chorus + Relentless');
 
     // Clear Viego so we can test Twin Harvest doubling a Karthus Requiem (3 -> 6 souls)
     const hourBucket = Math.floor(surgeNow / (60 * 60 * 1000));
@@ -1255,7 +1255,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(kinRes.bonusSouls, 0, 'Expected +0 souls on Kindred denial');
     assert.ok(kinRes.newlyUnlocked.includes('lambs_denial'), 'Expected lambs_denial Gold achievement when Kindred cancels a champion');
     assert.equal(kinRes.bonuses.compendium.kindred, true, 'Expected Kindred Compendium unlocked');
-    assert.equal(kinRes.bonuses.hourlyLimitBonus, 5, 'Expected Chorus (+1) + Dark Sovereign (+1) + Relentless (+1) + Lambs Denial (+2) = +5');
+    assert.equal(kinRes.bonuses.hourlyLimitBonus, 4, 'Expected Chorus (+1) + Relentless (+1) + Lambs Denial (+2) = +4');
     assert.equal(kinRes.hourly.limit, limitBeforeKindred + 2, 'Expected immediate +2 hourly reap cap from lambs_denial');
     assert.equal(kinRes.hourly.used, usedBeforeKindred + 1, 'Expected Kindred denial to still spend +1 hourly quota');
     assert.equal(await kv.get('soul:kindredvictim#euw'), null, 'Expected denied target to remain unwarded');
@@ -1268,7 +1268,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(authReload.user.stats.kindredWitnessed, true);
     assert.ok(authReload.user.achievements.lambs_denial > 0);
     assert.equal(authReload.user.bonuses.compendium.kindred, true);
-    assert.equal(authReload.user.bonuses.hourlyLimitBonus, 5);
+    assert.equal(authReload.user.bonuses.hourlyLimitBonus, 4);
 
     // 8. Kindred hijacks Kalista -> cancels 12h Oathsworn ward (target stays unwarded) & spends +1 hourly quota
     seq = [0.001, 0.1, 0.01]; // stage1 hit -> Kalista -> separate Kindred hijack (< 0.08)

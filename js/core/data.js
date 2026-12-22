@@ -792,6 +792,15 @@
       bonusLabel: '+0.1% Rare \u00B7 Badge',
     },
     {
+      id: 'wisping',
+      tier: 'bronze',
+      tierLabel: 'BRONZE',
+      name: 'Wisping',
+      requirement: 'Successfully catch the wisps.',
+      reward: '+0.1% rare encounter chance',
+      bonusLabel: '+0.1% Rare Chance',
+    },
+    {
       id: 'iron_revenant',
       tier: 'silver',
       tierLabel: 'SILVER',
@@ -893,6 +902,15 @@
       bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
     },
     {
+      id: 'fishing_of_the_wisping',
+      tier: 'gold',
+      tierLabel: 'GOLD',
+      name: 'Fishing of the Wisping',
+      requirement: 'Complete 10 wisp trials.',
+      reward: '+1 hourly reap cap \u00B7 Wisp Catcher Badge',
+      bonusLabel: '+1 Cap \u00B7 Badge',
+    },
+    {
       id: 'encore_deathsinger',
       tier: 'mythic',
       tierLabel: 'MYTHIC',
@@ -909,8 +927,8 @@
       secret: true,
       name: 'Dark Sovereign\u2019s Chosen',
       requirement: 'Reap the Deathsinger\u2019s harvest thrice while the Iron Revenant reigns.',
-      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance \u00B7 Mythic Warden Badge',
-      bonusLabel: '+1 Cap \u00B7 +0.2% Rare \u00B7 Badge',
+      reward: '+0.2% rare chance \u00B7 Mythic Warden Badge',
+      bonusLabel: '+0.2% Rare \u00B7 Badge',
     },
     {
       id: 'harbinger_0333',
@@ -1090,6 +1108,14 @@
         return Boolean(comp && comp.total > 0 && comp.unlocked >= comp.total);
       },
     },
+    {
+      id: 'wisp_catcher',
+      label: 'Wisp Catcher',
+      style: 'emerald',
+      description: 'Completed 10 drifting Wisp Essence trials.',
+      iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1.4 3.4 4.8 6.2 4.8 10.2A4.8 4.8 0 1 1 7.2 12.2C7.2 8.2 10.6 5.4 12 2z"/></svg>',
+      check: function (_p, ach) { return Boolean(ach && ach.fishing_of_the_wisping); },
+    },
   ];
 
   ns.getEarnedProfileBadges = function getEarnedProfileBadges(profile, unlockedAchievements, compendiumProgress) {
@@ -1131,6 +1157,8 @@
     var hasStreak30 = Boolean(map.streak_30_days);
     var hasChainApprentice = Boolean(map.chain_apprentice);
     var hasWorldReaper = Boolean(map.world_reaper);
+    var hasWisping = Boolean(map.wisping);
+    var hasFishingOfTheWisping = Boolean(map.fishing_of_the_wisping);
 
     var rareChanceBonus = Number(
       (
@@ -1140,7 +1168,8 @@
         (hasHarbinger ? 0.001 : 0) +
         (hasStreak7 ? 0.001 : 0) +
         (hasStreak30 ? 0.002 : 0) +
-        (hasWorldReaper ? 0.001 : 0)
+        (hasWorldReaper ? 0.001 : 0) +
+        (hasWisping ? 0.001 : 0)
       ).toFixed(4)
     );
     var shieldReductionMs =
@@ -1148,11 +1177,11 @@
     var hourlyLimitBonus =
       (hasChorus ? 1 : 0) +
       (hasRelentless ? 1 : 0) +
-      (hasDarkSovereign ? 1 : 0) +
       (hasLambsDenial ? 2 : 0) +
       (hasHarbinger ? 1 : 0) +
       (hasStreak30 ? 1 : 0) +
-      (hasChainApprentice ? 1 : 0);
+      (hasChainApprentice ? 1 : 0) +
+      (hasFishingOfTheWisping ? 1 : 0);
     var viegoEchoBonus = hasSovereign ? 0.02 : 0;
     var twinHarvestChance = hasTwin ? 0.01 : 0;
 
