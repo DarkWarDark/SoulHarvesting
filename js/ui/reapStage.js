@@ -1059,9 +1059,12 @@
     var copy = reap.receiptText
       ? '<button type="button" id="stage-copy-receipt" class="share-btn receipt-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span>Copy Receipt</span></button>'
       : '';
-    if (!opgg && !copy && !saveCard && !savePoster && !copyImage) return '';
+    var bountyLink = (typeof ns.buildReapLink === 'function' && reap.targetName)
+      ? '<button type="button" id="stage-copy-bounty" class="share-btn bounty-link-btn" title="Copy a pre-filled Discord bounty link for this Riot ID"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Copy Bounty Link</span></button>'
+      : '';
+    if (!opgg && !copy && !saveCard && !savePoster && !copyImage && !bountyLink) return '';
     return (
-      '<div class="share-actions">' + saveCard + savePoster + copyImage + copy + opgg + '</div>' +
+      '<div class="share-actions">' + saveCard + savePoster + copyImage + copy + bountyLink + opgg + '</div>' +
       (copy ? '<p class="receipt-preview" title="Receipt preview">' + ns.escapeHtml(reap.receiptText) + '</p>' : '')
     );
   };
@@ -1139,6 +1142,22 @@
         return fn.then(function (res) {
           if (res && res.method === 'cancelled') return { cancelled: true };
           return { ok: true, text: res && res.method === 'share' ? 'Poster Shared!' : 'Poster Saved!' };
+        });
+      }, 2200);
+    }
+
+    if (typeof ns.buildReapLink === 'function' && reap.targetName) {
+      this.bindShareButton('stage-copy-bounty', 'Copy Bounty Link', null, function () {
+        var rawCrime = reap.offense && reap.offense !== 'Unspoken transgression' ? reap.offense : '';
+        var cleanCrime = ns.sanitizeCrime ? ns.sanitizeCrime(rawCrime) : rawCrime;
+        var link = ns.buildReapLink({
+          target: reap.targetName,
+          region: reap.region || null,
+          crime: cleanCrime || '',
+          ritual: reap.ritual && reap.ritual.id ? reap.ritual.id : '',
+        });
+        return (ns.copyText ? ns.copyText(link) : Promise.resolve(false)).then(function (ok) {
+          return { ok: ok, text: ok ? 'Bounty Copied!' : 'Copy Failed' };
         });
       }, 2200);
     }
