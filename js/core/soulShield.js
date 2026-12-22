@@ -664,6 +664,8 @@
                 newlyUnlocked: Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
                 bonuses: saved.bonuses || null,
                 stats: saved.stats || null,
+                bundled: Boolean(saved.bundled),
+                feed: saved.feed || null,
               };
             }
             if (saved && saved.kalistaSaved) {
@@ -680,6 +682,8 @@
                 newlyUnlocked: Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],
                 bonuses: saved.bonuses || null,
                 stats: saved.stats || null,
+                bundled: Boolean(saved.bundled),
+                feed: saved.feed || null,
               };
             }
             self.reapLimiter.consume(now);
@@ -725,6 +729,11 @@
               bonuses: (saved && saved.bonuses) || null,
               stats: (saved && saved.stats) || null,
               streak: (saved && saved.streak) || null,
+              bundled: Boolean(saved && saved.bundled),
+              daily: (saved && saved.daily) || null,
+              leaderboard: (saved && saved.leaderboard) || null,
+              feed: (saved && saved.feed) || null,
+              reapEvent: (saved && saved.reapEvent) || null,
               record: saved,
               status: self.buildStatus(id, saved),
               hourly: nextHourly,

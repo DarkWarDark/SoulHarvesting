@@ -72,6 +72,11 @@
     if (src.streak && typeof src.streak === 'object') {
       target.streak = Object.assign({}, src.streak);
     }
+    if (src.bundled) target.bundled = true;
+    if (src.daily && typeof src.daily === 'object') target.daily = Object.assign({}, src.daily);
+    if (src.leaderboard && typeof src.leaderboard === 'object') target.leaderboard = Object.assign({}, src.leaderboard);
+    if (src.feed && typeof src.feed === 'object') target.feed = Object.assign({}, src.feed);
+    if (src.reapEvent && typeof src.reapEvent === 'object') target.reapEvent = Object.assign({}, src.reapEvent);
     if (typeof src.bonusSouls === 'number' && src.bonusSouls > 0) target.bonusSouls = src.bonusSouls;
     return target;
   }
@@ -483,6 +488,30 @@
       return (b.timestamp || 0) - (a.timestamp || 0);
     });
   }
+
+  SoulStoreService.prototype.recordLocalReapEvent = function (eventPayload) {
+    var p = eventPayload || {};
+    var event = {
+      id: p.id || Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      accountKey: p.accountKey || null,
+      targetKey: p.targetKey,
+      targetRiotId: p.targetRiotId,
+      targetRegion: p.targetRegion || null,
+      ritualId: p.ritualId || 'lantern',
+      crime: p.crime || '',
+      bonusSouls:
+        typeof p.bonusSouls === 'number' && p.bonusSouls >= 1
+          ? Math.floor(p.bonusSouls)
+          : p.ritualId === 'karthus_requiem'
+            ? 3
+            : 1,
+      timestamp: typeof p.timestamp === 'number' ? p.timestamp : Date.now(),
+    };
+    var localEvents = this.readLocalReapEvents();
+    localEvents.unshift(event);
+    this.writeLocalReapEvents(localEvents);
+    return event;
+  };
 
   SoulStoreService.prototype.recordReapEvent = function (eventPayload) {
     var self = this;

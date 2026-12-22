@@ -381,6 +381,28 @@
       });
   };
 
+  ProfileController.prototype.recordLocalHarvest = function (eventPayload) {
+    if (!this.store || !eventPayload) return;
+    var p = this.profile;
+    var event = this.store.recordLocalReapEvent
+      ? this.store.recordLocalReapEvent(
+          Object.assign({}, eventPayload, { accountKey: p ? p.usernameKey : null })
+        )
+      : eventPayload;
+    if (p && event) {
+      var list = Array.isArray(this.history.outgoing) ? this.history.outgoing.slice() : [];
+      list.unshift(event);
+      this.history = {
+        incoming: this.history.incoming || [],
+        outgoing: list,
+        scope: 'global',
+      };
+      this.syncNavButton();
+      if (this.callbacks.onSoulsChange) this.callbacks.onSoulsChange(this.getTotalHarvestedSouls());
+      if (this.isOpen()) this.render();
+    }
+  };
+
   ProfileController.prototype.recordHarvest = function (payload) {
     var self = this;
     if (!this.store || !payload) return Promise.resolve();
