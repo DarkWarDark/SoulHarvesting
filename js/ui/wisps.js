@@ -615,16 +615,20 @@
 
     if (hourly.remaining <= 0) {
       this.onLocalSoulAward(1);
-      if (this.store && this.store.incrementDailyCount && this.vault) {
+      if (this.store && this.store.recordLeaderboardHarvest && this.vault) {
         var self = this;
-        this.store.incrementDailyCount(1).then(function (d) { self.vault.applyDailyPayload(d); }).catch(function () {});
         this.store
           .recordLeaderboardHarvest({
             wardenName: activeProf ? activeProf.username : '',
             crime: '',
             amount: 1,
           })
-          .then(function (d) { self.vault.renderLeaderboard(d); })
+          .then(function (d) {
+            self.vault.renderLeaderboard(d);
+            if ((!d || typeof d.total !== 'number') && self.store.incrementDailyCount) {
+              return self.store.incrementDailyCount(1).then(function (daily) { self.vault.applyDailyPayload(daily); });
+            }
+          })
           .catch(function () {});
       }
       this.onSyncLantern();
