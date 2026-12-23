@@ -477,7 +477,7 @@
 
   SoulStoreService.prototype.incrementDailyCount = function (amount) {
     var self = this;
-    var addBy = typeof amount === 'number' && amount >= 1 && amount <= 3 ? Math.floor(amount) : 1;
+    var addBy = typeof amount === 'number' && amount >= 1 && amount <= 7 ? Math.floor(amount) : 1;
     var fallbackIncrement = function () {
       self.dailyScope = 'local';
       var cur = self.readLocalDaily();
@@ -702,7 +702,7 @@
     if (!data || !Array.isArray(data.harvesters)) throw new Error('Invalid leaderboard payload');
     var now = Date.now();
     this.leaderboardScope = data.scope === 'global' ? 'global' : 'local';
-    return {
+    var normalized = {
       dayKey: data.dayKey || fallbackDayKey || getHarvestDayKey(now, this.resetHourUtc),
       harvesters: data.harvesters,
       sins: Array.isArray(data.sins) ? data.sins : [],
@@ -710,6 +710,10 @@
       nextResetAt: data.nextResetAt || getNextResetAt(now, this.resetHourUtc),
       scope: this.leaderboardScope,
     };
+    if (typeof data.total === 'number' && isFinite(data.total)) {
+      normalized.total = Math.max(0, Math.floor(data.total));
+    }
+    return normalized;
   };
 
   SoulStoreService.prototype.getDailyLeaderboard = function () {
@@ -737,7 +741,7 @@
     );
     var crime = ns.getPublicSin ? ns.getPublicSin(payload && payload.crime) : '';
     var addBy =
-      payload && typeof payload.amount === 'number' && payload.amount >= 1 && payload.amount <= 3
+      payload && typeof payload.amount === 'number' && payload.amount >= 1 && payload.amount <= 7
         ? Math.floor(payload.amount)
         : 1;
 

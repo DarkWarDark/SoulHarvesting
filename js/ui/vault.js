@@ -94,13 +94,16 @@
 
   VaultController.prototype.open = function (initialTab) {
     var self = this;
-    this.refreshDailyCount();
+    var targetTab = initialTab || this.activeTab || 'leaderboard';
+    if (targetTab !== 'leaderboard') {
+      this.refreshDailyCount();
+    }
     this.modal.open(function () {
       if (self.activeTab !== 'ward' && self.closeBtn && typeof self.closeBtn.focus === 'function') {
         self.closeBtn.focus();
       }
     });
-    this.setTab(initialTab || this.activeTab || 'leaderboard');
+    this.setTab(targetTab);
   };
 
   VaultController.prototype.close = function () {
@@ -167,6 +170,14 @@
       this.leaderboardState.harvesters = Array.isArray(data.harvesters) ? data.harvesters : [];
       this.leaderboardState.sins = Array.isArray(data.sins) ? data.sins : [];
       this.leaderboardState.scope = data.scope || 'local';
+      if (typeof data.total === 'number' && isFinite(data.total)) {
+        this.applyDailyPayload({
+          dayKey: data.dayKey,
+          count: data.total,
+          nextResetAt: data.nextResetAt,
+          scope: data.scope,
+        });
+      }
     }
 
     var activeProfile = this.profile ? this.profile.getProfile() : null;

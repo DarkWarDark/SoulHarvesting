@@ -91,7 +91,7 @@ export async function recordLeaderboardAndDaily(kv, { now = Date.now(), wardenNa
   const dayKey = getHarvestDayKey(now);
   const safeWarden = sanitizeText(wardenName, MAX_WARDEN_LEN, DEFAULT_WARDEN, true);
   const safeCrime = resolvePublicSin(crime);
-  const safeAmount = parseIntClamped(amount, 1, 6, 1);
+  const safeAmount = parseIntClamped(amount, 1, 7, 1);
 
   const board = await readBoard(kv, dayKey);
   board.total = (Number(board.total) || 0) + safeAmount;
@@ -157,7 +157,5 @@ export async function onRequestPost({ request, env }) {
     crime: body.crime,
     amount: body.amount,
   });
-  return jsonResponse(leaderboard, 200, {
-    'Cache-Control': 'public, max-age=10, s-maxage=15',
-  });
+  return jsonResponse(leaderboard, 200);
 }

@@ -839,11 +839,14 @@
               );
             }
           } else {
-            soulStore.incrementDailyCount(bonusSouls).then(function (d) { vault.applyDailyPayload(d); }).catch(function () {});
-
             soulStore
               .recordLeaderboardHarvest({ wardenName: activeProfile ? activeProfile.username : '', crime: publicSin, amount: bonusSouls })
-              .then(function (d) { vault.renderLeaderboard(d); })
+              .then(function (d) {
+                vault.renderLeaderboard(d);
+                if (!d || typeof d.total !== 'number') {
+                  return soulStore.incrementDailyCount(bonusSouls).then(function (daily) { vault.applyDailyPayload(daily); });
+                }
+              })
               .catch(function () {});
 
             profile

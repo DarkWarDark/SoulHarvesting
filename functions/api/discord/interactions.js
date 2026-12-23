@@ -1,6 +1,6 @@
 // functions/api/discord/interactions.js
 import { handleSoulGet, handleSoulPut } from '../souls.js';
-import { onRequestGet as dailyGet, onRequestPost as dailyPost } from '../daily.js';
+import { onRequestGet as dailyGet } from '../daily.js';
 import { onRequestGet as boardGet, onRequestPost as boardPost } from '../leaderboard.js';
 import { onRequestPost as feedPost } from '../feed.js';
 import { onRequestPost as reapsPost } from '../reaps.js';
@@ -174,14 +174,16 @@ async function handleReap(env, internalOrigin, interaction, options = []) {
         }
 
         if (data.kalistaSaved) {
-            await feedPost({
-                request: makeInternalReq(internalOrigin, '/api/feed', 'POST', discordUserId, {
-                    region,
-                    ritualId: 'kalista_save',
-                    crime,
-                }),
-                env,
-            }).catch(() => { });
+            if (!data.bundled) {
+                await feedPost({
+                    request: makeInternalReq(internalOrigin, '/api/feed', 'POST', discordUserId, {
+                        region,
+                        ritualId: 'kalista_save',
+                        crime,
+                    }),
+                    env,
+                }).catch(() => { });
+            }
 
             return json({
                 type: 4,
@@ -214,29 +216,30 @@ async function handleReap(env, internalOrigin, interaction, options = []) {
                     ? 'viego_echo'
                     : ritual;
 
-        await Promise.allSettled([
-            dailyPost({ request: makeInternalReq(internalOrigin, '/api/daily', 'POST', discordUserId, { amount: bonusSouls }), env }),
-            boardPost({ request: makeInternalReq(internalOrigin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }, linkedUser), env }),
-            feedPost({ request: makeInternalReq(internalOrigin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
-            reapsPost({
-                request: makeInternalReq(
-                    internalOrigin,
-                    '/api/reaps',
-                    'POST',
-                    discordUserId,
-                    {
-                        targetKey: record.key || cleanTarget,
-                        targetRiotId: record.riotId || cleanTarget,
-                        targetRegion: (record.region || region).toUpperCase(),
-                        ritualId: feedRitual,
-                        crime,
-                        bonusSouls,
-                    },
-                    linkedUser
-                ),
-                env,
-            }),
-        ]);
+        if (!data.bundled) {
+            await Promise.allSettled([
+                boardPost({ request: makeInternalReq(internalOrigin, '/api/leaderboard', 'POST', discordUserId, { crime, amount: bonusSouls }, linkedUser), env }),
+                feedPost({ request: makeInternalReq(internalOrigin, '/api/feed', 'POST', discordUserId, { region, ritualId: feedRitual, crime }), env }),
+                reapsPost({
+                    request: makeInternalReq(
+                        internalOrigin,
+                        '/api/reaps',
+                        'POST',
+                        discordUserId,
+                        {
+                            targetKey: record.key || cleanTarget,
+                            targetRiotId: record.riotId || cleanTarget,
+                            targetRegion: (record.region || region).toUpperCase(),
+                            ritualId: feedRitual,
+                            crime,
+                            bonusSouls,
+                        },
+                        linkedUser
+                    ),
+                    env,
+                }),
+            ]);
+        }
 
         const ritualInfo = RITUAL_META[ritual] || RITUAL_META.lantern;
         const hourly = data.hourly ? `${data.hourly.used}/${data.hourly.limit}` : '1/14';

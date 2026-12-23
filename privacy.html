@@ -100,7 +100,7 @@
         </nav>
 
         <h1>Privacy Policy</h1>
-        <p class="updated">Last updated: December 19, 2026</p>
+        <p class="updated">Last updated: December 23, 2026</p>
 
         <h2>1. Overview</h2>
         <p>
@@ -115,6 +115,14 @@
                 <strong>Discord OAuth Account Data (Optional):</strong> If you choose to sign in with Discord, we receive
                 your basic Discord profile information (Discord User ID, username/display name, and avatar) to create your
                 Sanctum Account, sync achievements, and maintain an authenticated session cookie. We never see your Discord password.
+            </li>
+            <li>
+                <strong>Riot ID Verification (Optional):</strong> If you choose to bind and verify your League of Legends
+                account on your Sanctum Profile, we query the official <strong>Riot Games API</strong> (<code>Account-v1</code>
+                and <code>Summoner-v4</code>) for the Riot ID (<code>Name#TAG</code>) and region you provide. We read your
+                canonical Riot ID, Riot <code>PUUID</code>, and current League profile icon ID solely to complete a temporary
+                profile-icon ownership challenge and prevent the same League account from being bound to multiple Sanctum
+                profiles. We never ask for or access your Riot Games password or login credentials.
             </li>
             <li>
                 <strong>Gameplay &amp; Lookup Entries:</strong> When a user submits a harvest or searches the Vault, we store
@@ -140,16 +148,21 @@
         <h2>3. Infrastructure &amp; Third-Party Services</h2>
         <p>
             Soul Harvest is hosted on <strong>Cloudflare Pages</strong> and uses <strong>Cloudflare D1</strong> for data
-            storage. Authentication and slash commands integrate with the <strong>Discord API</strong>. Each provider
-            processes technical connection data in accordance with its own privacy policy.
+            storage. Authentication and slash commands integrate with the <strong>Discord API</strong>, and optional
+            Riot ID ownership verification integrates with the <strong>Riot Games API</strong> and <strong>Data Dragon CDN</strong>
+            (<code>ddragon.leagueoflegends.com</code>) for profile icon imagery. Each provider processes technical connection
+            data in accordance with its own privacy policy.
         </p>
 
         <h2>4. Data Retention &amp; Deletion</h2>
         <p>
-            Daily leaderboard aggregates reset automatically on a 24-hour cycle (<code>00:00 UTC</code>). You can revoke
-            Soul Harvest's access to your Discord account at any time via <strong>Discord User Settings &rarr; Authorized Apps</strong>.
-            To request deletion of your Sanctum Account record or specific lookup entries, reach out through our official
-            GitHub repository or Discord application support contact.
+            Daily leaderboard aggregates reset automatically on a 24-hour cycle (<code>00:00 UTC</code>), and pending
+            Riot icon verification challenges expire automatically after 30 minutes. You can unbind your verified Riot ID
+            at any time from your Sanctum Profile, which immediately removes your bound Riot ID, region, and PUUID mapping
+            from our database. You can also revoke Soul Harvest's access to your Discord account at any time via
+            <strong>Discord User Settings &rarr; Authorized Apps</strong>. To request deletion of your Sanctum Account
+            record or specific lookup entries, reach out through our official GitHub repository or Discord application
+            support contact.
         </p>
 
         <h2>5. Children's Privacy</h2>
