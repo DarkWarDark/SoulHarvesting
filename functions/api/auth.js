@@ -18,6 +18,7 @@ import {
     computeAchievementBonuses,
     normalizeShopState,
     isSennaUnlocked,
+    syncRetroactiveEssenceRewards,
 } from './_shared.js';
 
 export { constantTimeEqual, isRiotApiConfigured };
@@ -230,7 +231,15 @@ export async function onRequestGet({ request, env }) {
     const riotEnabled = isRiotApiConfigured(env);
     if (!kv) return kvUnavailableResponse({ authenticated: false, user: null, discordEnabled, riotEnabled });
 
-    const user = await getAuthenticatedUser(request, kv);
+    let record = await getAuthenticatedUserRecord(request, kv);
+    if (record) {
+        const sync = syncRetroactiveEssenceRewards(record);
+        if (sync.changed) {
+            record = sync.user;
+            await kv.put(`user:${record.usernameKey}`, JSON.stringify(record));
+        }
+    }
+    const user = record ? toPublicUser(record) : null;
     return jsonResponse(
         { authenticated: Boolean(user), user: user || null, discordEnabled, riotEnabled, scope: 'global' },
         200

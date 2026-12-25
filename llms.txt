@@ -1,23 +1,38 @@
 # Soul Harvester
 
-> Free, ad-free satirical League of Legends tilt-relief web app and Discord companion inspired by the Shadow Isles.
+> Free interactive League of Legends browser RPG, grind game, and satirical tilt-relief companion inspired by the Shadow Isles (supported by a non-intrusive Google AdSense banner).
 
-Soul Harvester lets tilted League of Legends players seal a teammate's Riot ID in the Shadow Isles lantern with animated rituals, check Riot ID Soul Shield cooldowns in the Vault, trigger rare champion encounters, export PNG receipt cards and 9:16 story posters, unlock 13 achievements, and climb a daily UTC leaderboard.
+Soul Harvester lets League of Legends players grind Mist Essence, craft 9-item RPG builds, catch drifting Wisps, seal Riot IDs in the Shadow Isles lantern with animated rituals, check Soul Shield cooldowns in the Vault, trigger 8 rare Shadow Isles champion encounters, export PNG receipt cards and 9:16 story posters, unlock achievements, and climb a daily UTC leaderboard.
 
-## Key Features
+## Interactive Gameplay & Grind Loop
 - **5 Harvest Methods:** Banish to Lantern, Soul Shatter, Iron IV Curse, Perma-Mute Seal, and Realm of Death (during Mordekaiser's `20:00–00:00 UTC` Black Mist Surge).
-- **7 Compendium Champions & Rare Encounters:** Thresh, Mordekaiser, Kalista (12h Oathsworn Ward), Karthus (+3 Souls Requiem), Viego (Ruined King Mode +2 Souls Echoes), Kindred (Lamb's Respite denial & Kindred's Gaze Easter egg), and Fiddlesticks (`03:33–04:44` local Witching Hour Crowstorm ambush).
-- **Riot ID Soul Shield Vault:** Standard 1-hour Soul Shield (reducible to 50m via achievements) and hourly reap cap (14/hr base, upgradable to 20/hr).
-- **Daily Leaderboard & Achievements:** Global daily counter, Top Harvesters, and Top Sins resetting at `00:00 UTC`, synced with optional passwordless Discord OAuth2 sign-in (`identify` scope only).
-- **Shareable Media:** Downloadable `1200x630` PNG receipt cards, `1080x1920` Story Posters, and dynamic Discord Bounty Links.
-- **Discord Slash Commands:**
-  - `/reap target:Name#TAG [crime] [region] [ritual]` — Seal a soul directly in Discord.
-  - `/daily` — View today's harvest total, Top Harvesters, and Most Wanted Sins.
-  - `/vault target:Name#TAG` — Check whether a Riot ID is shielded or vulnerable.
+- **Daily Streak & Hourly Grind:** Earn `+1` base Mist Essence per valid harvest, plus `+5` bonus Mist Essence on the first daily reap that increments your daily streak. Hourly reap cap starts at `14/hr` and is upgradable via achievements and Rabadon's Deathcap.
+- **Drifting Wisp Trials:** Catch 3 drifting Wisps on a timed spawn cycle to earn bonus souls/buffs, with a base 50% chance for `+1` Mist Essence (stackable with Luden's Echo for up to `+3`).
+- **Timed World Events:** Mordekaiser's Black Mist Surge (`20:00–00:00 UTC`) boosts rare encounter odds from 2% to 5%; Fiddlesticks' Witching Hour ambush triggers between `03:33` and `04:44` local time.
+
+## RPG Content & 9-Item Sanctum Armory
+- **9-Item RPG Shop (3 Active Slots):** Build custom loadouts using sell-only swapping (50% refund) from Essence Reaver, The Collector, Luden's Echo, Thornmail, Phantom Dancer, Infinity Edge, Rabadon's Deathcap, Death's Dance, and Seraph's Embrace.
+- **Build Synergies:** Stack economy, Wisp speed/drop boosts, hourly cap upgrades, rare encounter scaling, and Double Harvest crit rolls (Infinity Edge 6% + Twin Harvest 1% = 7% chance for 2x souls & Mist Essence, capped at 2x).
+- **Permanent Secret Champion Unlock:** Save 500 Mist Essence to permanently unlock a hidden 8th sentinel outside the 3 active item slots, granting `+1` Mist Essence per reap during the second half of your hourly quota and adding a new rare Stage 2 encounter.
+
+## Rare Champion Encounters
+- **8 Compendium Champions:** Thresh, Mordekaiser, Kalista (12h Oathsworn Ward), Karthus (+3 Souls Requiem), Viego (Ruined King Mode +2 Souls Echoes), Kindred (Lamb's Respite denial & Kindred's Gaze Easter egg), Fiddlesticks (`03:33–04:44` local Witching Hour Crowstorm ambush), and Senna (secret unlockable Stage 2 encounter, `+1` bonus soul).
+
+## Riot ID Soul Shield Vault
+- Standard 1-hour Soul Shield (reducible to `55m` via the Twice Bound achievement), plus hourly reap quota tracking and Vault dossier lookups.
+
+## Shareable Media & Leaderboard
+- Global daily counter, Top Harvesters, and Most Wanted Sins resetting at `00:00 UTC`, synced with optional passwordless Discord OAuth2 sign-in (`identify` scope only).
+- Downloadable `1200x630` PNG receipt cards, `1080x1920` Story Posters, and dynamic Discord Bounty Links.
+
+## Discord Slash Commands
+- `/reap target:Name#TAG [crime] [region] [ritual]` — Seal a soul directly in Discord.
+- `/daily` — View today's harvest total, Top Harvesters, and Most Wanted Sins.
+- `/vault target:Name#TAG` — Check whether a Riot ID is shielded or vulnerable.
 
 ## Links
-- [Sanctum (App)](https://soulharvester.org/): Main Shadow Isles tilt-relief web app.
-- [Guide, Encounters & Discord Bot](https://soulharvester.org/guide): Full mechanics guide, rare encounters, slash commands, and FAQ.
+- [Sanctum (App)](https://soulharvester.org/): Main interactive Shadow Isles browser RPG & tilt-relief web app.
+- [RPG Guide, Encounters & Discord Bot](https://soulharvester.org/guide): Full mechanics guide, 9-item builds, rare encounters, slash commands, and FAQ.
 - [Privacy Policy](https://soulharvester.org/privacy): Data collection and Discord OAuth privacy details.
 - [Terms of Service](https://soulharvester.org/terms): Terms and Riot Games legal disclaimer.
 

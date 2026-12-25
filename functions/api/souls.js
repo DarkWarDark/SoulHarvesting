@@ -33,6 +33,8 @@ import {
   SENNA_SECOND_HALF_ESSENCE,
   SENNA_ENCOUNTER_BONUS_SOULS,
   DAILY_STREAK_BONUS_ESSENCE,
+  getAchievementEssenceReward,
+  normalizeRewardedAchievements,
   acquireActorLock,
   tryConsumeHourlyQuota,
   refundHourlyQuota,
@@ -348,15 +350,33 @@ export async function handleSoulPut(request, env, keyParam) {
   function applyAchievementUnlocks(userRec, candidateIds, ts) {
     if (!userRec || !candidateIds.length) return userRec;
     const achMap = normalizeAchievements(userRec.achievements);
+    const rewardedSet = new Set(normalizeRewardedAchievements(userRec.rewardedAchievements));
     let changed = false;
+    let achEssence = 0;
     for (const id of candidateIds) {
       if (id && !achMap[id]) {
         achMap[id] = ts;
         newlyUnlocked.push(id);
+        if (!rewardedSet.has(id)) {
+          rewardedSet.add(id);
+          achEssence += getAchievementEssenceReward(id);
+        }
         changed = true;
       }
     }
-    return changed ? { ...userRec, achievements: achMap } : userRec;
+    if (!changed) return userRec;
+    if (achEssence > 0) {
+      userShop = normalizeShopState({
+        ...userShop,
+        essence: userShop.essence + achEssence,
+      });
+    }
+    return {
+      ...userRec,
+      achievements: achMap,
+      rewardedAchievements: Array.from(rewardedSet),
+      shop: userShop,
+    };
   }
 
   const KINDRED_NORMAL_CHANCE = 0.005;
@@ -961,16 +981,33 @@ export async function handleWispClaim(request, env) {
   function unlockIds(candidateIds) {
     if (!updatedUserRecord || !candidateIds.length) return;
     const achMap = normalizeAchievements(updatedUserRecord.achievements);
+    const rewardedSet = new Set(normalizeRewardedAchievements(updatedUserRecord.rewardedAchievements));
     let changed = false;
+    let achEssence = 0;
     for (const id of candidateIds) {
       if (id && !achMap[id]) {
         achMap[id] = now;
         newlyUnlocked.push(id);
+        if (!rewardedSet.has(id)) {
+          rewardedSet.add(id);
+          achEssence += getAchievementEssenceReward(id);
+        }
         changed = true;
       }
     }
     if (changed) {
-      updatedUserRecord = { ...updatedUserRecord, achievements: achMap };
+      if (achEssence > 0) {
+        userShop = normalizeShopState({
+          ...userShop,
+          essence: userShop.essence + achEssence,
+        });
+      }
+      updatedUserRecord = {
+        ...updatedUserRecord,
+        achievements: achMap,
+        rewardedAchievements: Array.from(rewardedSet),
+        shop: userShop,
+      };
       userDirty = true;
     }
   }

@@ -1,9 +1,22 @@
 (function (ns) {
   'use strict';
 
-  ns.CURRENT_PATCH_VERSION = '2.5.0';
+  ns.CURRENT_PATCH_VERSION = '2.6.2';
 
   ns.PATCH_NOTES = [
+    {
+      version: '2.6.2',
+      date: '2026-12-25',
+      title: 'Sentinel Redeemer, Essence Rewards & Sanctum Polish',
+      highlights: [
+        'New Silver Achievement — Sentinel Redeemer: unlocked upon buying the first secret champion from the Shop.',
+        'Achievement & Account Mist Essence Rewards: Bronze +1, Silver +2, Gold +3, Mythic +5 Essence per unlock — with automatic one-time retroactive credit for already-unlocked achievements.',
+        'One-Time Account Bonuses: earn +5 Mist Essence for Discord sign-in (with a glowing BONUS ESSENCE cue on Sign In) and +5 Mist Essence for Riot ID verification.',
+        'Added Weekly Leaderboard & Compendium Coming Soon teasers.',
+        'Fixed profile badges jumping out and back in when switching Sanctum Account tabs, plus Senna & Fiddlesticks framing fixes and asset optimizations.',
+        'Unified Soul Harvester branding across the app, PWA manifest, legal pages, and Discord embeds, and upgraded RPG/grind search & structured data.',
+      ],
+    },
     {
       version: '2.5.0',
       date: '2026-12-25',

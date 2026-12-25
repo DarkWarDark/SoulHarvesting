@@ -35,7 +35,7 @@ export function buildEmbedMeta(url) {
   const isTarget = Boolean(target);
   const title = isTarget
     ? `Soul Bounty: ${target}${regionTag}${ritualLabel ? ` — ${ritualLabel}` : ''}`
-    : 'Sanctum Account — Soul Harvest';
+    : 'Sanctum Account — Soul Harvester';
 
   const description = isTarget
     ? (publicSin ? `Crime: ${publicSin} · ` : '') +
@@ -45,7 +45,7 @@ export function buildEmbedMeta(url) {
   return {
     title,
     description,
-    siteName: isTarget ? 'Soul Harvest · Shadow Isles Bounty' : 'Soul Harvest',
+    siteName: isTarget ? 'Soul Harvester · Shadow Isles Bounty' : 'Soul Harvester',
     themeColor: RITUAL_COLORS[ritualKey] || '#2de2b3',
     pageUrl: `${url.origin}${url.pathname}${url.search}`,
     imageUrl: `${url.origin}/og-card.png?v=2`,

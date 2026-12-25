@@ -588,6 +588,13 @@
         },
       });
       ns.shop = shop;
+      if (
+        profile &&
+        typeof profile.backfillLocalAchievementEssence === 'function' &&
+        !(typeof profile.isRemoteSession === 'function' && profile.isRemoteSession())
+      ) {
+        profile.backfillLocalAchievementEssence();
+      }
       ns.giveEssence = function (amount) { return shop.giveEssence(amount); };
       if (typeof window !== 'undefined') window.giveEssence = ns.giveEssence;
       shield.setShopHourlyBonus(shop.getHourlyBonus());

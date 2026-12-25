@@ -20,6 +20,8 @@ import {
   sanitizeText,
   normalizeSoulKey,
   isRiotApiConfigured,
+  RIOT_BIND_BONUS_ESSENCE,
+  normalizeShopState,
 } from '../_shared.js';
 import { getAuthenticatedUserRecord, toPublicUser } from '../auth.js';
 
@@ -359,6 +361,12 @@ export async function onRequestPost({ request, env }) {
     }
 
     const prevPuuid = userRecord.boundPuuid ? String(userRecord.boundPuuid) : '';
+    const needsBindReward = !userRecord.riotBindRewarded;
+    const baseShop = normalizeShopState(userRecord.shop);
+    const nextShop = needsBindReward
+      ? normalizeShopState({ ...baseShop, essence: baseShop.essence + RIOT_BIND_BONUS_ESSENCE })
+      : baseShop;
+    const essenceGained = needsBindReward ? RIOT_BIND_BONUS_ESSENCE : 0;
     const updatedUser = {
       ...userRecord,
       boundRiotId: challenge.riotId,
@@ -366,6 +374,7 @@ export async function onRequestPost({ request, env }) {
       boundRegion: challenge.region,
       boundPuuid: challenge.puuid,
       riotVerified: true,
+      ...(needsBindReward ? { riotBindRewarded: true, shop: nextShop } : {}),
     };
 
     const writes = [
@@ -381,6 +390,8 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse(
       {
         ok: true,
+        essenceGained,
+        shop: updatedUser.shop || nextShop,
         user: toPublicUser(updatedUser),
         scope: 'global',
       },

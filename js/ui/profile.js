@@ -86,6 +86,7 @@
       discordUsername: raw.discordUsername || null,
       discordAvatar: raw.discordAvatar || null,
       achievements: achievements,
+      rewardedAchievements: Array.isArray(raw.rewardedAchievements) ? raw.rewardedAchievements.slice() : [],
       stats: raw.stats && typeof raw.stats === 'object' ? Object.assign({}, raw.stats) : {},
       discoveredChampions: Array.isArray(raw.discoveredChampions)
         ? raw.discoveredChampions.slice()
@@ -112,6 +113,7 @@
     this.navBtn = document.getElementById('open-profile-btn');
     this.navLabel = document.getElementById('profile-nav-label');
     this.navBadge = document.getElementById('profile-nav-badge');
+    this.signInBonusHint = document.getElementById('profile-signin-bonus');
     this.compendiumBackdrop = document.getElementById('compendium-backdrop');
     this.compendiumBody = document.getElementById('compendium-modal-body');
     this.compendiumSubtitle = document.getElementById('compendium-modal-subtitle');
@@ -188,8 +190,21 @@
 
         var tabBtn = e.target.closest ? e.target.closest('[data-tab]') : null;
         if (tabBtn) {
-          self.activeTab = tabBtn.getAttribute('data-tab');
-          self.renderSignedInView();
+          var nextTab = tabBtn.getAttribute('data-tab');
+          if (!nextTab || nextTab === self.activeTab) return;
+          self.activeTab = nextTab;
+          var panel = self.body ? self.body.querySelector('.profile-tab-panel') : null;
+          if (panel) {
+            var tabs = self.body.querySelectorAll('.profile-tab[data-tab]');
+            for (var t = 0; t < tabs.length; t++) {
+              var isAct = tabs[t].getAttribute('data-tab') === nextTab;
+              if (tabs[t].classList) tabs[t].classList.toggle('active', isAct);
+              tabs[t].setAttribute('aria-selected', String(isAct));
+            }
+            panel.innerHTML = self.renderTabContent();
+          } else {
+            self.renderSignedInView();
+          }
           return;
         }
         var reapBtn = e.target.closest ? e.target.closest('[data-reap-again]') : null;
@@ -227,7 +242,10 @@
     var self = this;
     if (!ns.utils.canUseRemoteHttp()) {
       this.authScope = 'local';
-      if (this.profile) this.refreshHistory();
+      if (this.profile) {
+        this.backfillLocalAchievementEssence();
+        this.refreshHistory();
+      }
       return Promise.resolve(this.profile);
     }
 
@@ -325,6 +343,13 @@
     if (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked() && !map.harbinger_0333) {
       map.harbinger_0333 = Date.now();
     }
+    if (
+      this.profile &&
+      (this.profile.unlockedSenna || (this.profile.shop && this.profile.shop.unlockedSenna)) &&
+      !map.sentinel_redeemer
+    ) {
+      map.sentinel_redeemer = Date.now();
+    }
     return map;
   };
 
@@ -350,6 +375,7 @@
       this.navBtn.classList.remove('signed-in');
       this.navLabel.textContent = 'Sign In';
       this.navBtn.title = 'Sign in with Discord';
+      if (this.signInBonusHint) this.signInBonusHint.classList.remove('hidden');
       if (this.navBadge) {
         this.navBadge.classList.add('hidden');
         this.navBadge.textContent = '';
@@ -360,6 +386,7 @@
     this.navBtn.classList.add('signed-in');
     this.navLabel.textContent = this.profile.username;
     this.navBtn.title = 'Signed in as ' + this.profile.username + ' \u2014 open Sanctum Account';
+    if (this.signInBonusHint) this.signInBonusHint.classList.add('hidden');
 
     if (this.navBadge) {
       var incomingCount = this.profile.boundKey ? this.history.incoming.length : 0;
@@ -473,6 +500,13 @@
       ns.audio.playAchievementUnlock(meta.tier);
     }
 
+    var essenceReward =
+      ns.getAchievementEssenceReward ? ns.getAchievementEssenceReward(meta.id) : 0;
+    var baseReward = meta.bonusLabel || meta.reward || '';
+    var rewardText = essenceReward > 0
+      ? (baseReward ? baseReward + ' \u00B7 +' + essenceReward + ' Mist Essence' : '+' + essenceReward + ' Mist Essence')
+      : baseReward;
+
     var toast = document.createElement('div');
     toast.className = 'achievement-toast tier-' + meta.tier;
     toast.innerHTML =
@@ -481,7 +515,7 @@
       '  <span class="achievement-toast-eyebrow">ACHIEVEMENT UNLOCKED</span>' +
       '</div>' +
       '<strong class="achievement-toast-title">' + ns.escapeHtml(meta.name) + '</strong>' +
-      '<span class="achievement-toast-reward">' + ns.escapeHtml(meta.bonusLabel || meta.reward) + '</span>';
+      '<span class="achievement-toast-reward">' + ns.escapeHtml(rewardText) + '</span>';
     host.appendChild(toast);
 
     setTimeout(function () {
@@ -490,6 +524,30 @@
         if (toast.parentNode) toast.parentNode.removeChild(toast);
       }, 320);
     }, 5200);
+  };
+
+  ProfileController.prototype.backfillLocalAchievementEssence = function () {
+    if (!this.profile || !ns.getAchievementEssenceReward || !ns.shop || typeof ns.shop.giveEssence !== 'function') return 0;
+    var achMap = this.profile.achievements && typeof this.profile.achievements === 'object' ? this.profile.achievements : {};
+    var rewarded = Array.isArray(this.profile.rewardedAchievements) ? this.profile.rewardedAchievements.slice() : [];
+    var seen = {};
+    for (var i = 0; i < rewarded.length; i++) seen[rewarded[i]] = true;
+    var gained = 0;
+    var ids = Object.keys(achMap);
+    for (var j = 0; j < ids.length; j++) {
+      var id = ids[j];
+      if (!seen[id] && achMap[id]) {
+        seen[id] = true;
+        rewarded.push(id);
+        gained += ns.getAchievementEssenceReward(id) || 0;
+      }
+    }
+    if (gained > 0 || rewarded.length !== (Array.isArray(this.profile.rewardedAchievements) ? this.profile.rewardedAchievements.length : 0)) {
+      var nextUser = Object.assign({}, this.profile, { rewardedAchievements: rewarded });
+      this.saveProfile(nextUser);
+      if (gained > 0) ns.shop.giveEssence(gained);
+    }
+    return gained;
   };
 
   ProfileController.prototype.handleUnlockedAchievements = function (ids, updatedBonuses, updatedStats) {
@@ -510,8 +568,23 @@
       updatedStats && typeof updatedStats === 'object'
         ? Object.assign({}, this.profile.stats || {}, updatedStats)
         : this.profile.stats || {};
+    var nextRewarded = Array.isArray(this.profile.rewardedAchievements) ? this.profile.rewardedAchievements.slice() : [];
+    var rewardedSeen = {};
+    for (var r = 0; r < nextRewarded.length; r++) rewardedSeen[nextRewarded[r]] = true;
+    var localAchEssence = 0;
+    if (this.authScope !== 'global' && added.length && typeof ns.getAchievementEssenceReward === 'function') {
+      for (var k = 0; k < added.length; k++) {
+        if (!rewardedSeen[added[k]]) {
+          rewardedSeen[added[k]] = true;
+          nextRewarded.push(added[k]);
+          localAchEssence += ns.getAchievementEssenceReward(added[k]) || 0;
+        }
+      }
+    }
+
     var nextUser = Object.assign({}, this.profile, {
       achievements: nextAchievements,
+      rewardedAchievements: nextRewarded,
       stats: nextStats,
       bonuses:
         updatedBonuses && typeof updatedBonuses === 'object'
@@ -521,6 +594,9 @@
             : this.profile.bonuses,
     });
     this.saveProfile(nextUser);
+    if (localAchEssence > 0 && ns.shop && typeof ns.shop.giveEssence === 'function') {
+      ns.shop.giveEssence(localAchEssence);
+    }
     if (this.isOpen()) this.render();
     for (var j = 0; j < added.length; j++) this.showAchievementToast(added[j]);
   };
@@ -549,6 +625,9 @@
       .then(function (res) {
         if (!res.ok || !res.data || !res.data.user) return false;
         self.saveProfile(res.data.user);
+        if (res.data.shop && ns.shop && typeof ns.shop.syncFromServer === 'function') {
+          ns.shop.syncFromServer(res.data.shop);
+        }
         if (self.isOpen()) self.render();
         var newly = Array.isArray(res.data.newlyUnlocked) ? res.data.newlyUnlocked : [];
         for (var i = 0; i < newly.length; i++) self.showAchievementToast(newly[i]);
@@ -713,8 +792,12 @@
         self.riotBusy = false;
         if (res.ok && res.data && res.data.user) {
           self.riotPending = null;
-          self.riotNotice = { tone: 'success', text: 'Riot ID verified! Private anonymous Soul Alerts are now active.' };
+          var bonusText = res.data.essenceGained > 0 ? ' (+' + res.data.essenceGained + ' Mist Essence)' : '';
+          self.riotNotice = { tone: 'success', text: 'Riot ID verified! Private anonymous Soul Alerts are now active.' + bonusText };
           self.saveProfile(res.data.user);
+          if (res.data.shop && ns.shop && typeof ns.shop.syncFromServer === 'function') {
+            ns.shop.syncFromServer(res.data.shop);
+          }
           self.refreshHistory();
           self.render();
           return;
@@ -1060,6 +1143,7 @@
       this.renderAuthBanner() +
       '  <div class="discord-oauth-block">' + ctaHtml + '</div>' +
       '  <ul class="profile-perks">' +
+      '    <li><strong>Bonus Mist Essence:</strong> Get <strong>+5 Mist Essence</strong> on Discord sign-in, <strong>+5 Mist Essence</strong> when you verify your Riot ID, plus <strong>+1 / +2 / +3 / +5</strong> for every Bronze, Silver, Gold, or Mythic achievement unlocked.</li>' +
       '    <li><strong>Achievements &amp; Bonuses:</strong> Increase your hourly reap count, more champion encounter chances and other hidden bonuses.</li>'  +
       '    <li><strong>Shadow Isles Compendium:</strong> Unlock champion dossiers as you witness rare Kalista and Karthus encounters.</li>' +
       '    <li><strong>Zero Passwords:</strong> Uses Discord <code>identify</code> scope only &mdash; no email, no servers, and no passwords to forget.</li>' +
@@ -1144,7 +1228,10 @@
     return (
       '<div class="riot-bind-card riot-bind-card-column">' +
       '  <div class="riot-bind-info">' +
-      '    <span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span>' +
+      '    <div class="riot-bind-eyebrow-row">' +
+      '      <span class="riot-bind-eyebrow">LEAGUE ACCOUNT BINDING</span>' +
+      '      <span class="riot-bind-bonus-pill">+5 Mist Essence</span>' +
+      '    </div>' +
       '    <strong>Verify Riot ID for Anonymous Soul Alerts</strong>' +
       '    <span class="riot-bind-note">Prove ownership with a quick League profile icon check so you receive private alerts whenever someone seals your soul (reapers stay anonymous).</span>' +
       '  </div>' +
@@ -1251,7 +1338,7 @@
       var unlockText = ch.unlockHint || (reqMeta ? 'Unlock ' + reqMeta.name : 'Unlock the corresponding achievement');
       var sennaEncountered = ch.id === 'senna' && isUnlocked && Boolean((p && p.stats && p.stats.sennaWitnessed) || (ns.isChampionDiscovered && ns.isChampionDiscovered('senna', null)));
       return (
-        '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
+        '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" data-champ-id="' + ns.escapeHtml(ch.id) + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
         '  <div class="compendium-art-wrap" aria-hidden="true">' +
         '    <img src="' + ns.escapeHtml(ch.image) + '" alt="" class="compendium-art" loading="lazy" />' +
         '  </div>' +
@@ -1271,7 +1358,21 @@
       );
     }).join('');
 
-    this.compendiumBody.innerHTML = guestBanner + '<div class="compendium-grid">' + champCards + '</div>';
+    var soonCard =
+      '<article class="compendium-card is-locked is-coming-soon">' +
+      '  <div class="compendium-art-wrap compendium-soon-art" aria-hidden="true">' +
+      '    <span>?</span>' +
+      '  </div>' +
+      '  <div class="compendium-info">' +
+      '    <div class="compendium-head">' +
+      '      <div><strong>More Entities Emerging</strong><span class="compendium-title">Upcoming Shadow Isles Encounters</span></div>' +
+      '      <div class="compendium-badges"><span class="status-chip soon">Coming Soon</span></div>' +
+      '    </div>' +
+      '    <p class="compendium-mechanic">New rare champion encounters, bosses, and secret Shop unlocks are being forged in the Black Mist.</p>' +
+      '  </div>' +
+      '</article>';
+
+    this.compendiumBody.innerHTML = guestBanner + '<div class="compendium-grid">' + champCards + soonCard + '</div>';
   };
 
   ProfileController.prototype.render = function () {
