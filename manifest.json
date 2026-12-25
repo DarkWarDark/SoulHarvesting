@@ -1,7 +1,7 @@
 {
-  "name": "Soul Harvest — Shadow Isles Tilt Sanctum",
-  "short_name": "Soul Harvest",
-  "description": "Tilted in League of Legends ranked? Seal your teammate's Riot ID in the Shadow Isles lantern, check the Soul Shield Vault, and climb the leaderboard.",
+  "name": "Soul Harvester — Shadow Isles Tilt Sanctum",
+  "short_name": "Soul Harvester",
+  "description": "Free interactive League of Legends browser RPG & tilt-relief game. Grind Mist Essence, craft 9-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -9,7 +9,7 @@
   "orientation": "portrait-primary",
   "background_color": "#050a0e",
   "theme_color": "#2de2b3",
-  "categories": ["entertainment", "games"],
+  "categories": ["games", "entertainment", "role-playing"],
   "shortcuts": [
     {
       "name": "Open Sanctum",

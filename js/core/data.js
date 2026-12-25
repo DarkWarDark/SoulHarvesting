@@ -982,6 +982,15 @@
       bonusLabel: 'Mirror-Bound Badge',
     },
     {
+      id: 'sentinel_redeemer',
+      tier: 'silver',
+      tierLabel: 'SILVER',
+      name: 'Sentinel Redeemer',
+      requirement: 'Buy the first secret champion from the shop.',
+      reward: '',
+      bonusLabel: '',
+    },
+    {
       id: 'relentless_harvester',
       tier: 'gold',
       tierLabel: 'GOLD',
@@ -1068,6 +1077,24 @@
     },
   ];
 
+  ns.ACHIEVEMENT_ESSENCE_BY_TIER = {
+    bronze: 1,
+    silver: 2,
+    gold: 3,
+    mythic: 5,
+  };
+
+  ns.getAchievementEssenceReward = function getAchievementEssenceReward(achievementId) {
+    if (!achievementId || !Array.isArray(ns.ACHIEVEMENTS)) return 0;
+    for (var i = 0; i < ns.ACHIEVEMENTS.length; i++) {
+      var a = ns.ACHIEVEMENTS[i];
+      if (a && a.id === achievementId) {
+        return ns.ACHIEVEMENT_ESSENCE_BY_TIER[a.tier] || 0;
+      }
+    }
+    return 0;
+  };
+
   ns.COMPENDIUM_CHAMPIONS = [
     {
       id: 'thresh',
@@ -1148,7 +1175,7 @@
       name: 'Fiddlesticks',
       title: 'The Ancient Fear',
       accent: '#dc2626',
-      image: './img/champions/fiddlesticks-body.webp?v=' + ns.ASSET_VERSION,
+      image: './img/champions/fiddlesticks-compendium.webp?v=' + ns.ASSET_VERSION,
       encounterName: 'Crowstorm (03:33\u201304:44)',
       mechanic: 'Stalks the Sanctum exclusively between 03:33 and 04:44 local time, dimming the lantern, unleashing interactive crows, whispering mimicry into the Mist Feed, and stamping receipts with 03:33 TERRIFIED.',
       lore: 'Something has awoken in Runeterra. Something ancient. Something terrible. A twitching scarecrow of stolen voices and murder of crows that feeds on the raw terror of late-night solo queue.',
@@ -1305,7 +1332,7 @@
       accent: '#a78bfa',
       shortStat: '40% Wisp +2 Essence',
       description: 'Finished Wisp trials have a 40% chance to drop +2 Mist Essence.',
-      icon: './img/items/ludens-echo.jpg',
+      icon: './img/items/ludens-echo.webp',
     },
     {
       id: 'thornmail',

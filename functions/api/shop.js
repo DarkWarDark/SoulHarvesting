@@ -26,6 +26,11 @@ import {
   hasEquippedItem,
   getShopHourlyBonus,
   computeAchievementBonuses,
+  ACHIEVEMENT_IDS,
+  normalizeAchievements,
+  normalizeRewardedAchievements,
+  getAchievementEssenceReward,
+  syncRetroactiveEssenceRewards,
 } from './_shared.js';
 import { getAuthenticatedUserRecord } from './auth.js';
 
@@ -72,9 +77,15 @@ export async function onRequestGet({ request, env }) {
     );
   }
 
-  const shop = normalizeShopState(user.shop);
+  let activeUser = user;
+  const sync = syncRetroactiveEssenceRewards(activeUser);
+  if (sync.changed) {
+    activeUser = sync.user;
+    await kv.put(`user:${activeUser.usernameKey}`, JSON.stringify(activeUser));
+  }
+  const shop = normalizeShopState(activeUser.shop);
   return jsonResponse({
-    ...buildShopPayload(shop, user),
+    ...buildShopPayload(shop, activeUser),
     items: SHOP_ITEMS,
   });
 }
@@ -282,13 +293,37 @@ export async function onRequestPost({ request, env }) {
       essence: shop.essence - SENNA_UNLOCK_COST,
       unlockedSenna: true,
     });
-    const updatedUser = { ...user, unlockedSenna: true, shop: nextShop };
+    const prevAchievements = normalizeAchievements(user.achievements);
+    const newlyUnlocked = [];
+    const nextAchievements = { ...prevAchievements };
+    const rewardedSet = new Set(normalizeRewardedAchievements(user.rewardedAchievements));
+    let achEssence = 0;
+    if (!nextAchievements[ACHIEVEMENT_IDS.SENTINEL_REDEEMER]) {
+      nextAchievements[ACHIEVEMENT_IDS.SENTINEL_REDEEMER] = Date.now();
+      newlyUnlocked.push(ACHIEVEMENT_IDS.SENTINEL_REDEEMER);
+      if (!rewardedSet.has(ACHIEVEMENT_IDS.SENTINEL_REDEEMER)) {
+        rewardedSet.add(ACHIEVEMENT_IDS.SENTINEL_REDEEMER);
+        achEssence = getAchievementEssenceReward(ACHIEVEMENT_IDS.SENTINEL_REDEEMER);
+      }
+    }
+    const finalShop = achEssence > 0
+      ? normalizeShopState({ ...nextShop, essence: nextShop.essence + achEssence })
+      : nextShop;
+    const updatedUser = {
+      ...user,
+      unlockedSenna: true,
+      shop: finalShop,
+      achievements: nextAchievements,
+      rewardedAchievements: Array.from(rewardedSet),
+    };
     await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
     return jsonResponse({
-      ...buildShopPayload(nextShop, updatedUser),
+      ...buildShopPayload(finalShop, updatedUser),
       action: 'buy_secret',
       id: secretId,
       unlockedSenna: true,
+      unlockedAchievements: newlyUnlocked,
+      achievementEssenceGained: achEssence,
     });
   }
 

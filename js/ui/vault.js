@@ -17,8 +17,10 @@
     this.vaultDailyReset = document.getElementById('vault-daily-reset');
 
     this.tabLeaderboard = document.getElementById('vault-tab-leaderboard');
+    this.tabWeekly = document.getElementById('vault-tab-weekly');
     this.tabWard = document.getElementById('vault-tab-ward');
     this.panelLeaderboard = document.getElementById('vault-panel-leaderboard');
+    this.panelWeekly = document.getElementById('vault-panel-weekly');
     this.panelWard = document.getElementById('vault-panel-ward');
     this.leaderboardHarvestersEl = document.getElementById('leaderboard-harvesters-list');
     this.leaderboardSinsEl = document.getElementById('leaderboard-sins-list');
@@ -62,6 +64,9 @@
     }
     if (this.tabLeaderboard) {
       this.tabLeaderboard.addEventListener('click', function () { self.setTab('leaderboard'); });
+    }
+    if (this.tabWeekly) {
+      this.tabWeekly.addEventListener('click', function () { self.setTab('weekly'); });
     }
     if (this.tabWard) {
       this.tabWard.addEventListener('click', function () { self.setTab('ward'); });
@@ -241,19 +246,26 @@
 
   VaultController.prototype.setTab = function (tabName) {
     var self = this;
-    this.activeTab = tabName === 'ward' ? 'ward' : 'leaderboard';
+    this.activeTab = tabName === 'ward' ? 'ward' : tabName === 'weekly' ? 'weekly' : 'leaderboard';
     var isBoard = this.activeTab === 'leaderboard';
+    var isWeekly = this.activeTab === 'weekly';
+    var isWard = this.activeTab === 'ward';
 
     if (this.tabLeaderboard) {
       this.tabLeaderboard.classList.toggle('active', isBoard);
       this.tabLeaderboard.setAttribute('aria-selected', String(isBoard));
     }
+    if (this.tabWeekly) {
+      this.tabWeekly.classList.toggle('active', isWeekly);
+      this.tabWeekly.setAttribute('aria-selected', String(isWeekly));
+    }
     if (this.tabWard) {
-      this.tabWard.classList.toggle('active', !isBoard);
-      this.tabWard.setAttribute('aria-selected', String(!isBoard));
+      this.tabWard.classList.toggle('active', isWard);
+      this.tabWard.setAttribute('aria-selected', String(isWard));
     }
     if (this.panelLeaderboard) this.panelLeaderboard.classList.toggle('hidden', !isBoard);
-    if (this.panelWard) this.panelWard.classList.toggle('hidden', isBoard);
+    if (this.panelWeekly) this.panelWeekly.classList.toggle('hidden', !isWeekly);
+    if (this.panelWard) this.panelWard.classList.toggle('hidden', !isWard);
 
     if (this.focusTimerId) {
       clearTimeout(this.focusTimerId);
@@ -264,6 +276,9 @@
       this.registrySearchSeq += 1;
       this.stopRegistryTick();
       this.refreshLeaderboard();
+    } else if (isWeekly) {
+      this.registrySearchSeq += 1;
+      this.stopRegistryTick();
     } else {
       if (this.registryLastQuery) {
         this.renderRegistryResult(this.registryLastQuery, { skipRateLimit: true });

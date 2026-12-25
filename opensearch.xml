@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>Soul Harvester</ShortName>
-  <Description>Search or prepare a Riot ID bounty in the Soul Harvester Shadow Isles lantern.</Description>
+  <Description>Search or prepare a Riot ID bounty in Soul Harvester — interactive Shadow Isles browser RPG &amp; Soul Shield Vault.</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Image width="192" height="192" type="image/png">https://soulharvester.org/img/icon-192.png</Image>
   <Url type="text/html" method="get" template="https://soulharvester.org/?target={searchTerms}" />

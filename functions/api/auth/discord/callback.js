@@ -4,7 +4,7 @@
  * and signs in or creates the user's Sanctum account.
  */
 
-import { getKv, sanitizeText } from '../../_shared.js';
+import { getKv, sanitizeText, DISCORD_BIND_BONUS_ESSENCE, normalizeShopState, syncRetroactiveEssenceRewards } from '../../_shared.js';
 import {
   parseCookies,
   constantTimeEqual,
@@ -184,10 +184,18 @@ export async function onRequestGet({ request, env }) {
         const rawUser = await kv.get(`user:${linkObj.usernameKey}`);
         if (rawUser) {
           const userRecord = JSON.parse(rawUser);
-          const needsRefresh =
-            userRecord.discordUsername !== discordUsername || userRecord.discordAvatar !== discordAvatar;
+          const sync = syncRetroactiveEssenceRewards(userRecord);
+          const profileChanged =
+            userRecord.discordUsername !== discordUsername ||
+            userRecord.discordAvatar !== discordAvatar;
+          const needsRefresh = sync.changed || profileChanged;
           const nextRecord = needsRefresh
-            ? { ...userRecord, discordId, discordUsername, discordAvatar }
+            ? {
+                ...sync.user,
+                discordId,
+                discordUsername,
+                discordAvatar,
+              }
             : userRecord;
           const extraWrites = needsRefresh
             ? [kv.put(`user:${nextRecord.usernameKey}`, JSON.stringify(nextRecord))]
@@ -216,6 +224,8 @@ export async function onRequestGet({ request, env }) {
     discordId,
     discordUsername,
     discordAvatar,
+    discordBindRewarded: true,
+    shop: normalizeShopState({ essence: DISCORD_BIND_BONUS_ESSENCE }),
   };
 
   const sessionCookie = await createSessionCookie(request, kv, newUser, [

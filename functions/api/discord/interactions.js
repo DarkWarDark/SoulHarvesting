@@ -311,7 +311,7 @@ async function handleDaily(env) {
             type: 4,
             data: {
                 embeds: [{
-                    title: 'Soul Harvest — Daily Board',
+                    title: 'Soul Harvester — Daily Board',
                     url: DEFAULT_SITE_URL,
                     color: 0x2de2b3,
                     description: `**${totalToday}** souls sealed since the \`${resetLabel}\` reset.`,

@@ -92,6 +92,40 @@ body.viego-intervening .mist-canvas {
   gap: 10px;
 }
 
+.profile-nav-text {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.08;
+}
+
+.signin-bonus-hint {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #fde047;
+  white-space: nowrap;
+  animation: signinBonusGlow 2.6s ease-in-out infinite;
+}
+
+@keyframes signinBonusGlow {
+  0%, 100% {
+    opacity: 0.72;
+    text-shadow: 0 0 6px rgba(250, 204, 21, 0.35), 0 0 12px rgba(250, 204, 21, 0.16);
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 10px rgba(253, 224, 71, 0.75), 0 0 18px rgba(250, 204, 21, 0.4);
+  }
+}
+
+.profile-pill:hover .signin-bonus-hint {
+  color: #fef08a;
+}
+
 .nav-pill {
   display: inline-flex;
   align-items: center;

@@ -365,7 +365,7 @@
     }
   };
 
-  ShopController.prototype.finishSecretUnlockFeedback = function finishSecretUnlockFeedback(meta) {
+  ShopController.prototype.finishSecretUnlockFeedback = function finishSecretUnlockFeedback(meta, unlockedAchievements) {
     this.setStatus('Unlocked ' + meta.name + ' \u2014 ' + meta.title + '! Permanent Sanctum passive & rare encounter active.', false);
     if (ns.audio && typeof ns.audio.playSennaUnlock === 'function') {
       ns.audio.playSennaUnlock();
@@ -376,6 +376,18 @@
     if (this.secretSlotEl && ns.utils && ns.utils.restartCssAnimation) {
       var card = this.secretSlotEl.querySelector('.shop-secret-card');
       if (card) ns.utils.restartCssAnimation(card, 'shop-buy-pop', 460);
+    }
+    var achList = Array.isArray(unlockedAchievements) && unlockedAchievements.length
+      ? unlockedAchievements
+      : ['sentinel_redeemer'];
+    if (this.profile) {
+      if (this.profile.profile && typeof this.profile.handleUnlockedAchievements === 'function') {
+        this.profile.handleUnlockedAchievements(achList);
+      } else if (typeof this.profile.showAchievementToast === 'function') {
+        for (var i = 0; i < achList.length; i++) {
+          this.profile.showAchievementToast(achList[i]);
+        }
+      }
     }
   };
 
@@ -404,7 +416,10 @@
           return;
         }
         if (data.shop) this.syncFromServer(data.shop);
-        this.finishSecretUnlockFeedback(meta);
+        this.finishSecretUnlockFeedback(
+          meta,
+          Array.isArray(data.unlockedAchievements) ? data.unlockedAchievements : ['sentinel_redeemer']
+        );
       } catch (_err) {
         this.setStatus('Could not reach the Sanctum Shop.', true);
       } finally {
@@ -424,11 +439,15 @@
     }
     next.essence = Math.max(0, next.essence - meta.cost);
     next.unlockedSenna = true;
+    if (!(this.profile && this.profile.profile)) {
+      var sennaAchEss = ns.getAchievementEssenceReward ? ns.getAchievementEssenceReward('sentinel_redeemer') : 2;
+      next.essence += sennaAchEss;
+    }
     this.state = ns.normalizeShopState(next);
     this.saveGuestState();
     this.renderAll();
     if (this.onChange) this.onChange(this.state);
-    this.finishSecretUnlockFeedback(meta);
+    this.finishSecretUnlockFeedback(meta, ['sentinel_redeemer']);
   };
 
   ShopController.prototype.triggerEssencePulse = function triggerEssencePulse() {
@@ -447,14 +466,6 @@
     if (this.loadoutBarEl) {
       var slot = this.loadoutBarEl.querySelector('[data-equipped-id="' + itemId + '"]');
       if (slot) ns.utils.restartCssAnimation(slot, 'shop-buy-pop', 460);
-    }
-    if (this.secretSlotEl) {
-      this.secretSlotEl.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-shop-action="buy_secret"]');
-        if (!btn) return;
-        self.clearPendingSell(false);
-        self.performSecretUnlock(btn.getAttribute('data-secret-id') || 'senna_unlock');
-      });
     }
     if (this.altarStripEl) {
       var filled = this.altarStripEl.querySelectorAll('.altar-loadout-slot.is-filled');

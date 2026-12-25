@@ -67,17 +67,17 @@
     './audio/karthus/karthus-voice-time.mp3',
   ];
 
-  var SENNA_BUY_VOICE = './audio/senna/senna-buy-unlock.ogg';
+  var SENNA_BUY_VOICE = './audio/senna/senna-buy-unlock.mp3';
   var SENNA_VOICES = [
-    './audio/senna/senna-voice-dying-easy.ogg',
-    './audio/senna/senna-voice-mist-name.ogg',
-    './audio/senna/senna-voice-together.ogg',
-    './audio/senna/senna-voice-terror-night.ogg',
-    './audio/senna/senna-voice-laugh.ogg',
-    './audio/senna/senna-voice-kill-twice.ogg',
-    './audio/senna/senna-voice-in-range.ogg',
-    './audio/senna/senna-voice-guns-length.ogg',
-    './audio/senna/senna-voice-every-shot.ogg',
+    './audio/senna/senna-voice-dying-easy.mp3',
+    './audio/senna/senna-voice-mist-name.mp3',
+    './audio/senna/senna-voice-together.mp3',
+    './audio/senna/senna-voice-terror-night.mp3',
+    './audio/senna/senna-voice-laugh.mp3',
+    './audio/senna/senna-voice-kill-twice.mp3',
+    './audio/senna/senna-voice-in-range.mp3',
+    './audio/senna/senna-voice-guns-length.mp3',
+    './audio/senna/senna-voice-every-shot.mp3',
   ];
 
   var VIEGO_ENCOUNTER_VOICE = './audio/viego/viego-encounter-laugh.ogg';

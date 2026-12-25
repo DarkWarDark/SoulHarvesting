@@ -60,6 +60,8 @@ export async function onRequestPost({ request, env }) {
     {
       ok: true,
       newlyUnlocked: res.granted ? [id] : [],
+      essenceGained: res.essenceGained || 0,
+      shop: res.user && res.user.shop ? res.user.shop : null,
       user: toPublicUser(res.user),
       scope: 'global',
     },

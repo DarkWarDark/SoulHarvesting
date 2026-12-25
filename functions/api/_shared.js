@@ -433,9 +433,115 @@ export const ACHIEVEMENT_IDS = Object.freeze({
   WORLD_REAPER: 'world_reaper',
   WISPING: 'wisping',
   FISHING_OF_THE_WISPING: 'fishing_of_the_wisping',
+  SENTINEL_REDEEMER: 'sentinel_redeemer',
 });
 
 export const VALID_ACHIEVEMENT_IDS = new Set(Object.values(ACHIEVEMENT_IDS));
+
+export const ACHIEVEMENT_ESSENCE_BY_TIER = Object.freeze({
+  bronze: 1,
+  silver: 2,
+  gold: 3,
+  mythic: 5,
+});
+
+export const DISCORD_BIND_BONUS_ESSENCE = 5;
+export const RIOT_BIND_BONUS_ESSENCE = 5;
+
+export const ACHIEVEMENT_TIER_BY_ID = Object.freeze({
+  [ACHIEVEMENT_IDS.FIRST_SIN_SEALED]: 'bronze',
+  [ACHIEVEMENT_IDS.WHISPER_LANTERN]: 'bronze',
+  [ACHIEVEMENT_IDS.CHAIN_APPRENTICE]: 'bronze',
+  [ACHIEVEMENT_IDS.WORLD_REAPER]: 'bronze',
+  [ACHIEVEMENT_IDS.WISPING]: 'bronze',
+  [ACHIEVEMENT_IDS.IRON_REVENANT]: 'silver',
+  [ACHIEVEMENT_IDS.OATHSWORN_PIERCER]: 'silver',
+  [ACHIEVEMENT_IDS.CHORUS_DEATHSINGER]: 'silver',
+  [ACHIEVEMENT_IDS.SOVEREIGNS_DOMINION]: 'silver',
+  [ACHIEVEMENT_IDS.STREAK_7_DAYS]: 'silver',
+  [ACHIEVEMENT_IDS.MIRROR_WARD]: 'silver',
+  [ACHIEVEMENT_IDS.SENTINEL_REDEEMER]: 'silver',
+  [ACHIEVEMENT_IDS.RELENTLESS_HARVESTER]: 'gold',
+  [ACHIEVEMENT_IDS.TWIN_HARVEST]: 'gold',
+  [ACHIEVEMENT_IDS.LAMBS_DENIAL]: 'gold',
+  [ACHIEVEMENT_IDS.TWICE_BOUND]: 'gold',
+  [ACHIEVEMENT_IDS.STREAK_30_DAYS]: 'gold',
+  [ACHIEVEMENT_IDS.FISHING_OF_THE_WISPING]: 'gold',
+  [ACHIEVEMENT_IDS.ENCORE_DEATHSINGER]: 'mythic',
+  [ACHIEVEMENT_IDS.DARK_SOVEREIGNS_CHOSEN]: 'mythic',
+  [ACHIEVEMENT_IDS.HARBINGER_0333]: 'mythic',
+});
+
+export function getAchievementEssenceReward(achievementId) {
+  const tier = ACHIEVEMENT_TIER_BY_ID[achievementId];
+  return (tier && ACHIEVEMENT_ESSENCE_BY_TIER[tier]) || 0;
+}
+
+export function normalizeRewardedAchievements(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const id of raw) {
+    if (typeof id === 'string' && VALID_ACHIEVEMENT_IDS.has(id) && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+export function syncRetroactiveEssenceRewards(userRecord) {
+  if (!userRecord || typeof userRecord !== 'object') {
+    return { changed: false, essenceGained: 0, user: userRecord };
+  }
+  const achievements = normalizeAchievements(userRecord.achievements);
+  const rewardedSet = new Set(normalizeRewardedAchievements(userRecord.rewardedAchievements));
+  let gained = 0;
+  let changed = false;
+
+  for (const id of Object.keys(achievements)) {
+    if (!rewardedSet.has(id)) {
+      rewardedSet.add(id);
+      gained += getAchievementEssenceReward(id);
+      changed = true;
+    }
+  }
+
+  let discordBindRewarded = Boolean(userRecord.discordBindRewarded);
+  if (userRecord.discordId && !discordBindRewarded) {
+    discordBindRewarded = true;
+    gained += DISCORD_BIND_BONUS_ESSENCE;
+    changed = true;
+  }
+
+  let riotBindRewarded = Boolean(userRecord.riotBindRewarded);
+  if (userRecord.riotVerified && !riotBindRewarded) {
+    riotBindRewarded = true;
+    gained += RIOT_BIND_BONUS_ESSENCE;
+    changed = true;
+  }
+
+  if (!changed) {
+    return { changed: false, essenceGained: 0, user: userRecord };
+  }
+
+  const baseShop = normalizeShopState(userRecord.shop);
+  const nextShop = gained > 0
+    ? normalizeShopState({ ...baseShop, essence: baseShop.essence + gained })
+    : baseShop;
+
+  return {
+    changed: true,
+    essenceGained: gained,
+    user: {
+      ...userRecord,
+      rewardedAchievements: Array.from(rewardedSet),
+      discordBindRewarded,
+      riotBindRewarded,
+      shop: nextShop,
+    },
+  };
+}
 
 export function normalizeAchievements(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -722,21 +828,30 @@ export function getDeathsDanceRareBonus(shop, nowMs = Date.now()) {
 
 export async function grantUserAchievement(kv, userRecord, achievementId, nowMs = Date.now()) {
   if (!kv || !userRecord || !userRecord.usernameKey || !VALID_ACHIEVEMENT_IDS.has(achievementId)) {
-    return { granted: false, user: userRecord };
+    return { granted: false, essenceGained: 0, user: userRecord };
   }
   const existing = normalizeAchievements(userRecord.achievements);
   if (existing[achievementId]) {
-    return { granted: false, user: userRecord };
+    return { granted: false, essenceGained: 0, user: userRecord };
   }
+  const essenceGained = getAchievementEssenceReward(achievementId);
+  const rewardedSet = new Set(normalizeRewardedAchievements(userRecord.rewardedAchievements));
+  rewardedSet.add(achievementId);
+  const currentShop = normalizeShopState(userRecord.shop);
+  const nextShop = essenceGained > 0
+    ? normalizeShopState({ ...currentShop, essence: currentShop.essence + essenceGained })
+    : currentShop;
   const updated = {
     ...userRecord,
     achievements: {
       ...existing,
       [achievementId]: nowMs,
     },
+    rewardedAchievements: Array.from(rewardedSet),
+    shop: nextShop,
   };
   await kv.put(`user:${updated.usernameKey}`, JSON.stringify(updated));
-  return { granted: true, user: updated };
+  return { granted: true, essenceGained, user: updated };
 }
 
 export function toPublicSoulRecord(record, defaultCooldownMs = HOUR_MS) {

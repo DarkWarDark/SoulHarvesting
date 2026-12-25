@@ -1120,7 +1120,7 @@ function findCookie(res, name) {
     : [res.headers.get('Set-Cookie') || ''];
   for (const c of list) {
     const pair = c.split(';')[0] || '';
-    if (pair.startsWith(`${name}=`)) return pair;
+    if (pair.startsWith(`${name}=`) || pair.startsWith(`__Host-${name}=`)) return pair;
   }
   return '';
 }
@@ -1186,7 +1186,7 @@ await test('/api/auth: Discord-only session verify, password actions removed, le
   const d1 = await signInWithDiscord(env, { id: '998877665544332211', username: 'MistWarden', avatar: 'a_bc1234def' });
   assert.equal(d1.cbRes.status, 302);
   assert.ok(d1.cbRes.headers.get('Location').includes('auth_notice=discord_created'));
-  assert.ok(d1.cookie.startsWith('sh_session='));
+  assert.ok(d1.cookie.startsWith('__Host-sh_session=') || d1.cookie.startsWith('sh_session='));
 
   const d2 = await signInWithDiscord(env, { id: '998877665544332211', username: 'MistWarden', avatar: 'a_bc1234def' });
   assert.ok(d2.cbRes.headers.get('Location').includes('auth_notice=discord_signed_in'));
@@ -1399,7 +1399,7 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
   });
   assert.equal(forbiddenAch.status, 403);
 
-  // Whisper in the Lantern unlocks +0.1% rare chance
+  // Whisper in the Lantern unlocks with v2.4.0 passive cleanup (no rare chance bonus)
   const whisperRes = await achievementsApi.onRequestPost({
     request: makeReq('/api/achievements', { method: 'POST', cookie, body: { id: 'whisper_lantern' } }),
     env,
@@ -1407,7 +1407,7 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
   assert.equal(whisperRes.status, 200);
   const whisperData = await whisperRes.json();
   assert.deepEqual(whisperData.newlyUnlocked, ['whisper_lantern']);
-  assert.equal(whisperData.user.bonuses.rareChanceBonus, 0.001);
+  assert.equal(whisperData.user.bonuses.rareChanceBonus, 0);
 
   // Force Kalista (stage1 < 0.02, stage2 first bucket < 100/300) -> unlocks Oathsworn Piercer
   const origRandom = Math.random;
@@ -1427,9 +1427,10 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
     const kalData = await kalRes.json();
     assert.equal(kalData.kalistaSaved, true);
     assert.deepEqual(kalData.newlyUnlocked, ['oathsworn_piercer']);
-    assert.equal(kalData.bonuses.shieldReductionMs, 5 * 60 * 1000);
+    assert.equal(kalData.bonuses.shieldReductionMs, 0);
 
-    // Next normal reap by this account places a 55-minute Soul Shield instead of 60m
+    // Next normal reap by this account places a standard 60-minute Soul Shield
+    if (env.SOUL_KV._locks) env.SOUL_KV._locks.delete('gap:reap:acct:achwarden');
     seq = [0.99];
     const normalRes = await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/normaltarget%23euw', {
@@ -1443,9 +1444,10 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
     assert.equal(normalRes.status, 200);
     const normalData = await normalRes.json();
     const shieldDurationMs = normalData.record.shieldUntil - normalData.record.reapedAt;
-    assert.equal(shieldDurationMs, 55 * 60 * 1000, 'Expected 55m Soul Shield with Oathsworn Piercer');
+    assert.equal(shieldDurationMs, 60 * 60 * 1000, 'Expected 60m Soul Shield after v2.4.0 Silver passive cleanup');
 
-    // Force Karthus (stage1 < 0.02, stage2 middle bucket ~0.5) -> unlocks Chorus of the Deathsinger (+1 cap -> 15/hr)
+    // Force Karthus (stage1 < 0.02, stage2 middle bucket ~0.5) -> unlocks Chorus of the Deathsinger (14/hr base)
+    if (env.SOUL_KV._locks) env.SOUL_KV._locks.delete('gap:reap:acct:achwarden');
     seq = [0.001, 0.5];
     const karRes = await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/karthustarget%23euw', {
@@ -1460,18 +1462,18 @@ await test('/api/achievements & /api/souls bonuses: Whisper (+0.1%), Oathsworn (
     const karData = await karRes.json();
     assert.equal(karData.karthusRequiem, true);
     assert.deepEqual(karData.newlyUnlocked, ['chorus_deathsinger']);
-    assert.equal(karData.hourly.limit, 15);
+    assert.equal(karData.hourly.limit, 14);
 
-    // GET /api/souls?status=1 reflects 15/hr cap and all 3 active bonuses
+    // GET /api/souls?status=1 reflects 14/hr cap after v2.4.0 passive cleanup
     const statusRes = await soulsApi.onRequestGet({
       request: makeReq('/api/souls?status=1', { cookie }),
       env,
     });
     const statusData = await statusRes.json();
-    assert.equal(statusData.hourly.limit, 15);
-    assert.equal(statusData.bonuses.rareChanceBonus, 0.001);
-    assert.equal(statusData.bonuses.shieldReductionMs, 5 * 60 * 1000);
-    assert.equal(statusData.bonuses.hourlyLimitBonus, 1);
+    assert.equal(statusData.hourly.limit, 14);
+    assert.equal(statusData.bonuses.rareChanceBonus, 0);
+    assert.equal(statusData.bonuses.shieldReductionMs, 0);
+    assert.equal(statusData.bonuses.hourlyLimitBonus, 0);
   } finally {
     Math.random = origRandom;
   }
@@ -1484,7 +1486,7 @@ await test('_middleware.js: dynamic Discord Bounty Link embeds sanitize input & 
   assert.equal(meta.title, 'Soul Bounty: Yasuo#EUW [EUW] — Iron IV Curse');
   assert.ok(meta.description.startsWith('Crime: 0/10 Powerspike · '));
   assert.equal(meta.themeColor, '#c86d3b');
-  assert.equal(meta.siteName, 'Soul Harvest · Shadow Isles Bounty');
+  assert.equal(meta.siteName, 'Soul Harvester · Shadow Isles Bounty');
 
   // Non-preset custom crime text is omitted from public Discord embeds
   const customCrimeMeta = middlewareApi.buildEmbedMeta(
@@ -1502,15 +1504,15 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
 
   const origRandom = Math.random;
   const origNow = Date.now;
-  // Pin timestamp inside 20:00–00:00 UTC Black Mist Surge (21:30 UTC)
-  const surgeNow = Date.UTC(2026, 11, 13, 21, 30, 0);
-  Date.now = () => surgeNow;
+  // Pin timestamp inside 20:00–00:00 UTC Black Mist Surge (21:30 UTC), advancing past 550ms reap gap
+  let surgeNow = Date.UTC(2026, 11, 13, 21, 30, 0);
+  Date.now = () => (surgeNow += 700);
 
   let seq = [];
   Math.random = () => (seq.length ? seq.shift() : 0.99);
 
   try {
-    // 1. Two consecutive Kalista blocks -> oathsworn_piercer + twice_bound (50m shield)
+    // 1. Two consecutive Kalista blocks -> oathsworn_piercer + twice_bound (55m shield)
     seq = [0.001, 0.05];
     await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/k1%23euw', { method: 'PUT', cookie, body: { riotId: 'K1#EUW', region: 'euw', lastRitual: 'lantern' } }),
@@ -1524,7 +1526,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
       params: { key: 'k2%23euw' },
     })).json();
     assert.ok(kal2.newlyUnlocked.includes('twice_bound'), 'Expected twice_bound on 2nd consecutive Kalista');
-    assert.equal(kal2.bonuses.shieldReductionMs, 10 * 60 * 1000);
+    assert.equal(kal2.bonuses.shieldReductionMs, 5 * 60 * 1000);
 
     // 2. Three Karthus Requiems during Surge -> chorus_deathsinger, encore_deathsinger, dark_sovereigns_chosen
     seq = [0.001, 0.5];
@@ -1548,11 +1550,11 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
       params: { key: 'kar3%23euw' },
     })).json();
     assert.ok(kar3.newlyUnlocked.includes('dark_sovereigns_chosen'), 'Expected dark_sovereigns_chosen on 3rd Surge Karthus');
-    assert.equal(kar3.record.shieldUntil - kar3.record.reapedAt, 50 * 60 * 1000, 'Expected stacked 50m Soul Shield');
-    assert.equal(kar3.bonuses.rareChanceBonus, 0.004);
-    assert.equal(kar3.hourly.limit, 15);
+    assert.equal(kar3.record.shieldUntil - kar3.record.reapedAt, 55 * 60 * 1000, 'Expected 55m Soul Shield with Twice Bound');
+    assert.equal(kar3.bonuses.rareChanceBonus, 0.002);
+    assert.equal(kar3.hourly.limit, 14);
 
-    // 3. Trigger Viego (stage2 > 200/300 -> 0.9) and complete 7 reaps under Viego -> sovereigns_dominion (+2% Ruined Echo)
+    // 3. Trigger Viego (stage2 > 200/300 -> 0.9) and complete 7 reaps under Viego -> sovereigns_dominion
     seq = [0.001, 0.9];
     const viegoTrig = await (await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/vt%23euw', { method: 'PUT', cookie, body: { riotId: 'VT#EUW', region: 'euw', lastRitual: 'lantern' } }),
@@ -1571,7 +1573,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
       })).json();
     }
     assert.ok(seventhRes.newlyUnlocked.includes('sovereigns_dominion'), 'Expected sovereigns_dominion after 7 reaps under Viego');
-    assert.equal(seventhRes.bonuses.viegoEchoBonus, 0.02);
+    assert.equal(seventhRes.bonuses.viegoEchoBonus, 0);
     assert.equal(seventhRes.bonuses.compendium.viego, true);
 
     // 4. Seed user stats near 100 daily & 500 lifetime, then verify relentless_harvester + twin_harvest + 2x Karthus (3 -> 6)
@@ -1589,7 +1591,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.ok(grindRes.newlyUnlocked.includes('relentless_harvester'), 'Expected relentless_harvester at 100 daily souls');
     assert.ok(grindRes.newlyUnlocked.includes('twin_harvest'), 'Expected twin_harvest at 500 lifetime souls');
     assert.equal(grindRes.bonuses.twinHarvestChance, 0.01);
-    assert.equal(grindRes.hourly.limit, 16, 'Expected 14 + 2 = 16/hr cap with Chorus + Relentless');
+    assert.equal(grindRes.hourly.limit, 15, 'Expected 14 + 1 = 15/hr cap with Relentless Harvester');
 
     // Clear Viego so we can test Twin Harvest doubling a Karthus Requiem (3 -> 6 souls)
     const hourBucket = Math.floor(surgeNow / (60 * 60 * 1000));
@@ -1646,8 +1648,9 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(kinNormal.hourly.limit, limitBeforeKindred, 'Expected hourly cap unchanged on normal Kindred denial');
     assert.equal(kinNormal.hourly.used, usedBeforeNormalKindred + 1, 'Expected Kindred denial to still spend +1 hourly quota');
 
-    // 7. Kindred hijacks Karthus -> awards lambs_denial (Gold, +2 hourly cap), +0 souls, burns +1 hourly quota, leaves target unwarded
-    const usedBeforeKindred = kinNormal.hourly.used;
+    // 7. Kindred hijacks Karthus -> awards lambs_denial (Gold, +1 hourly cap), +0 souls, burns +1 hourly quota, leaves target unwarded
+    await kv.put(`rate:hour:${hourBucket}:acct:mythicwarden`, String(Math.max(0, kinNormal.hourly.used - 2)));
+    const usedBeforeKindred = Math.max(0, kinNormal.hourly.used - 2);
     seq = [0.001, 0.5, 0.01]; // stage1 hit -> Karthus -> separate Kindred hijack (< 0.08)
     const kinRes = await (await soulsKeyApi.onRequestPut({
       request: makeReq('/api/souls/kindredvictim%23euw', {
@@ -1663,12 +1666,12 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(kinRes.bonusSouls, 0, 'Expected +0 souls on Kindred denial');
     assert.ok(kinRes.newlyUnlocked.includes('lambs_denial'), 'Expected lambs_denial Gold achievement when Kindred cancels a champion');
     assert.equal(kinRes.bonuses.compendium.kindred, true, 'Expected Kindred Compendium unlocked');
-    assert.equal(kinRes.bonuses.hourlyLimitBonus, 4, 'Expected Chorus (+1) + Relentless (+1) + Lambs Denial (+2) = +4');
-    assert.equal(kinRes.hourly.limit, limitBeforeKindred + 2, 'Expected immediate +2 hourly reap cap from lambs_denial');
+    assert.equal(kinRes.bonuses.hourlyLimitBonus, 2, 'Expected Relentless (+1) + Lambs Denial (+1) = +2');
+    assert.equal(kinRes.hourly.limit, limitBeforeKindred + 1, 'Expected immediate +1 hourly reap cap from lambs_denial');
     assert.equal(kinRes.hourly.used, usedBeforeKindred + 1, 'Expected Kindred denial to still spend +1 hourly quota');
     assert.equal(await kv.get('soul:kindredvictim#euw'), null, 'Expected denied target to remain unwarded');
 
-    // Verify /api/auth persists kindredWitnessed, lambs_denial & +2 hourly cap across reload
+    // Verify /api/auth persists kindredWitnessed, lambs_denial & +1 hourly cap across reload
     const authReload = await (await authApi.onRequestGet({
       request: makeReq('/api/auth', { cookie }),
       env,
@@ -1676,7 +1679,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
     assert.equal(authReload.user.stats.kindredWitnessed, true);
     assert.ok(authReload.user.achievements.lambs_denial > 0);
     assert.equal(authReload.user.bonuses.compendium.kindred, true);
-    assert.equal(authReload.user.bonuses.hourlyLimitBonus, 4);
+    assert.equal(authReload.user.bonuses.hourlyLimitBonus, 2);
 
     // 8. Kindred hijacks Kalista -> cancels 12h Oathsworn ward (target stays unwarded) & spends +1 hourly quota
     seq = [0.001, 0.1, 0.01]; // stage1 hit -> Kalista -> separate Kindred hijack (< 0.08)
@@ -1922,7 +1925,8 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     assert.equal(totalSoulsGained, 8, 'Expected 7 base + 1 Seraph bonus soul');
 
     const afterShop = JSON.parse(await kv.get('user:shoptester'));
-    assert.equal(afterShop.shop.essence, startEssence + 9);
+    // 7 base + 2 Essence Reaver + 1 Bronze achievement (first_sin_sealed) = 10
+    assert.equal(afterShop.shop.essence, startEssence + 10);
 
     // Sell Essence Reaver (50% of 25 = 12) to free a slot, then buy The Collector (50)
     const sellEr = await postShop({ action: 'sell', itemId: 'essence_reaver' });
@@ -2260,7 +2264,7 @@ await test('security: anti-bot/macro server locks, atomic quota & 550ms min gap'
   assert.ok(statuses[1] === 400 || statuses[1] === 429, `Expected second concurrent sell rejected (got ${statuses[1]})`);
   const afterSellUser = JSON.parse(await kv.get('user:antibotuser'));
   // 100 initial + 1 base Essence from firstReap + 12 (50% of 25) from single sell = 113
-  assert.equal(afterSellUser.shop.essence, 113, 'Expected single 50% refund of 25 (101 + 12 = 113)');
+  assert.equal(afterSellUser.shop.essence, 114, 'Expected single 50% refund of 25 (100 + 1 reap + 1 first_sin_sealed + 12 = 114)');
 });
 
 await test('Senna secret unlock: 500 Essence non-slot purchase, 2nd-half +1 Essence & Stage 2 +1 Soul encounter', async () => {
@@ -2360,9 +2364,18 @@ await test('Senna secret unlock: 500 Essence non-slot purchase, 2nd-half +1 Esse
     assert.equal(buyRes.status, 200, 'Expected Senna 500 Essence purchase to succeed even with 3 full slots');
     assert.equal(buyRes.data.unlockedSenna, true);
     assert.equal(buyRes.data.shop.unlockedSenna, true);
-    assert.equal(buyRes.data.shop.essence, 0);
+    assert.equal(buyRes.data.shop.essence, 2, 'Expected +2 Silver Mist Essence from sentinel_redeemer');
     assert.equal(buyRes.data.shop.equippedItems.length, 3, 'Senna must NOT consume an item slot');
     assert.equal(buyRes.data.shop.ownedItems.length, 3, 'Senna must NOT enter ownedItems');
+    assert.ok(
+      Array.isArray(buyRes.data.unlockedAchievements) && buyRes.data.unlockedAchievements.includes('sentinel_redeemer'),
+      'Expected buy_secret to return unlockedAchievements with sentinel_redeemer'
+    );
+    const savedSennaUser = JSON.parse(await kv.get('user:sennatester'));
+    assert.ok(
+      savedSennaUser && savedSennaUser.achievements && savedSennaUser.achievements.sentinel_redeemer > 0,
+      'Expected sentinel_redeemer achievement persisted on user record'
+    );
 
     // Repeat purchase rejected with 409; selling rejected with 400
     assert.equal((await postShop({ action: 'buy_secret', id: 'senna_unlock' })).status, 409);
@@ -2508,7 +2521,7 @@ await test('Daily streak +5 Mist Essence bonus (first daily reap only, zero extr
     assert.equal(r1.streak.count, 1);
     assert.equal(r1.essenceGained, 6, 'Expected 1 base + 5 daily streak Essence');
     assert.ok(r1.itemProcs.includes('daily_streak'));
-    assert.equal(r1.shop.essence, 16);
+    assert.equal(r1.shop.essence, 17, 'Expected 10 + 6 (reap+streak) + 1 (first_sin_sealed)');
 
     // 2. Second reap same UTC day -> no streak bonus (+1 base only), identical DB write count
     if (kv._locks) kv._locks.delete('gap:reap:acct:streaker');
@@ -2529,7 +2542,7 @@ await test('Daily streak +5 Mist Essence bonus (first daily reap only, zero extr
     assert.equal(r2.streak.incremented, false);
     assert.equal(r2.essenceGained, 1, 'Expected +1 base Essence only on 2nd reap of same day');
     assert.ok(!r2.itemProcs.includes('daily_streak'));
-    assert.equal(r2.shop.essence, 17);
+    assert.equal(r2.shop.essence, 18);
     assert.equal(writesOnStreakReap, writesOnNormalReap, 'Daily streak +5 bonus must add zero extra DB writes');
 
     // 3. Next UTC day -> streak increments to 2 and grants +5 Essence again
@@ -2551,11 +2564,46 @@ await test('Daily streak +5 Mist Essence bonus (first daily reap only, zero extr
     assert.equal(r3.streak.count, 2);
     assert.equal(r3.essenceGained, 6, 'Expected 1 base + 5 daily streak Essence on next UTC day');
     assert.ok(r3.itemProcs.includes('daily_streak'));
-    assert.equal(r3.shop.essence, 23);
+    assert.equal(r3.shop.essence, 24);
   } finally {
     Math.random = origRandom;
     Date.now = origNow;
   }
+});
+
+await test('Retroactive Mist Essence backfill: existing unlocked achievements & binds rewarded exactly once', async () => {
+  const shopMod = await importFn('functions/api/shop.js');
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+  const { cookie } = await signInWithDiscord(env, { id: '778899001122334455', username: 'LegacyWarden', avatar: null });
+
+  // Simulate a pre-v2.6.0 user with 4 unlocked achievements (Bronze+Silver+Gold+Mythic = 1+2+3+5 = 11)
+  // and unrewarded Discord + Riot binds (5+5 = 10) -> total +21 Mist Essence
+  const legacyUser = JSON.parse(await kv.get('user:legacywarden'));
+  legacyUser.achievements = {
+    first_sin_sealed: 1700000000001,
+    iron_revenant: 1700000000002,
+    relentless_harvester: 1700000000003,
+    harbinger_0333: 1700000000004,
+  };
+  legacyUser.rewardedAchievements = [];
+  legacyUser.discordBindRewarded = false;
+  legacyUser.riotVerified = true;
+  legacyUser.riotBindRewarded = false;
+  legacyUser.shop = { essence: 10, ownedItems: [], equippedItems: [], itemState: {} };
+  await kv.put('user:legacywarden', JSON.stringify(legacyUser));
+
+  const first = await (await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie }), env })).json();
+  assert.equal(first.authenticated, true);
+  assert.equal(first.user.shop.essence, 31, 'Expected 10 + 11 (achievements) + 10 (Discord+Riot) = 31 Essence');
+
+  // Second call must be strictly idempotent (zero double-payout)
+  const second = await (await authApi.onRequestGet({ request: makeReq('/api/auth', { cookie }), env })).json();
+  assert.equal(second.user.shop.essence, 31, 'Expected zero double-payout on repeated GET /api/auth');
+
+  // GET /api/shop must also stay idempotent at 31
+  const shopAfter = await (await shopMod.onRequestGet({ request: makeReq('/api/shop', { cookie }), env })).json();
+  assert.equal(shopAfter.shop.essence, 31, 'Expected zero double-payout on GET /api/shop');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
