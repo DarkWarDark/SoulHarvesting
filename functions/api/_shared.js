@@ -427,7 +427,6 @@ export function computeAchievementBonuses(achievements, stats) {
   const map = normalizeAchievements(achievements);
   const st = normalizeUserStats(stats);
   const hasFirstSin = Boolean(map[ACHIEVEMENT_IDS.FIRST_SIN_SEALED]);
-  const hasWhisper = Boolean(map[ACHIEVEMENT_IDS.WHISPER_LANTERN]);
   const hasIronRevenant = Boolean(map[ACHIEVEMENT_IDS.IRON_REVENANT]);
   const hasOathsworn = Boolean(map[ACHIEVEMENT_IDS.OATHSWORN_PIERCER]);
   const hasChorus = Boolean(map[ACHIEVEMENT_IDS.CHORUS_DEATHSINGER]);
@@ -439,36 +438,25 @@ export function computeAchievementBonuses(achievements, stats) {
   const hasEncore = Boolean(map[ACHIEVEMENT_IDS.ENCORE_DEATHSINGER]);
   const hasDarkSovereign = Boolean(map[ACHIEVEMENT_IDS.DARK_SOVEREIGNS_CHOSEN]);
   const hasHarbinger = Boolean(map[ACHIEVEMENT_IDS.HARBINGER_0333]);
-  const hasStreak7 = Boolean(map[ACHIEVEMENT_IDS.STREAK_7_DAYS]);
   const hasStreak30 = Boolean(map[ACHIEVEMENT_IDS.STREAK_30_DAYS]);
-  const hasChainApprentice = Boolean(map[ACHIEVEMENT_IDS.CHAIN_APPRENTICE]);
-  const hasWorldReaper = Boolean(map[ACHIEVEMENT_IDS.WORLD_REAPER]);
-  const hasWisping = Boolean(map[ACHIEVEMENT_IDS.WISPING]);
-  const hasFishingOfTheWisping = Boolean(map[ACHIEVEMENT_IDS.FISHING_OF_THE_WISPING]);
 
+  // Passive cleanup (v2.4.0): Bronze and minor Silver bonuses removed so the
+  // 9-Item Shop drives buildcrafting. Mythic achievements grant +0.1% rare chance each.
   const rareChanceBonus = Number(
     (
-      (hasWhisper ? 0.001 : 0) +
-      (hasEncore ? 0.002 : 0) +
-      (hasDarkSovereign ? 0.002 : 0) +
-      (hasHarbinger ? 0.001 : 0) +
-      (hasStreak7 ? 0.001 : 0) +
-      (hasStreak30 ? 0.002 : 0) +
-      (hasWorldReaper ? 0.001 : 0) +
-      (hasWisping ? 0.001 : 0)
+      (hasEncore ? 0.001 : 0) +
+      (hasDarkSovereign ? 0.001 : 0) +
+      (hasHarbinger ? 0.001 : 0)
     ).toFixed(4)
   );
-  const shieldReductionMs =
-    (hasOathsworn ? 5 * 60 * 1000 : 0) + (hasTwiceBound ? 5 * 60 * 1000 : 0);
-  const hourlyLimitBonus =
-    (hasChorus ? 1 : 0) +
+  const shieldReductionMs = hasTwiceBound ? 5 * 60 * 1000 : 0;
+  const hourlyLimitBonus = Math.min(
+    3,
     (hasRelentless ? 1 : 0) +
-    (hasLambsDenial ? 2 : 0) +
-    (hasHarbinger ? 1 : 0) +
-    (hasStreak30 ? 1 : 0) +
-    (hasChainApprentice ? 1 : 0) +
-    (hasFishingOfTheWisping ? 1 : 0);
-  const viegoEchoBonus = hasSovereign ? 0.02 : 0;
+      (hasLambsDenial ? 1 : 0) +
+      (hasStreak30 ? 1 : 0)
+  );
+  const viegoEchoBonus = 0;
   const twinHarvestChance = hasTwin ? 0.01 : 0;
 
   return {
@@ -488,6 +476,149 @@ export function computeAchievementBonuses(achievements, stats) {
       fiddlesticks: hasHarbinger,
     },
   };
+}
+
+export const SHOP_MAX_EQUIPPED = 3;
+export const SHOP_COMING_SOON_SLOTS = 3;
+export const DEATHS_DANCE_PER_REAP = 0.001;
+
+export const SHOP_ITEMS = Object.freeze([
+  Object.freeze({
+    id: 'essence_reaver',
+    name: 'Essence Reaver',
+    cost: 25,
+    accent: '#38bdf8',
+    shortStat: '+1 Essence / 3 reaps',
+    description: 'Every 3rd valid harvest grants +1 bonus Mist Essence.',
+  }),
+  Object.freeze({
+    id: 'the_collector',
+    name: 'The Collector',
+    cost: 50,
+    accent: '#f59e0b',
+    shortStat: '+3 Essence on last 2 quota',
+    description: 'Your last 2 harvests of the hourly quota grant +3 Mist Essence each.',
+  }),
+  Object.freeze({
+    id: 'ludens_echo',
+    name: "Luden's Echo",
+    cost: 35,
+    accent: '#a78bfa',
+    shortStat: '40% Wisp +2 Essence',
+    description: 'Finished Wisp trials have a 40% chance to drop +2 Mist Essence.',
+  }),
+  Object.freeze({
+    id: 'thornmail',
+    name: 'Thornmail',
+    cost: 50,
+    accent: '#ef4444',
+    shortStat: '+5 Essence / champion',
+    description: 'Any champion encounter (Kalista, Karthus, Viego, Kindred, or Fiddlesticks) grants +5 Mist Essence.',
+  }),
+  Object.freeze({
+    id: 'phantom_dancer',
+    name: 'Phantom Dancer',
+    cost: 30,
+    accent: '#2de2b3',
+    shortStat: '-20% Wisp respawn',
+    description: 'Wisp trials respawn 20% faster.',
+  }),
+  Object.freeze({
+    id: 'infinity_edge',
+    name: 'Infinity Edge',
+    cost: 125,
+    accent: '#fbbf24',
+    shortStat: '5% Double Harvest (2x cap)',
+    description: 'Every valid harvest has a 5% chance to double souls and Mist Essence (capped at 2x with Twin Harvest).',
+  }),
+  Object.freeze({
+    id: 'rabadons_deathcap',
+    name: "Rabadon's Deathcap",
+    cost: 125,
+    accent: '#c084fc',
+    shortStat: '+2 Hourly Reap Limit',
+    description: 'Grants +2 permanent Hourly Reap Limit while equipped.',
+  }),
+  Object.freeze({
+    id: 'deaths_dance',
+    name: "Death's Dance",
+    cost: 70,
+    accent: '#fb7185',
+    shortStat: '+0.1% rare / hourly reap',
+    description: 'Every reap in the current clock hour grants +0.1% rare encounter chance (resets on the hour).',
+  }),
+  Object.freeze({
+    id: 'seraphs_embrace',
+    name: "Seraph's Embrace",
+    cost: 85,
+    accent: '#60a5fa',
+    shortStat: '+1 Soul / 7 reaps',
+    description: 'Every 7 valid harvests grants +1 bonus soul.',
+  }),
+]);
+
+export const SHOP_ITEM_MAP = new Map(SHOP_ITEMS.map((item) => [item.id, item]));
+
+export function normalizeShopState(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const essence = Math.max(0, Math.floor(Number(src.essence) || 0));
+
+  const ownedSet = new Set();
+  if (Array.isArray(src.ownedItems)) {
+    for (const id of src.ownedItems) {
+      const clean = String(id || '').trim();
+      if (SHOP_ITEM_MAP.has(clean)) ownedSet.add(clean);
+    }
+  }
+  const ownedItems = Array.from(ownedSet);
+
+  const equippedItems = [];
+  const equippedSeen = new Set();
+  if (Array.isArray(src.equippedItems)) {
+    for (const id of src.equippedItems) {
+      if (equippedItems.length >= SHOP_MAX_EQUIPPED) break;
+      const clean = String(id || '').trim();
+      if (ownedSet.has(clean) && !equippedSeen.has(clean)) {
+        equippedItems.push(clean);
+        equippedSeen.add(clean);
+      }
+    }
+  }
+
+  const rawItemState =
+    src.itemState && typeof src.itemState === 'object' && !Array.isArray(src.itemState)
+      ? src.itemState
+      : {};
+  const itemState = {
+    essenceReaverCount: Math.max(0, Math.floor(Number(rawItemState.essenceReaverCount) || 0)),
+    seraphsCount: Math.max(0, Math.floor(Number(rawItemState.seraphsCount) || 0)),
+    deathsDanceHourBucket: Math.max(0, Math.floor(Number(rawItemState.deathsDanceHourBucket) || 0)),
+    deathsDanceStacks: Math.max(0, Math.floor(Number(rawItemState.deathsDanceStacks) || 0)),
+    lastFiddleThornmailDay:
+      typeof rawItemState.lastFiddleThornmailDay === 'string'
+        ? rawItemState.lastFiddleThornmailDay.slice(0, 16)
+        : '',
+  };
+
+  return { essence, ownedItems, equippedItems, itemState };
+}
+
+export function hasEquippedItem(shop, itemId) {
+  if (!shop || !Array.isArray(shop.equippedItems)) return false;
+  return shop.equippedItems.includes(itemId);
+}
+
+export function getShopHourlyBonus(shop) {
+  return hasEquippedItem(shop, 'rabadons_deathcap') ? 2 : 0;
+}
+
+export function getDeathsDanceRareBonus(shop, nowMs = Date.now()) {
+  if (!hasEquippedItem(shop, 'deaths_dance')) return 0;
+  const hourBucket = Math.floor(nowMs / HOUR_MS);
+  const st = shop && shop.itemState ? shop.itemState : {};
+  if (st.deathsDanceHourBucket !== hourBucket) return 0;
+  const stacks = Math.max(0, Math.floor(Number(st.deathsDanceStacks) || 0));
+  return Number((stacks * DEATHS_DANCE_PER_REAP).toFixed(6));
 }
 
 export async function grantUserAchievement(kv, userRecord, achievementId, nowMs = Date.now()) {

@@ -36,7 +36,7 @@
         'Their chains are locked. Take a sip of water and forget that scoreboard.',
       ],
       accent: '#2de2b3',
-      durationMs: 2800,
+      durationMs: 1850,
     },
     {
       id: 'shatter',
@@ -66,7 +66,7 @@
         'One clean arc and the tilt is gone. You played what you could.',
       ],
       accent: '#ef4444',
-      durationMs: 2600,
+      durationMs: 1650,
     },
     {
       id: 'iron_curse',
@@ -96,7 +96,7 @@
         'They earned every ounce of that rusted stamp. Breathe and move on.',
       ],
       accent: '#c86d3b',
-      durationMs: 2700,
+      durationMs: 1750,
     },
     {
       id: 'perma_mute',
@@ -126,7 +126,7 @@
         'Not a peep left in the mist. Take a calm breath and enjoy the hush.',
       ],
       accent: '#38bdf8',
-      durationMs: 2600,
+      durationMs: 1650,
     },
     {
       id: 'realm_of_death',
@@ -156,7 +156,7 @@
         'Iron stands eternal, and so does your recovered mental.',
       ],
       accent: '#769487',
-      durationMs: 2900,
+      durationMs: 1950,
       special: true,
       utcWindow: { startHourUtc: 20, endHourUtc: 24 },
     },
@@ -613,6 +613,85 @@
     };
   };
 
+  ns.DISCOVERED_CHAMPIONS_KEY = 'soul_harvester_discovered_champions_v1';
+
+  ns.getLocalDiscoveredChampions = function getLocalDiscoveredChampions() {
+    var map = {};
+    if (ns.utils && ns.utils.storage && typeof ns.utils.storage.getJson === 'function') {
+      var stored = ns.utils.storage.getJson(ns.DISCOVERED_CHAMPIONS_KEY, {});
+      if (Array.isArray(stored)) {
+        for (var i = 0; i < stored.length; i++) {
+          if (stored[i]) map[String(stored[i]).toLowerCase()] = true;
+        }
+      } else if (stored && typeof stored === 'object') {
+        var keys = Object.keys(stored);
+        for (var j = 0; j < keys.length; j++) {
+          if (stored[keys[j]]) map[String(keys[j]).toLowerCase()] = true;
+        }
+      }
+    }
+    if (ns.isFiddlesticksLocalUnlocked && ns.isFiddlesticksLocalUnlocked()) {
+      map.fiddlesticks = true;
+    }
+    return map;
+  };
+
+  ns.isChampionDiscovered = function isChampionDiscovered(championId, profile) {
+    var id = String(championId || '').trim().toLowerCase();
+    if (!id) return true;
+
+    if (profile && typeof profile === 'object') {
+      var dc = profile.discoveredChampions;
+      if (Array.isArray(dc)) {
+        for (var i = 0; i < dc.length; i++) {
+          if (String(dc[i]).toLowerCase() === id) return true;
+        }
+      } else if (dc && typeof dc === 'object' && dc[id]) {
+        return true;
+      }
+      if (profile.bonuses && profile.bonuses.compendium && profile.bonuses.compendium[id]) {
+        return true;
+      }
+      var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
+      for (var c = 0; c < champs.length; c++) {
+        var entry = champs[c];
+        if (!entry || entry.id !== id) continue;
+        if (entry.achievementId && profile.achievements && profile.achievements[entry.achievementId]) return true;
+        if (entry.statFlag && profile.stats && profile.stats[entry.statFlag]) return true;
+        break;
+      }
+    }
+
+    var local = ns.getLocalDiscoveredChampions();
+    return Boolean(local[id]);
+  };
+
+  ns.markChampionDiscovered = function markChampionDiscovered(championId, profile) {
+    var id = String(championId || '').trim().toLowerCase();
+    if (!id) return;
+
+    var local = ns.getLocalDiscoveredChampions();
+    local[id] = true;
+    if (ns.utils && ns.utils.storage && typeof ns.utils.storage.setJson === 'function') {
+      ns.utils.storage.setJson(ns.DISCOVERED_CHAMPIONS_KEY, local);
+    }
+    if (id === 'fiddlesticks' && ns.markFiddlesticksLocalUnlocked) {
+      ns.markFiddlesticksLocalUnlocked();
+    }
+    if (profile && typeof profile === 'object') {
+      if (Array.isArray(profile.discoveredChampions)) {
+        if (profile.discoveredChampions.indexOf(id) === -1) {
+          profile.discoveredChampions.push(id);
+        }
+      } else {
+        if (!profile.discoveredChampions || typeof profile.discoveredChampions !== 'object') {
+          profile.discoveredChampions = {};
+        }
+        profile.discoveredChampions[id] = true;
+      }
+    }
+  };
+
   ns.isFiddlesticksLocalUnlocked = function isFiddlesticksLocalUnlocked() {
     if (!ns.utils || !ns.utils.storage) return false;
     return ns.utils.storage.get(ns.FIDDLESTICKS_EVENT.compendiumKey, '0') === '1';
@@ -770,8 +849,8 @@
       tierLabel: 'BRONZE',
       name: 'Whisper in the Lantern',
       requirement: 'Is the lantern really static?',
-      reward: '+0.1% rare encounter chance',
-      bonusLabel: '+0.1% Rare Chance',
+      reward: '',
+      bonusLabel: '',
     },
     {
       id: 'chain_apprentice',
@@ -779,8 +858,8 @@
       tierLabel: 'BRONZE',
       name: 'Chain Apprentice',
       requirement: 'Harvest at least 3 souls with each of the 4 standard rituals (Lantern, Shatter, Iron IV, Perma-Mute).',
-      reward: '+1 hourly reap cap',
-      bonusLabel: '+1 Hourly Reap Cap',
+      reward: '',
+      bonusLabel: '',
     },
     {
       id: 'world_reaper',
@@ -788,8 +867,8 @@
       tierLabel: 'BRONZE',
       name: 'World Reaper',
       requirement: 'Harvest at least 1 soul on every League region.',
-      reward: '+0.1% rare encounter chance \u00B7 World Reaper Badge',
-      bonusLabel: '+0.1% Rare \u00B7 Badge',
+      reward: 'World Reaper Badge',
+      bonusLabel: 'World Reaper Badge',
     },
     {
       id: 'wisping',
@@ -797,8 +876,8 @@
       tierLabel: 'BRONZE',
       name: 'Wisping',
       requirement: 'Successfully catch the wisps.',
-      reward: '+0.1% rare encounter chance',
-      bonusLabel: '+0.1% Rare Chance',
+      reward: '',
+      bonusLabel: '',
     },
     {
       id: 'iron_revenant',
@@ -815,8 +894,8 @@
       tierLabel: 'SILVER',
       name: 'Oathsworn Piercer',
       requirement: 'Witness an interference for the first time.',
-      reward: 'Kalista Compendium \u00B7 -5m Soul Shield',
-      bonusLabel: '-5m Soul Shield',
+      reward: 'Kalista Compendium',
+      bonusLabel: 'Kalista Compendium',
     },
     {
       id: 'chorus_deathsinger',
@@ -824,8 +903,8 @@
       tierLabel: 'SILVER',
       name: 'Chorus of the Deathsinger',
       requirement: 'Witness Karthus\u2019s Requiem for the first time.',
-      reward: 'Karthus Compendium \u00B7 +1 hourly reap cap',
-      bonusLabel: '+1 Hourly Reap Cap',
+      reward: 'Karthus Compendium',
+      bonusLabel: 'Karthus Compendium',
     },
     {
       id: 'sovereigns_dominion',
@@ -833,8 +912,8 @@
       tierLabel: 'SILVER',
       name: 'Sovereign\u2019s Dominion',
       requirement: 'Complete 7 reaps in a single Ruined King Mode.',
-      reward: 'Viego Compendium \u00B7 +2% Ruined Echo chance',
-      bonusLabel: '+2% Ruined Echo',
+      reward: 'Viego Compendium',
+      bonusLabel: 'Viego Compendium',
     },
     {
       id: 'streak_7_days',
@@ -842,8 +921,8 @@
       tierLabel: 'SILVER',
       name: 'Seven-Night Vigil',
       requirement: 'Harvest at least 1 soul for 7 consecutive UTC days.',
-      reward: '+0.1% rare encounter chance \u00B7 7-Day Vigil Badge',
-      bonusLabel: '+0.1% Rare Chance',
+      reward: '7-Day Vigil Badge',
+      bonusLabel: '7-Day Vigil Badge',
     },
     {
       id: 'mirror_ward',
@@ -879,8 +958,8 @@
       tierLabel: 'GOLD',
       name: 'Lamb\u2019s Denial',
       requirement: 'Witness Kindred cancel Karthus, Kalista, or Viego during a harvest.',
-      reward: 'Kindred Compendium \u00B7 +2 hourly reap cap',
-      bonusLabel: '+2 Hourly Reap Cap',
+      reward: 'Kindred Compendium \u00B7 +1 hourly reap cap',
+      bonusLabel: '+1 Hourly Reap Cap',
     },
     {
       id: 'twice_bound',
@@ -889,7 +968,7 @@
       secret: true,
       name: 'Twice Bound by Vengeance',
       requirement: 'Defy the Spear of Vengeance twice without pause.',
-      reward: '-5m Soul Shield (stacks to 50m)',
+      reward: '-5m Soul Shield (55m)',
       bonusLabel: '-5m Soul Shield',
     },
     {
@@ -898,8 +977,8 @@
       tierLabel: 'GOLD',
       name: 'Eternal Flame of the Lantern',
       requirement: 'Harvest at least 1 soul for 30 consecutive UTC days.',
-      reward: '+1 hourly reap cap \u00B7 +0.2% rare chance \u00B7 Eternal Flame Badge',
-      bonusLabel: '+1 Cap \u00B7 +0.2% Rare',
+      reward: '+1 hourly reap cap \u00B7 Eternal Flame Badge',
+      bonusLabel: '+1 Cap \u00B7 Badge',
     },
     {
       id: 'fishing_of_the_wisping',
@@ -907,8 +986,8 @@
       tierLabel: 'GOLD',
       name: 'Fishing of the Wisping',
       requirement: 'Complete 10 wisp trials.',
-      reward: '+1 hourly reap cap \u00B7 Wisp Catcher Badge',
-      bonusLabel: '+1 Cap \u00B7 Badge',
+      reward: 'Wisp Catcher Badge',
+      bonusLabel: 'Wisp Catcher Badge',
     },
     {
       id: 'encore_deathsinger',
@@ -917,8 +996,8 @@
       secret: true,
       name: 'Encore of the Deathsinger',
       requirement: 'Hear the Deathsinger\u2019s final song twice in a single breath.',
-      reward: '+0.2% rare encounter chance \u00B7 Mythic Warden Badge',
-      bonusLabel: '+0.2% Rare \u00B7 Badge',
+      reward: '+0.1% rare encounter chance \u00B7 Mythic Warden Badge',
+      bonusLabel: '+0.1% Rare \u00B7 Badge',
     },
     {
       id: 'dark_sovereigns_chosen',
@@ -927,8 +1006,8 @@
       secret: true,
       name: 'Dark Sovereign\u2019s Chosen',
       requirement: 'Reap the Deathsinger\u2019s harvest thrice while the Iron Revenant reigns.',
-      reward: '+0.2% rare chance \u00B7 Mythic Warden Badge',
-      bonusLabel: '+0.2% Rare \u00B7 Badge',
+      reward: '+0.1% rare encounter chance \u00B7 Mythic Warden Badge',
+      bonusLabel: '+0.1% Rare \u00B7 Badge',
     },
     {
       id: 'harbinger_0333',
@@ -937,8 +1016,8 @@
       secret: true,
       name: 'Harbinger of 03:33',
       requirement: 'Survive Fiddlesticks\u2019s Crowstorm ambush during the Witching Hour (03:33\u201304:44 local time).',
-      reward: 'Fiddlesticks Compendium \u00B7 +1 hourly reap cap \u00B7 +0.1% rare chance \u00B7 03:33 Survivor & Mythic Warden Badges',
-      bonusLabel: '+1 Cap \u00B7 +0.1% Rare \u00B7 Badges',
+      reward: 'Fiddlesticks Compendium \u00B7 +0.1% rare encounter chance \u00B7 03:33 Survivor & Mythic Warden Badges',
+      bonusLabel: '+0.1% Rare \u00B7 Badges',
     },
   ];
 
@@ -1137,11 +1216,171 @@
     return null;
   };
 
+  ns.SHOP_MAX_EQUIPPED = 3;
+  ns.SHOP_COMING_SOON_SLOTS = 3;
+  ns.DEATHS_DANCE_PER_REAP = 0.001;
+
+  ns.SHOP_ITEMS = [
+    {
+      id: 'essence_reaver',
+      name: 'Essence Reaver',
+      cost: 25,
+      accent: '#38bdf8',
+      shortStat: '+1 Essence / 3 reaps',
+      description: 'Every 3rd valid harvest grants +1 bonus Mist Essence.',
+      icon: './img/items/essence-reaver.webp',
+    },
+    {
+      id: 'the_collector',
+      name: 'The Collector',
+      cost: 50,
+      accent: '#f59e0b',
+      shortStat: '+3 Essence on last 2 quota',
+      description: 'Your last 2 harvests of the hourly quota grant +3 Mist Essence each.',
+      icon: './img/items/the-collector.webp',
+    },
+    {
+      id: 'ludens_echo',
+      name: "Luden's Echo",
+      cost: 35,
+      accent: '#a78bfa',
+      shortStat: '40% Wisp +2 Essence',
+      description: 'Finished Wisp trials have a 40% chance to drop +2 Mist Essence.',
+      icon: './img/items/ludens-echo.jpg',
+    },
+    {
+      id: 'thornmail',
+      name: 'Thornmail',
+      cost: 50,
+      accent: '#ef4444',
+      shortStat: '+5 Essence / champion',
+      description: 'Any champion encounter (Kalista, Karthus, Viego, Kindred, or Fiddlesticks) grants +5 Mist Essence.',
+      icon: './img/items/thornmail.webp',
+    },
+    {
+      id: 'phantom_dancer',
+      name: 'Phantom Dancer',
+      cost: 30,
+      accent: '#2de2b3',
+      shortStat: '-20% Wisp respawn',
+      description: 'Wisp trials respawn 20% faster.',
+      icon: './img/items/phantom-dancer.webp',
+    },
+    {
+      id: 'infinity_edge',
+      name: 'Infinity Edge',
+      cost: 125,
+      accent: '#fbbf24',
+      shortStat: '5% Double Harvest (2x cap)',
+      description: 'Every valid harvest has a 5% chance to double souls and Mist Essence (capped at 2x with Twin Harvest).',
+      icon: './img/items/infinity-edge.webp',
+    },
+    {
+      id: 'rabadons_deathcap',
+      name: "Rabadon's Deathcap",
+      cost: 125,
+      accent: '#c084fc',
+      shortStat: '+2 Hourly Reap Limit',
+      description: 'Grants +2 permanent Hourly Reap Limit while equipped.',
+      icon: './img/items/rabadons-deathcap.webp',
+    },
+    {
+      id: 'deaths_dance',
+      name: "Death's Dance",
+      cost: 70,
+      accent: '#fb7185',
+      shortStat: '+0.1% rare / hourly reap',
+      description: 'Every reap in the current clock hour grants +0.1% rare encounter chance (resets on the hour).',
+      icon: './img/items/deaths-dance.webp',
+    },
+    {
+      id: 'seraphs_embrace',
+      name: "Seraph's Embrace",
+      cost: 85,
+      accent: '#60a5fa',
+      shortStat: '+1 Soul / 7 reaps',
+      description: 'Every 7 valid harvests grants +1 bonus soul.',
+      icon: './img/items/seraphs-embrace.webp',
+    },
+  ];
+
+  ns.getShopItemMeta = function getShopItemMeta(id) {
+    for (var i = 0; i < ns.SHOP_ITEMS.length; i++) {
+      if (ns.SHOP_ITEMS[i].id === id) return ns.SHOP_ITEMS[i];
+    }
+    return null;
+  };
+
+  ns.normalizeShopState = function normalizeShopState(raw) {
+    var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    var essence = Math.max(0, Math.floor(Number(src.essence) || 0));
+
+    var ownedSet = {};
+    var ownedItems = [];
+    if (Array.isArray(src.ownedItems)) {
+      for (var i = 0; i < src.ownedItems.length; i++) {
+        var oid = String(src.ownedItems[i] || '').trim();
+        if (ns.getShopItemMeta(oid) && !ownedSet[oid]) {
+          ownedSet[oid] = true;
+          ownedItems.push(oid);
+        }
+      }
+    }
+
+    var equippedSeen = {};
+    var equippedItems = [];
+    if (Array.isArray(src.equippedItems)) {
+      for (var j = 0; j < src.equippedItems.length; j++) {
+        if (equippedItems.length >= ns.SHOP_MAX_EQUIPPED) break;
+        var eid = String(src.equippedItems[j] || '').trim();
+        if (ownedSet[eid] && !equippedSeen[eid]) {
+          equippedSeen[eid] = true;
+          equippedItems.push(eid);
+        }
+      }
+    }
+
+    var st = src.itemState && typeof src.itemState === 'object' && !Array.isArray(src.itemState)
+      ? src.itemState
+      : {};
+    return {
+      essence: essence,
+      ownedItems: ownedItems,
+      equippedItems: equippedItems,
+      itemState: {
+        essenceReaverCount: Math.max(0, Math.floor(Number(st.essenceReaverCount) || 0)),
+        seraphsCount: Math.max(0, Math.floor(Number(st.seraphsCount) || 0)),
+        deathsDanceHourBucket: Math.max(0, Math.floor(Number(st.deathsDanceHourBucket) || 0)),
+        deathsDanceStacks: Math.max(0, Math.floor(Number(st.deathsDanceStacks) || 0)),
+        lastFiddleThornmailDay: typeof st.lastFiddleThornmailDay === 'string'
+          ? st.lastFiddleThornmailDay.slice(0, 16)
+          : '',
+      },
+    };
+  };
+
+  ns.hasEquippedItem = function hasEquippedItem(shop, itemId) {
+    if (!shop || !Array.isArray(shop.equippedItems)) return false;
+    return shop.equippedItems.indexOf(itemId) >= 0;
+  };
+
+  ns.getShopHourlyBonus = function getShopHourlyBonus(shop) {
+    return ns.hasEquippedItem(shop, 'rabadons_deathcap') ? 2 : 0;
+  };
+
+  ns.getDeathsDanceRareBonus = function getDeathsDanceRareBonus(shop, nowMs) {
+    if (!ns.hasEquippedItem(shop, 'deaths_dance')) return 0;
+    var bucket = Math.floor((typeof nowMs === 'number' ? nowMs : Date.now()) / HOUR_MS);
+    var st = shop && shop.itemState ? shop.itemState : {};
+    if (st.deathsDanceHourBucket !== bucket) return 0;
+    var stacks = Math.max(0, Math.floor(Number(st.deathsDanceStacks) || 0));
+    return Number((stacks * ns.DEATHS_DANCE_PER_REAP).toFixed(6));
+  };
+
   ns.computeAchievementBonuses = function computeAchievementBonuses(achievements, stats) {
     var map = achievements && typeof achievements === 'object' ? achievements : {};
     var st = stats && typeof stats === 'object' ? stats : {};
     var hasFirstSin = Boolean(map.first_sin_sealed);
-    var hasWhisper = Boolean(map.whisper_lantern);
     var hasIronRevenant = Boolean(map.iron_revenant);
     var hasOathsworn = Boolean(map.oathsworn_piercer);
     var hasChorus = Boolean(map.chorus_deathsinger);
@@ -1153,36 +1392,25 @@
     var hasEncore = Boolean(map.encore_deathsinger);
     var hasDarkSovereign = Boolean(map.dark_sovereigns_chosen);
     var hasHarbinger = Boolean(map.harbinger_0333 || (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked()));
-    var hasStreak7 = Boolean(map.streak_7_days);
     var hasStreak30 = Boolean(map.streak_30_days);
-    var hasChainApprentice = Boolean(map.chain_apprentice);
-    var hasWorldReaper = Boolean(map.world_reaper);
-    var hasWisping = Boolean(map.wisping);
-    var hasFishingOfTheWisping = Boolean(map.fishing_of_the_wisping);
 
+    // Passive cleanup (v2.4.0): Bronze and minor Silver bonuses removed so the
+    // 9-Item Shop drives buildcrafting. Mythic achievements grant +0.1% rare chance each.
     var rareChanceBonus = Number(
       (
-        (hasWhisper ? 0.001 : 0) +
-        (hasEncore ? 0.002 : 0) +
-        (hasDarkSovereign ? 0.002 : 0) +
-        (hasHarbinger ? 0.001 : 0) +
-        (hasStreak7 ? 0.001 : 0) +
-        (hasStreak30 ? 0.002 : 0) +
-        (hasWorldReaper ? 0.001 : 0) +
-        (hasWisping ? 0.001 : 0)
+        (hasEncore ? 0.001 : 0) +
+        (hasDarkSovereign ? 0.001 : 0) +
+        (hasHarbinger ? 0.001 : 0)
       ).toFixed(4)
     );
-    var shieldReductionMs =
-      (hasOathsworn ? 5 * 60 * 1000 : 0) + (hasTwiceBound ? 5 * 60 * 1000 : 0);
-    var hourlyLimitBonus =
-      (hasChorus ? 1 : 0) +
+    var shieldReductionMs = hasTwiceBound ? 5 * 60 * 1000 : 0;
+    var hourlyLimitBonus = Math.min(
+      3,
       (hasRelentless ? 1 : 0) +
-      (hasLambsDenial ? 2 : 0) +
-      (hasHarbinger ? 1 : 0) +
-      (hasStreak30 ? 1 : 0) +
-      (hasChainApprentice ? 1 : 0) +
-      (hasFishingOfTheWisping ? 1 : 0);
-    var viegoEchoBonus = hasSovereign ? 0.02 : 0;
+        (hasLambsDenial ? 1 : 0) +
+        (hasStreak30 ? 1 : 0)
+    );
+    var viegoEchoBonus = 0;
     var twinHarvestChance = hasTwin ? 0.01 : 0;
 
     return {

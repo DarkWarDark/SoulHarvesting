@@ -2,7 +2,7 @@
   'use strict';
 
   var VOICE_VOLUME = 0.35;
-  var VOICE_DELAY_SEC = 1.05;
+  var VOICE_DELAY_SEC = 0.68;
   var MORDE_LANTERN_COOLDOWN_CLICKS = 35;
   var VIEGO_VOICE_DECK_KEY = 'soul_harvester_viego_deck_v1';
 
@@ -167,48 +167,50 @@
     ],
     lanternCapture: [
       { kind: 'rattle', at: 0, count: 5 },
-      { kind: 'tone', type: 'triangle', f0: 1950, f1: 1280, dur: 0.08, gain: 0.12, at: 0.28 },
-      { kind: 'tone', type: 'sawtooth', f0: 210, f1: 385, dur: 0.34, gain: 0.09, at: 0.31 },
-      { kind: 'noise', at: 0.31, dur: 0.34, f0: 900, f1: 2400, q: 6.5, gain: 0.14 },
-      { kind: 'noise', at: 0.52, dur: 0.92, f0: 280, f1: 1850, q: 3.8, gain: 0.2 },
-      { kind: 'tone', type: 'triangle', f0: 360, f1: 92, dur: 0.85, gain: 0.15, at: 0.58 },
-      { kind: 'tone', type: 'sine', f0: 175, f1: 34, dur: 0.85, gain: 0.36, at: 1.60 },
-      { kind: 'noise', at: 1.60, dur: 0.35, f0: 2600, f1: 420, q: 2.5, gain: 0.22 },
-      { kind: 'chord', freqs: [329.63, 466.16, 659.25], types: ['sine', 'triangle'], bend: 0.985, dur: 1.25, gains: [0.075, 0.06, 0.055], at: 1.62, step: 0.035 },
+      { kind: 'tone', type: 'triangle', f0: 1950, f1: 1280, dur: 0.08, gain: 0.12, at: 0.20 },
+      { kind: 'tone', type: 'sawtooth', f0: 210, f1: 385, dur: 0.28, gain: 0.09, at: 0.24 },
+      { kind: 'noise', at: 0.24, dur: 0.28, f0: 900, f1: 2400, q: 6.5, gain: 0.14 },
+      { kind: 'noise', at: 0.34, dur: 0.62, f0: 280, f1: 1850, q: 3.8, gain: 0.2 },
+      { kind: 'tone', type: 'triangle', f0: 360, f1: 92, dur: 0.56, gain: 0.15, at: 0.38 },
+      { kind: 'tone', type: 'sine', f0: 175, f1: 34, dur: 0.62, gain: 0.36, at: 1.05 },
+      { kind: 'noise', at: 1.05, dur: 0.3, f0: 2600, f1: 420, q: 2.5, gain: 0.22 },
+      { kind: 'chord', freqs: [329.63, 466.16, 659.25], types: ['sine', 'triangle'], bend: 0.985, dur: 0.72, gains: [0.075, 0.06, 0.055], at: 1.08, step: 0.03 },
     ],
     shatter: [
-      { kind: 'noise', at: 0, dur: 0.24, f0: 1200, f1: 5800, q: 2.4, gain: 0.14 },
-      { kind: 'tone', type: 'triangle', f0: 1680, f1: 640, dur: 0.18, gain: 0.09, at: 0.12 },
-      { kind: 'noise', at: 0.28, dur: 0.3, f0: 4800, f1: 380, q: 2.0, gain: 0.28 },
-      { kind: 'tone', type: 'sawtooth', f0: 780, f1: 68, dur: 0.3, gain: 0.18, at: 0.28 },
-      { kind: 'noise', at: 0.42, dur: 0.36, f0: 5400, f1: 280, q: 1.8, gain: 0.3 },
-      { kind: 'tone', type: 'sawtooth', f0: 640, f1: 54, dur: 0.38, gain: 0.16, at: 0.42 },
-      { kind: 'tone', type: 'sine', f0: 150, f1: 30, dur: 0.72, gain: 0.36, at: 0.42 },
-      { kind: 'chord', freqs: [1975, 2489, 2960, 3520, 4186, 2217], types: ['sine'], bend: 0.84, dur: 0.32, gain: 0.065, at: 0.45, step: 0.038 },
-      { kind: 'noise', at: 0.46, dur: 0.65, f0: 1800, f1: 260, q: 1.4, gain: 0.22 },
+      { kind: 'noise', at: 0, dur: 0.18, f0: 1200, f1: 5800, q: 2.4, gain: 0.14 },
+      { kind: 'tone', type: 'triangle', f0: 1680, f1: 640, dur: 0.14, gain: 0.09, at: 0.08 },
+      { kind: 'noise', at: 0.20, dur: 0.24, f0: 4800, f1: 380, q: 2.0, gain: 0.28 },
+      { kind: 'tone', type: 'sawtooth', f0: 780, f1: 68, dur: 0.24, gain: 0.18, at: 0.20 },
+      { kind: 'noise', at: 0.34, dur: 0.3, f0: 5400, f1: 280, q: 1.8, gain: 0.3 },
+      { kind: 'tone', type: 'sawtooth', f0: 640, f1: 54, dur: 0.3, gain: 0.16, at: 0.34 },
+      { kind: 'tone', type: 'sine', f0: 150, f1: 30, dur: 0.62, gain: 0.36, at: 0.34 },
+      { kind: 'chord', freqs: [1975, 2489, 2960, 3520, 4186, 2217], types: ['sine'], bend: 0.84, dur: 0.28, gain: 0.065, at: 0.38, step: 0.03 },
+      { kind: 'noise', at: 0.38, dur: 0.56, f0: 1800, f1: 260, q: 1.4, gain: 0.22 },
     ],
     ironCurse: [
       { kind: 'rattle', at: 0, count: 2 },
-      { kind: 'tone', type: 'triangle', f0: 1680, f1: 920, dur: 0.14, gain: 0.12, at: 0.12 },
-      { kind: 'tone', type: 'sine', f0: 580, f1: 140, dur: 0.46, gain: 0.16, at: 0.22 },
-      { kind: 'tone', type: 'triangle', f0: 420, f1: 110, dur: 0.44, gain: 0.1, at: 0.24 },
-      { kind: 'tone', type: 'sine', f0: 140, f1: 28, dur: 0.85, gain: 0.38, at: 0.68 },
-      { kind: 'noise', at: 0.68, dur: 0.45, f0: 2400, f1: 180, q: 1.6, gain: 0.28 },
-      { kind: 'chord', freqs: [164.81, 233.08, 311.13], types: ['triangle', 'sawtooth'], bend: 0.94, dur: 0.75, gains: [0.1, 0.08, 0.06], at: 0.69, step: 0.015 },
-      { kind: 'tone', type: 'sine', f0: 110, f1: 34, dur: 0.65, gain: 0.32, at: 0.95 },
-      { kind: 'tone', type: 'sawtooth', f0: 82, f1: 55, dur: 0.7, gain: 0.1, at: 0.95 },
+      { kind: 'tone', type: 'triangle', f0: 1680, f1: 920, dur: 0.12, gain: 0.12, at: 0.08 },
+      { kind: 'tone', type: 'sine', f0: 580, f1: 140, dur: 0.34, gain: 0.16, at: 0.14 },
+      { kind: 'tone', type: 'triangle', f0: 420, f1: 110, dur: 0.32, gain: 0.1, at: 0.16 },
+      { kind: 'tone', type: 'sine', f0: 140, f1: 28, dur: 0.68, gain: 0.38, at: 0.50 },
+      { kind: 'noise', at: 0.50, dur: 0.38, f0: 2400, f1: 180, q: 1.6, gain: 0.28 },
+      { kind: 'chord', freqs: [164.81, 233.08, 311.13], types: ['triangle', 'sawtooth'], bend: 0.94, dur: 0.62, gains: [0.1, 0.08, 0.06], at: 0.52, step: 0.015 },
+      { kind: 'tone', type: 'sine', f0: 110, f1: 34, dur: 0.58, gain: 0.32, at: 0.74 },
+      { kind: 'tone', type: 'sawtooth', f0: 82, f1: 55, dur: 0.58, gain: 0.1, at: 0.74 },
     ],
     permaMute: [
-      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1046.5, dur: 0.08, gain: 0.09, at: 0.04 },
-      { kind: 'tone', type: 'sine', f0: 1318.5, f1: 1318.5, dur: 0.08, gain: 0.09, at: 0.14 },
-      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1046.5, dur: 0.08, gain: 0.09, at: 0.24 },
-      { kind: 'rattle', at: 0.34, count: 4 },
-      { kind: 'noise', at: 0.38, dur: 0.22, f0: 2200, f1: 680, q: 3.5, gain: 0.18 },
-      { kind: 'tone', type: 'sawtooth', f0: 980, f1: 110, dur: 0.26, gain: 0.16, at: 0.48 },
-      { kind: 'tone', type: 'sine', f0: 150, f1: 32, dur: 0.7, gain: 0.36, at: 0.70 },
-      { kind: 'noise', at: 0.70, dur: 0.28, f0: 1600, f1: 180, q: 4.5, gain: 0.22 },
-      { kind: 'tone', type: 'triangle', f0: 2200, f1: 1400, dur: 0.09, gain: 0.14, at: 0.72 },
-      { kind: 'tone', type: 'sine', f0: 98, f1: 49, dur: 0.85, gain: 0.18, at: 0.82 },
+      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1046.5, dur: 0.07, gain: 0.09, at: 0.04 },
+      { kind: 'tone', type: 'sine', f0: 1318.5, f1: 1318.5, dur: 0.07, gain: 0.09, at: 0.12 },
+      { kind: 'tone', type: 'sine', f0: 1046.5, f1: 1046.5, dur: 0.07, gain: 0.09, at: 0.20 },
+      { kind: 'tone', type: 'sine', f0: 1318.5, f1: 1318.5, dur: 0.07, gain: 0.09, at: 0.28 },
+      { kind: 'tone', type: 'sine', f0: 1174.66, f1: 1174.66, dur: 0.07, gain: 0.085, at: 0.35 },
+      { kind: 'rattle', at: 0.40, count: 4 },
+      { kind: 'noise', at: 0.44, dur: 0.2, f0: 2200, f1: 680, q: 3.5, gain: 0.18 },
+      { kind: 'tone', type: 'sawtooth', f0: 980, f1: 110, dur: 0.22, gain: 0.16, at: 0.50 },
+      { kind: 'tone', type: 'sine', f0: 150, f1: 32, dur: 0.56, gain: 0.36, at: 0.60 },
+      { kind: 'noise', at: 0.60, dur: 0.24, f0: 1600, f1: 180, q: 4.5, gain: 0.22 },
+      { kind: 'tone', type: 'triangle', f0: 2200, f1: 1400, dur: 0.09, gain: 0.14, at: 0.62 },
+      { kind: 'tone', type: 'sine', f0: 98, f1: 49, dur: 0.68, gain: 0.18, at: 0.68 },
     ],
     kalistaFatesCall: [
       { kind: 'tone', type: 'sawtooth', f0: 1480, f1: 420, dur: 0.24, gain: 0.08, at: 0 },
@@ -279,6 +281,23 @@
       { kind: 'noise', at: 0, dur: 0.55, f0: 2100, f1: 260, q: 1.7, gain: 0.13 },
       { kind: 'tone', type: 'triangle', f0: 260, f1: 72, dur: 0.65, gain: 0.11, at: 0.04 },
     ],
+    karthusSkip: [
+      { kind: 'tone', type: 'sine', f0: 130.81, f1: 41.2, dur: 0.95, gain: 0.2, at: 0 },
+      { kind: 'tone', type: 'sawtooth', f0: 261.63, f1: 65.41, dur: 0.56, gain: 0.085, at: 0 },
+      { kind: 'chord', freqs: [523.25, 622.25, 783.99, 1046.5], types: ['triangle', 'sine'], bend: 0.96, dur: 1.05, gains: [0.065, 0.065, 0.045, 0.045], at: 0.02, step: 0.03 },
+    ],
+    kalistaSkip: [
+      { kind: 'tone', type: 'sawtooth', f0: 1480, f1: 420, dur: 0.2, gain: 0.085, at: 0 },
+      { kind: 'tone', type: 'triangle', f0: 2240, f1: 1120, dur: 0.26, gain: 0.095, at: 0.01 },
+      { kind: 'tone', type: 'sine', f0: 146.83, f1: 73.42, dur: 0.72, gain: 0.15, at: 0.08 },
+      { kind: 'chord', freqs: [587.33, 739.99, 880, 1174.66], types: ['sine', 'triangle'], bend: 0.992, dur: 1.0, gains: [0.07, 0.07, 0.048, 0.048], at: 0.09, step: 0.035 },
+    ],
+    viegoSkip: [
+      { kind: 'tone', type: 'sine', f0: 128, f1: 28, dur: 1.15, gain: 0.3, at: 0 },
+      { kind: 'tone', type: 'sawtooth', f0: 196, f1: 44, dur: 0.62, gain: 0.12, at: 0 },
+      { kind: 'noise', at: 0, dur: 0.72, f0: 4200, f1: 200, q: 1.25, gain: 0.22 },
+      { kind: 'chord', freqs: [220, 261.63, 329.63, 440, 523.25], types: ['sine', 'triangle'], bend: 0.99, dur: 1.25, gains: [0.07, 0.07, 0.042, 0.042, 0.042], at: 0.04, step: 0.04 },
+    ],
   };
 
   function SoulAudioEngine() {
@@ -294,6 +313,11 @@
     this.activeVoiceNode = null;
     this.activeVoiceGain = null;
     this.activeVoiceEl = null;
+    this.activeVoiceSpeaker = null;
+    this.activeVoiceStartAt = 0;
+    this.pendingVoiceOpts = null;
+    this.activeSequenceNodes = [];
+    this.activeSfxEls = [];
     this.voiceTimerId = null;
     this.kindredVoiceTimerId = null;
     this.voicePlayToken = 0;
@@ -385,6 +409,9 @@
 
   SoulAudioEngine.prototype.stopVoiceLine = function () {
     this.voicePlayToken += 1;
+    this.activeVoiceSpeaker = null;
+    this.activeVoiceStartAt = 0;
+    this.pendingVoiceOpts = null;
     if (this.voiceTimerId) {
       clearTimeout(this.voiceTimerId);
       this.voiceTimerId = null;
@@ -409,6 +436,9 @@
 
   SoulAudioEngine.prototype.fadeOutVoiceLine = function (fadeSec) {
     var dur = Math.max(0.05, Number(fadeSec) || 0.22);
+    this.activeVoiceSpeaker = null;
+    this.activeVoiceStartAt = 0;
+    this.pendingVoiceOpts = null;
     if (this.voiceTimerId) {
       clearTimeout(this.voiceTimerId);
       this.voiceTimerId = null;
@@ -451,12 +481,94 @@
     }
   };
 
-  SoulAudioEngine.prototype.isVoicePlaying = function () {
+  SoulAudioEngine.prototype.trackSequenceNode = function (node) {
+    if (!node) return;
+    var list = this.activeSequenceNodes || (this.activeSequenceNodes = []);
+    list.push(node);
+    var prevOnEnded = node.onended;
+    node.onended = function (ev) {
+      var idx = list.indexOf(node);
+      if (idx !== -1) list.splice(idx, 1);
+      if (typeof prevOnEnded === 'function') prevOnEnded.call(node, ev);
+    };
+  };
+
+  SoulAudioEngine.prototype.stopSequenceSfxOnly = function () {
+    if (this.kindredVoiceTimerId) {
+      clearTimeout(this.kindredVoiceTimerId);
+      this.kindredVoiceTimerId = null;
+    }
+    var nodes = this.activeSequenceNodes || [];
+    this.activeSequenceNodes = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      try { if (typeof n.stop === 'function') n.stop(); } catch (_err) {}
+      try { if (typeof n.disconnect === 'function') n.disconnect(); } catch (_err) {}
+    }
+    var els = this.activeSfxEls || [];
+    this.activeSfxEls = [];
+    for (var j = 0; j < els.length; j++) {
+      var el = els[j];
+      try {
+        el.pause();
+        el.currentTime = 0;
+      } catch (_err) {}
+    }
+    if (this.fiddleMusicFadeId) {
+      clearInterval(this.fiddleMusicFadeId);
+      this.fiddleMusicFadeId = null;
+    }
+    this.fiddleMusicFadeLevel = 0;
+    if (this.fiddleMusicEl) {
+      try {
+        this.fiddleMusicEl.pause();
+        this.fiddleMusicEl.currentTime = 0;
+        this.fiddleMusicEl.volume = 0;
+      } catch (_err) {}
+    }
+  };
+
+  SoulAudioEngine.prototype.stopAllSequenceAudio = function () {
+    this.stopVoiceLine();
+    this.stopSequenceSfxOnly();
+  };
+
+  SoulAudioEngine.prototype.isVoiceActivelyPlaying = function () {
+    var nodePlaying = Boolean(
+      this.activeVoiceNode && (!this.ctx || this.ctx.currentTime >= (this.activeVoiceStartAt || 0))
+    );
     return Boolean(
-      this.voiceTimerId ||
-        this.activeVoiceNode ||
+      nodePlaying ||
         (this.activeVoiceEl && !this.activeVoiceEl.paused && !this.activeVoiceEl.ended)
     );
+  };
+
+  SoulAudioEngine.prototype.flushPendingVoice = function (expectedSpeaker) {
+    if (!this.pendingVoiceOpts) return false;
+    if (expectedSpeaker && this.pendingVoiceOpts.speaker !== expectedSpeaker) return false;
+    var hasTimer = Boolean(this.voiceTimerId);
+    var hasFutureNode = Boolean(
+      this.activeVoiceNode && this.ctx && this.ctx.currentTime < (this.activeVoiceStartAt || 0)
+    );
+    if (!hasTimer && !hasFutureNode) return false;
+    var opts = this.pendingVoiceOpts;
+    if (this.voiceTimerId) {
+      clearTimeout(this.voiceTimerId);
+      this.voiceTimerId = null;
+    }
+    if (hasFutureNode && this.activeVoiceNode) {
+      try { this.activeVoiceNode.stop(); } catch (_err) {}
+      this.activeVoiceNode = null;
+      this.activeVoiceGain = null;
+      this.activeVoiceStartAt = 0;
+    }
+    this.pendingVoiceOpts = null;
+    this.playAudioAsset(opts);
+    return true;
+  };
+
+  SoulAudioEngine.prototype.isVoicePlaying = function () {
+    return Boolean(this.voiceTimerId || this.isVoiceActivelyPlaying());
   };
 
   SoulAudioEngine.prototype.pickViegoVoice = function () {
@@ -486,6 +598,7 @@
 
     var self = this;
     var isVoice = Boolean(opts.isVoice);
+    var speaker = isVoice ? (opts.speaker || null) : null;
     var gainScale = typeof opts.gain === 'number' ? opts.gain : VOICE_VOLUME;
     var delay = typeof opts.delaySec === 'number' ? opts.delaySec : 0;
     var offsetSec = typeof opts.offsetSec === 'number' && opts.offsetSec > 0 ? opts.offsetSec : 0;
@@ -494,8 +607,14 @@
 
     var token = this.voicePlayToken;
     if (isVoice) {
+      // Never overlap Thresh with himself; any other champion overrides Thresh cleanly
+      if (speaker === 'thresh' && this.activeVoiceSpeaker === 'thresh' && this.isVoiceActivelyPlaying()) {
+        return;
+      }
       this.stopVoiceLine();
       token = this.voicePlayToken;
+      this.activeVoiceSpeaker = speaker;
+      this.pendingVoiceOpts = delay > 0 ? Object.assign({}, opts, { delaySec: 0.03 }) : null;
     }
 
     var isCancelled = function () {
@@ -514,10 +633,21 @@
           }
           el.volume = Math.max(0, Math.min(1, gainScale * self.volume));
           if (isVoice) {
+            self.pendingVoiceOpts = null;
             self.activeVoiceEl = el;
+            self.activeVoiceSpeaker = speaker;
             el.onended = function () {
-              if (self.activeVoiceEl === el) self.activeVoiceEl = null;
+              if (self.activeVoiceEl === el) {
+                self.activeVoiceEl = null;
+                self.activeVoiceSpeaker = null;
+              }
               if (onEnded && !isCancelled()) onEnded();
+            };
+          } else {
+            if (self.activeSfxEls.indexOf(el) === -1) self.activeSfxEls.push(el);
+            el.onended = function () {
+              var sIdx = self.activeSfxEls.indexOf(el);
+              if (sIdx !== -1) self.activeSfxEls.splice(sIdx, 1);
             };
           }
           var startElPlay = function () {
@@ -570,17 +700,24 @@
       source.connect(gainNode);
       gainNode.connect(self.getMasterOutput(ctx));
       if (isVoice) {
+        self.activeVoiceStartAt = startAt;
+        if (startDelay <= 0.05) self.pendingVoiceOpts = null;
         source.onended = function () {
           if (self.activeVoiceNode === source) {
             self.activeVoiceNode = null;
             self.activeVoiceGain = null;
+            self.activeVoiceSpeaker = null;
+            self.activeVoiceStartAt = 0;
+            self.pendingVoiceOpts = null;
           }
           if (onEnded && !isCancelled()) onEnded();
         };
         self.activeVoiceNode = source;
         self.activeVoiceGain = gainNode;
+        self.activeVoiceSpeaker = speaker;
       }
       var safeOffset = offsetSec > 0 ? Math.min(offsetSec, Math.max(0, buffer.duration - 0.1)) : 0;
+      if (!isVoice) self.trackSequenceNode(source);
       source.start(startAt, safeOffset);
     };
 
@@ -688,10 +825,11 @@
     }
   };
 
-  SoulAudioEngine.prototype.playVoiceClip = function (src, delaySec, fallbackFn, onEnded) {
+  SoulAudioEngine.prototype.playVoiceClip = function (src, delaySec, fallbackFn, onEnded, speaker) {
     this.playAudioAsset({
       src: src,
       isVoice: true,
+      speaker: speaker || null,
       gain: VOICE_VOLUME,
       delaySec: delaySec !== undefined ? delaySec : VOICE_DELAY_SEC,
       fallbackFn: fallbackFn,
@@ -737,6 +875,7 @@
     amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(amp);
     amp.connect(this.getMasterOutput(ctx));
+    if (!opts.untracked) this.trackSequenceNode(osc);
     osc.start(now);
     osc.stop(now + duration + 0.03);
   };
@@ -760,6 +899,7 @@
     noise.connect(filter);
     filter.connect(amp);
     amp.connect(this.getMasterOutput(ctx));
+    this.trackSequenceNode(noise);
     noise.start(now);
     noise.stop(now + duration + 0.04);
   };
@@ -812,24 +952,80 @@
   SoulAudioEngine.prototype.playSelfReapBlock = function () { this.playRecipe('selfReapBlock'); };
   SoulAudioEngine.prototype.playKalistaBlock = function () { this.playRecipe('kalistaBlock'); };
   SoulAudioEngine.prototype.playCalmExhale = function () { this.playRecipe('calmExhale'); };
+  SoulAudioEngine.prototype.playStandardSkipAudio = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.stopSequenceSfxOnly();
+    this.playCalmExhale();
+    // Keep Thresh's (or Viego's) active voiceline playing; fire immediately if still queued
+    if (!this.isVoiceActivelyPlaying() && this.pendingVoiceOpts) {
+      var sp = this.pendingVoiceOpts.speaker;
+      if (sp === 'thresh' || sp === 'viego' || sp === 'mordekaiser') {
+        this.flushPendingVoice(sp);
+      }
+    }
+  };
+  SoulAudioEngine.prototype.playChampionSkipSting = function (championId, opts) {
+    if (this.muted || this.volume <= 0) return;
+    var o = opts || {};
+    var id = String(championId || '').trim().toLowerCase();
+    this.stopSequenceSfxOnly();
+
+    if (id === 'karthus') {
+      this.playRecipe('karthusSkip');
+    } else if (id === 'kalista') {
+      this.playRecipe('kalistaSkip');
+    } else if (id === 'viego') {
+      this.playRecipe('viegoSkip');
+    } else if (id === 'kindred') {
+      this.playRecipe('kindredRespite');
+    } else if (id === 'mordekaiser') {
+      this.playRealmOfDeath();
+    } else if (id === 'fiddlesticks') {
+      this.playRecipe('fiddleBanish');
+      this.playCrowCaw({ startOffset: 0.03, pitch: 560, duration: 0.24, gain: 0.11 });
+    } else {
+      this.playCalmExhale();
+      return;
+    }
+
+    // Ensure the encountered champion's voiceline is heard (and overrides Thresh if Thresh was talking)
+    if (this.activeVoiceSpeaker === id && this.isVoiceActivelyPlaying()) return;
+    if (this.flushPendingVoice(id)) return;
+
+    var src = null;
+    if (id === 'karthus') {
+      src = this.decks.karthus.next(null);
+    } else if (id === 'kalista') {
+      src = this.decks.kalista.next(null);
+    } else if (id === 'viego') {
+      src = VIEGO_ENCOUNTER_VOICE;
+    } else if (id === 'kindred') {
+      src = (o.interrupted && KINDRED_CHAMPION_VOICES[o.interrupted]) || this.decks.kindred.next(null);
+    } else if (id === 'mordekaiser') {
+      src = this.decks.mordekaiser.next(null);
+    } else if (id === 'fiddlesticks') {
+      src = this.pickFiddleVoice(this.lastFiddleVoiceSrc);
+    }
+    if (src) this.playVoiceClip(src, 0.04, null, null, id);
+  };
   SoulAudioEngine.prototype.playWispCatch = function () { this.playRecipe('wispCatch'); };
   SoulAudioEngine.prototype.playWispComplete = function () { this.playRecipe('wispComplete'); };
 
   SoulAudioEngine.prototype.playKalistaFatesCall = function () {
     this.playRecipe('kalistaFatesCall');
     var src = this.decks.kalista.next(null);
-    if (src) this.playVoiceClip(src, 0.28);
+    if (src) this.playVoiceClip(src, 0.28, null, null, 'kalista');
   };
 
   SoulAudioEngine.prototype.playKarthusRequiem = function () {
     this.playRecipe('karthusRequiem');
     var src = this.decks.karthus.next(null);
-    if (src) this.playVoiceClip(src, 0.24);
+    if (src) this.playVoiceClip(src, 0.24, null, null, 'karthus');
   };
 
   SoulAudioEngine.prototype.playViegoDomination = function () {
     this.playRecipe('viegoDomination');
-    this.playVoiceClip(VIEGO_ENCOUNTER_VOICE, 1.96);
+    this.playVoiceClip(VIEGO_ENCOUNTER_VOICE, 1.96, null, null, 'viego');
   };
 
   SoulAudioEngine.prototype.playViegoEchoChime = function (startOffset) {
@@ -853,7 +1049,7 @@
     if (this.muted || this.volume <= 0 || this.isVoicePlaying()) return false;
     var src = this.pickViegoVoice();
     if (!src) return false;
-    this.playVoiceClip(src, 0.05);
+    this.playVoiceClip(src, 0.05, null, null, 'viego');
     return true;
   };
 
@@ -875,7 +1071,7 @@
     if (src) {
       this.kindredVoiceTimerId = setTimeout(function () {
         self.kindredVoiceTimerId = null;
-        if (!self.muted && self.volume > 0) self.playVoiceClip(src, 0);
+        if (!self.muted && self.volume > 0) self.playVoiceClip(src, 0, null, null, 'kindred');
       }, 360);
     }
   };
@@ -883,12 +1079,12 @@
   SoulAudioEngine.prototype.playKindredGazeArrival = function () {
     if (this.muted || this.volume <= 0) return;
     var src = this.decks.kindredGaze.next(null);
-    if (src) this.playVoiceClip(src, 0.35);
+    if (src) this.playVoiceClip(src, 0.35, null, null, 'kindred');
   };
 
   SoulAudioEngine.prototype.playKindredGazeLantern = function () {
     if (!this.muted && this.volume > 0) {
-      this.playVoiceClip(KINDRED_GAZE_LANTERN_VOICE.src, 0.08);
+      this.playVoiceClip(KINDRED_GAZE_LANTERN_VOICE.src, 0.08, null, null, 'kindred');
     }
     return KINDRED_GAZE_LANTERN_VOICE.quote;
   };
@@ -913,7 +1109,7 @@
       return null;
     }
     this.mordeLanternCooldown = MORDE_LANTERN_COOLDOWN_CLICKS;
-    if (!this.muted) this.playVoiceClip(MORDE_LANTERN_VOICE.src, 0.08);
+    if (!this.muted) this.playVoiceClip(MORDE_LANTERN_VOICE.src, 0.08, null, null, 'mordekaiser');
     return MORDE_LANTERN_VOICE.quote;
   };
 
@@ -925,7 +1121,7 @@
     var list = pool.length ? pool : LANTERN_POKE_VOICES;
     var entry = list[Math.floor(Math.random() * list.length)];
     this.lastLanternPokeSrc = entry.src;
-    if (!this.muted) this.playVoiceClip(entry.src, 0.12);
+    if (!this.muted) this.playVoiceClip(entry.src, 0.12, null, null, 'thresh');
     return entry.quote;
   };
 
@@ -987,6 +1183,7 @@
       raspFilter.connect(raspAmp);
       raspAmp.connect(master);
       raspAmp.connect(delay);
+      this.trackSequenceNode(noise);
       noise.start(t0);
       noise.stop(t0 + b.dur + 0.03);
 
@@ -1013,6 +1210,8 @@
       formant.connect(voiceAmp);
       voiceAmp.connect(master);
       voiceAmp.connect(delay);
+      this.trackSequenceNode(oscA);
+      this.trackSequenceNode(oscB);
       oscA.start(t0);
       oscB.start(t0);
       oscA.stop(t0 + b.dur + 0.03);
@@ -1043,12 +1242,12 @@
       if (level >= 9) {
         var mordeHigh = MORDE_HIGH_TILT_VOICES[Math.random() < 0.5 ? 0 : 1] || MORDE_HIGH_TILT_VOICES[0];
         this.lastHighTiltQuote = mordeHigh.quote;
-        this.playVoiceClip(mordeHigh.src, VOICE_DELAY_SEC);
+        this.playVoiceClip(mordeHigh.src, VOICE_DELAY_SEC, null, null, 'mordekaiser');
         return;
       }
       this.lastHighTiltQuote = null;
       if (Math.random() < TILT_TRIGGER_CHANCES[level]) {
-        this.playVoiceClip(this.decks.mordekaiser.next(null), VOICE_DELAY_SEC);
+        this.playVoiceClip(this.decks.mordekaiser.next(null), VOICE_DELAY_SEC, null, null, 'mordekaiser');
       }
       return;
     }
@@ -1058,11 +1257,11 @@
       var picked = ns.utils.pickWeighted(HIGH_TILT_VOICES);
       this.playVoiceClip(picked ? picked.src : HIGH_TILT_VOICES[0].src, VOICE_DELAY_SEC, function () {
         self.playThreshLaugh(0);
-      });
+      }, null, 'thresh');
       return;
     }
     if (Math.random() < TILT_TRIGGER_CHANCES[level]) {
-      this.playVoiceClip(this.decks.thresh.next(null), VOICE_DELAY_SEC);
+      this.playVoiceClip(this.decks.thresh.next(null), VOICE_DELAY_SEC, null, null, 'thresh');
     }
   };
 
@@ -1085,7 +1284,7 @@
     if (options.viegoDouble) this.playViegoEchoChime(0.75);
     if (options.viegoActive) {
       var viegoVoice = this.pickViegoVoice();
-      if (viegoVoice) this.playVoiceClip(viegoVoice, VOICE_DELAY_SEC);
+      if (viegoVoice) this.playVoiceClip(viegoVoice, VOICE_DELAY_SEC, null, null, 'viego');
       return;
     }
     this.triggerTiltVoice(tiltLevel, ritualId);
@@ -1189,6 +1388,10 @@
     nEnv.connect(master);
 
     env.connect(master);
+    this.trackSequenceNode(oscA);
+    this.trackSequenceNode(oscB);
+    this.trackSequenceNode(lfo);
+    this.trackSequenceNode(noise);
     oscA.start(t0);
     oscB.start(t0);
     lfo.start(t0);
@@ -1232,7 +1435,7 @@
     if (this.muted || this.volume <= 0) return null;
     this.playCrowMurderChorus();
     var src = this.pickFiddleVoice(null);
-    if (src) this.playVoiceClip(src, 0.95, null, onEnded);
+    if (src) this.playVoiceClip(src, 0.95, null, onEnded, 'fiddlesticks');
     return src;
   };
 
@@ -1243,14 +1446,14 @@
     this.playCrowCaw({ startOffset: 0.05, pitch: 580, duration: 0.26, gain: 0.11 });
     this.playCrowCaw({ startOffset: 0.28, pitch: 480, duration: 0.3, gain: 0.09 });
     var src = this.pickFiddleVoice(excludeSrc || this.lastFiddleVoiceSrc);
-    if (src) this.playVoiceClip(src, 0.14);
+    if (src) this.playVoiceClip(src, 0.14, null, null, 'fiddlesticks');
     return src;
   };
 
   SoulAudioEngine.prototype.playFiddlesticksSpeak = function (onEnded) {
     if (this.muted || this.volume <= 0) return null;
     var src = this.pickFiddleVoice(this.lastFiddleVoiceSrc);
-    if (src) this.playVoiceClip(src, 0.1, null, onEnded);
+    if (src) this.playVoiceClip(src, 0.1, null, onEnded, 'fiddlesticks');
     return src;
   };
 
@@ -1346,6 +1549,23 @@
         } catch (_err) {}
       }
     }, 45);
+  };
+
+  SoulAudioEngine.prototype.playShopPurchase = function () {
+    if (this.muted) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, { type: 'triangle', freqStart: 587.33, freqEnd: 880, duration: 0.16, gain: 0.16, startOffset: 0, untracked: true });
+    this.playTone(ctx, { type: 'sine', freqStart: 1174.66, freqEnd: 1318.51, duration: 0.22, gain: 0.14, startOffset: 0.06, untracked: true });
+    this.playTone(ctx, { type: 'sine', freqStart: 1567.98, freqEnd: 1760, duration: 0.28, gain: 0.12, startOffset: 0.12, untracked: true });
+  };
+
+  SoulAudioEngine.prototype.playShopSell = function () {
+    if (this.muted) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, { type: 'triangle', freqStart: 783.99, freqEnd: 523.25, duration: 0.18, gain: 0.13, startOffset: 0, untracked: true });
+    this.playTone(ctx, { type: 'sine', freqStart: 587.33, freqEnd: 440, duration: 0.22, gain: 0.11, startOffset: 0.08, untracked: true });
   };
 
   ns.audio = new SoulAudioEngine();

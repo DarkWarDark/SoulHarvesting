@@ -16,6 +16,7 @@ import {
     isRiotApiConfigured,
     isTrustedBotRequest,
     computeAchievementBonuses,
+    normalizeShopState,
 } from './_shared.js';
 
 export { constantTimeEqual, isRiotApiConfigured };
@@ -114,6 +115,7 @@ export function toPublicUser(user) {
         achievements,
         stats,
         bonuses: computeAchievementBonuses(achievements, stats),
+        shop: normalizeShopState(user.shop),
     };
 }
 

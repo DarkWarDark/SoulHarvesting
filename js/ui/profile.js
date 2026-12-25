@@ -87,7 +87,13 @@
       discordAvatar: raw.discordAvatar || null,
       achievements: achievements,
       stats: raw.stats && typeof raw.stats === 'object' ? Object.assign({}, raw.stats) : {},
+      discoveredChampions: Array.isArray(raw.discoveredChampions)
+        ? raw.discoveredChampions.slice()
+        : raw.discoveredChampions && typeof raw.discoveredChampions === 'object'
+          ? Object.assign({}, raw.discoveredChampions)
+          : {},
       bonuses: bonuses,
+      shop: ns.normalizeShopState ? ns.normalizeShopState(raw.shop) : raw.shop || null,
       key: raw.boundKey || null,
       riotId: raw.boundRiotId || null,
       region: raw.boundRegion || null,
@@ -163,6 +169,13 @@
 
         var revokeBtn = e.target.closest ? e.target.closest('#profile-revoke-sessions-btn') : null;
         if (revokeBtn) { self.revokeAllSessions(revokeBtn); return; }
+
+        var tributeBtn = e.target.closest ? e.target.closest('#profile-tribute-btn') : null;
+        if (tributeBtn) {
+          self.close();
+          if (typeof ns.openTributeModal === 'function') ns.openTributeModal();
+          return;
+        }
 
         var riotConfirmBtn = e.target.closest ? e.target.closest('#riot-verify-confirm-btn') : null;
         if (riotConfirmBtn) { self.confirmRiotBind(); return; }
@@ -242,6 +255,16 @@
   };
 
   ProfileController.prototype.getProfile = function () { return this.profile; };
+  ProfileController.prototype.isSignedIn = function () { return Boolean(this.profile); };
+  ProfileController.prototype.isRemoteSession = function () {
+    return Boolean(
+      this.profile &&
+      this.authScope === 'global' &&
+      ns.utils &&
+      typeof ns.utils.canUseRemoteHttp === 'function' &&
+      ns.utils.canUseRemoteHttp()
+    );
+  };
   ProfileController.prototype.getTotalHarvestedSouls = function () {
     if (!this.profile) return null;
     var historySouls = countHarvestedSouls(this.history && this.history.outgoing);
@@ -267,6 +290,9 @@
 
   ProfileController.prototype.isCompendiumChampionUnlocked = function (ch) {
     if (!ch) return false;
+    if (ns.isChampionDiscovered && ns.isChampionDiscovered(ch.id, this.profile)) {
+      return true;
+    }
     if (ch.id === 'fiddlesticks' && ns.isFiddlesticksLocalUnlocked && ns.isFiddlesticksLocalUnlocked()) {
       return true;
     }
@@ -903,7 +929,9 @@
           '    <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Unlocked' : 'Locked') + '</span>' +
           '  </div>' +
           '  <p class="achievement-req">' + ns.escapeHtml(displayReq) + progressNote + '</p>' +
-          '  <div class="achievement-reward"><strong>Reward:</strong> ' + ns.escapeHtml(displayReward) + '</div>' +
+          (displayReward
+            ? '  <div class="achievement-reward"><strong>Reward:</strong> ' + ns.escapeHtml(displayReward) + '</div>'
+            : '') +
           '</div>'
         );
       }).join('');
@@ -959,6 +987,14 @@
         '      <span class="riot-bind-note">Invalidates every other browser session while keeping this device signed in.</span>' +
         '    </div>' +
         '    <button type="button" id="profile-revoke-sessions-btn" class="mini-btn">Revoke Others</button>' +
+        '  </div>' +
+        '  <div class="riot-bind-card security-revoke-card">' +
+        '    <div class="riot-bind-info">' +
+        '      <span class="riot-bind-eyebrow">SUPPORT THE SANCTUM</span>' +
+        '      <strong>Feed the Lantern</strong>' +
+        '      <span class="riot-bind-note">Optional Ko-fi tip to help cover hosting, rituals, and future updates.</span>' +
+        '    </div>' +
+        '    <button type="button" id="profile-tribute-btn" class="mini-btn">Feed the Lantern</button>' +
         '  </div>' +
         '</div>'
       );
@@ -1169,9 +1205,17 @@
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'alerts' ? ' active' : '') + '" data-tab="alerts" aria-selected="' + (this.activeTab === 'alerts') + '"><span>Alerts</span><span class="tab-count">' + incomingCount + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'outgoing' ? ' active' : '') + '" data-tab="outgoing" aria-selected="' + (this.activeTab === 'outgoing') + '"><span>Harvests</span><span class="tab-count">' + totalHarvestedSouls + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'achievements' ? ' active' : '') + '" data-tab="achievements" aria-selected="' + (this.activeTab === 'achievements') + '"><span>Achievements</span><span class="tab-count">' + unlockedCount + '/' + totalAch + '</span></button>' +
-      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'security' ? ' active' : '') + '" data-tab="security" aria-selected="' + (this.activeTab === 'security') + '"><span>Security</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'security' ? ' active' : '') + '" data-tab="security" aria-selected="' + (this.activeTab === 'security') + '"><span>Options</span></button>' +
       '</div>' +
       '<div class="profile-tab-panel">' + this.renderTabContent() + '</div>';
+  };
+
+  ProfileController.prototype.setShopState = function (shopState) {
+    if (!this.profile) return;
+    this.profile.shop = ns.normalizeShopState ? ns.normalizeShopState(shopState) : shopState;
+    if (ns.utils && ns.utils.storage && typeof ns.utils.storage.setJson === 'function') {
+      ns.utils.storage.setJson(SESSION_STORAGE_KEY, this.profile);
+    }
   };
 
   ProfileController.prototype.renderCompendiumModal = function () {

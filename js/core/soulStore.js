@@ -75,6 +75,10 @@
     if (src.bundled) target.bundled = true;
     if (src.wispEmpoweredConsumed) target.wispEmpoweredConsumed = true;
     if (typeof src.wispEmpowered === 'boolean') target.wispEmpowered = src.wispEmpowered;
+    if (src.shop && typeof src.shop === 'object') target.shop = Object.assign({}, src.shop);
+    if (typeof src.essenceGained === 'number' && src.essenceGained >= 0) target.essenceGained = src.essenceGained;
+    if (Array.isArray(src.itemProcs)) target.itemProcs = src.itemProcs.slice();
+    if (src.infinityEdgeCrit) target.infinityEdgeCrit = true;
     if (src.daily && typeof src.daily === 'object') target.daily = Object.assign({}, src.daily);
     if (src.leaderboard && typeof src.leaderboard === 'object') target.leaderboard = Object.assign({}, src.leaderboard);
     if (src.feed && typeof src.feed === 'object') target.feed = Object.assign({}, src.feed);

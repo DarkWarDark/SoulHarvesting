@@ -161,6 +161,7 @@
     this.isLocalDev = isLocalDevHost();
     this.baseHourlyLimit = this.isLocalDev ? 1000 : Math.max(1, Number(this.config.hourlyReapLimit) || 14);
     this.hourlyLimit = this.baseHourlyLimit;
+    this.shopHourlyBonus = 0;
     this.bonuses = { rareChanceBonus: 0, shieldReductionMs: 0, hourlyLimitBonus: 0, viegoEchoBonus: 0, twinHarvestChance: 0 };
     this.store = store || new ns.SoulStoreService();
     this.reapLimiter = this.isLocalDev
@@ -222,7 +223,12 @@
       twinHarvestChance: Number(b.twinHarvestChance) || 0,
     };
     this.cooldownMs = Math.max(5 * 60 * 1000, this.baseCooldownMs - this.bonuses.shieldReductionMs);
-    this.hourlyLimit = this.baseHourlyLimit + this.bonuses.hourlyLimitBonus;
+    this.hourlyLimit = this.baseHourlyLimit + this.bonuses.hourlyLimitBonus + (this.shopHourlyBonus || 0);
+  };
+
+  SoulShieldRegistry.prototype.setShopHourlyBonus = function (bonus) {
+    this.shopHourlyBonus = Math.max(0, Math.floor(Number(bonus) || 0));
+    this.hourlyLimit = this.baseHourlyLimit + this.bonuses.hourlyLimitBonus + this.shopHourlyBonus;
   };
 
   SoulShieldRegistry.prototype.syncHourlyQuotaFromServer = function (used, resetAt, serverLimit) {
@@ -463,7 +469,11 @@
                   (typeof document !== 'undefined' && document.body && document.body.classList.contains('morde-event-active')) ||
                   (ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive(now) : false),
                 allowViego: remainingAfterReap > 0,
-                rareChanceBonus: (this.bonuses && this.bonuses.rareChanceBonus) || 0,
+                rareChanceBonus:
+                  ((this.bonuses && this.bonuses.rareChanceBonus) || 0) +
+                  (ns.shop && typeof ns.shop.getDeathsDanceRareBonus === 'function'
+                    ? ns.shop.getDeathsDanceRareBonus(now)
+                    : 0),
               })
             : null;
 
@@ -683,6 +693,9 @@
                 stats: saved.stats || null,
                 bundled: Boolean(saved.bundled),
                 feed: saved.feed || null,
+                shop: saved.shop || null,
+                essenceGained: typeof saved.essenceGained === 'number' ? saved.essenceGained : 0,
+                itemProcs: Array.isArray(saved.itemProcs) ? saved.itemProcs : [],
               };
             }
             if (saved && saved.kalistaSaved) {
@@ -701,6 +714,9 @@
                 stats: saved.stats || null,
                 bundled: Boolean(saved.bundled),
                 feed: saved.feed || null,
+                shop: saved.shop || null,
+                essenceGained: typeof saved.essenceGained === 'number' ? saved.essenceGained : 0,
+                itemProcs: Array.isArray(saved.itemProcs) ? saved.itemProcs : [],
               };
             }
             self.reapLimiter.consume(now);
@@ -744,7 +760,11 @@
               viegoDouble: isViegoDouble,
               viegoEnded: Boolean(saved && saved.viegoEnded),
               twinHarvest: isTwinHarvest,
+              infinityEdgeCrit: Boolean(saved && saved.infinityEdgeCrit),
               wispEmpoweredConsumed: wispConsumed,
+              shop: (saved && saved.shop) || null,
+              essenceGained: saved && typeof saved.essenceGained === 'number' ? saved.essenceGained : 0,
+              itemProcs: saved && Array.isArray(saved.itemProcs) ? saved.itemProcs : [],
               viego: currentViego,
               bonusSouls: finalBonus,
               newlyUnlocked: saved && Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],

@@ -41,9 +41,11 @@
     this.lantern = o.lantern || null;
     this.eventsHud = o.eventsHud || null;
     this.isPausedFn = typeof o.isPaused === 'function' ? o.isPaused : function () { return false; };
+    this.isSkipUnlockedFn = typeof o.isSkipUnlocked === 'function' ? o.isSkipUnlocked : function () { return true; };
     this.onSyncLantern = typeof o.onSyncLantern === 'function' ? o.onSyncLantern : function () {};
 
     this.stageEl = typeof document !== 'undefined' ? document.getElementById('fiddle-ambush-stage') : null;
+    this.skipBtn = typeof document !== 'undefined' ? document.getElementById('fiddle-skip-btn') : null;
     this.vortexLayer = typeof document !== 'undefined' ? document.getElementById('fiddle-vortex-layer') : null;
     this.slashFxEl = typeof document !== 'undefined' ? document.getElementById('fiddle-slash-fx') : null;
     this.scarecrowBtn = typeof document !== 'undefined' ? document.getElementById('fiddle-scarecrow-btn') : null;
@@ -58,6 +60,7 @@
     this.activeSeconds = 0;
     this.currentChance = 0;
     this.ambushActive = false;
+    this.skipLocked = false;
     this.clickCount = 0;
     this.appearVoiceSrc = null;
     this.ambushTimerId = null;
@@ -89,10 +92,56 @@
         self.handleScarecrowClick();
       });
     }
+    if (this.skipBtn) {
+      this.skipBtn.addEventListener('click', function () {
+        self.skip();
+      });
+    }
   }
 
   FiddlesticksController.prototype.isAmbushActive = function () {
     return Boolean(this.ambushActive);
+  };
+
+  FiddlesticksController.prototype.canSkip = function () {
+    return Boolean(this.ambushActive && !this.skipLocked && this.isSkipUnlockedFn());
+  };
+
+  FiddlesticksController.prototype.syncSkipButton = function () {
+    if (!this.skipBtn || !this.skipBtn.classList) return;
+    this.skipBtn.classList.toggle('hidden', !this.canSkip());
+  };
+
+  FiddlesticksController.prototype.skip = function () {
+    if (!this.canSkip()) return false;
+    if (this.ambushTimerId) { clearTimeout(this.ambushTimerId); this.ambushTimerId = null; }
+    if (this.emergeTimerId) { clearTimeout(this.emergeTimerId); this.emergeTimerId = null; }
+    if (this.ambientCawTimerId) { clearTimeout(this.ambientCawTimerId); this.ambientCawTimerId = null; }
+    if (this.voiceCycleTimerId) { clearTimeout(this.voiceCycleTimerId); this.voiceCycleTimerId = null; }
+    if (this.lungeTimerId) { clearTimeout(this.lungeTimerId); this.lungeTimerId = null; }
+    if (this.shakeTimerId) { clearTimeout(this.shakeTimerId); this.shakeTimerId = null; }
+    if (this.cleanupTimerId) { clearTimeout(this.cleanupTimerId); this.cleanupTimerId = null; }
+
+    this.ambushActive = false;
+    this.skipLocked = false;
+    this.clearCrows();
+    if (ns.audio) {
+      if (typeof ns.audio.playChampionSkipSting === 'function') {
+        ns.audio.playChampionSkipSting('fiddlesticks');
+      } else if (typeof ns.audio.stopAllSequenceAudio === 'function') {
+        ns.audio.stopAllSequenceAudio();
+      } else {
+        if (typeof ns.audio.stopFiddlesticksMusic === 'function') ns.audio.stopFiddlesticksMusic(0);
+        if (typeof ns.audio.stopVoiceLine === 'function') ns.audio.stopVoiceLine();
+      }
+    }
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('fiddle-ambush-active', 'fiddle-vortex-active', 'fiddle-emerged', 'fiddle-screen-shake');
+    }
+    if (this.stageEl) this.stageEl.classList.add('hidden');
+    this.syncSkipButton();
+    this.onSyncLantern();
+    return true;
   };
 
   FiddlesticksController.prototype.isUnlockedInCompendium = function () {
@@ -761,11 +810,18 @@
 
     var wasAlreadyUnlocked = this.isUnlockedInCompendium();
     this.ambushActive = true;
+    this.skipLocked = !wasAlreadyUnlocked;
     this.clickCount = 0;
+
+    if (ns.shop && typeof ns.shop.recordFiddleEncounter === 'function') {
+      ns.shop.recordFiddleEncounter();
+    }
 
     // 100% client-side Compendium, hidden achievement & session receipt stamp (zero KV writes)
     if (ns.markFiddlesticksLocalUnlocked) ns.markFiddlesticksLocalUnlocked();
+    if (ns.markChampionDiscovered) ns.markChampionDiscovered('fiddlesticks', this.profile && this.profile.getProfile ? this.profile.getProfile() : null);
     if (ns.markFiddleTerrifiedSession) ns.markFiddleTerrifiedSession();
+    this.syncSkipButton();
 
     if (this.profile) {
       if (typeof this.profile.handleFiddlesticksLocalUnlock === 'function') {
@@ -854,6 +910,8 @@
     if (!this.ambushActive) return;
 
     this.ambushActive = false;
+    this.skipLocked = false;
+    this.syncSkipButton();
 
     // Fade out looping ambient music + play a second, different voiceline + crow scatter
     if (ns.audio && typeof ns.audio.stopFiddlesticksMusic === 'function') {
