@@ -1137,6 +1137,54 @@ body.reap-stage-open .lantern-poke-hint {
   background: rgba(239, 68, 68, 0.1);
 }
 
+.hourly-quota-card.senna-absolution-active {
+  border-color: rgba(200, 155, 60, 0.68);
+  background: linear-gradient(135deg, rgba(12, 11, 9, 0.96), rgba(34, 25, 11, 0.88));
+  box-shadow: 0 0 20px rgba(138, 100, 32, 0.28), inset 0 0 16px rgba(200, 155, 60, 0.08);
+}
+
+.hourly-quota-card.senna-absolution-active .hourly-quota-label {
+  color: #c89b3c;
+}
+
+.hourly-quota-card.senna-absolution-active .hourly-quota-count {
+  color: #ede3cc;
+  text-shadow: 0 0 10px rgba(200, 155, 60, 0.45);
+}
+
+.hourly-quota-card.senna-absolution-active .hourly-quota-bar > span {
+  background: linear-gradient(90deg, #6e4e18, #a97f2e, #c89b3c, #ede3cc);
+  box-shadow: 0 0 10px rgba(200, 155, 60, 0.5);
+}
+
+.senna-absolution-pill {
+  margin-top: 2px;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 155, 60, 0.56);
+  background: linear-gradient(120deg, rgba(8, 9, 12, 0.95), rgba(62, 45, 16, 0.58));
+  color: #ede3cc;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: 0 0 12px rgba(138, 100, 32, 0.26);
+}
+
+.senna-absolution-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c89b3c;
+  box-shadow: 0 0 7px rgba(200, 155, 60, 0.9);
+  flex-shrink: 0;
+}
+
 .hourly-quota-top {
   display: flex;
   align-items: center;

@@ -849,6 +849,56 @@ await test('Universal Skip & first-time champion encounter lock (reapStage, fidd
     assert.equal(skipStingCalls[skipStingCalls.length - 1], 'karthus', 'Karthus skip must play Karthus sting');
     stage.close();
 
+    // 3b. Shop-unlocked Senna still locks Skip on first encounter, then repeat unlocks Skip & fires onSennaBlast once
+    const sennaProfile = {
+      unlockedSenna: true,
+      shop: { unlockedSenna: true },
+      bonuses: { compendium: { senna: true } },
+      discoveredChampions: {},
+      achievements: {},
+      stats: { sennaWitnessed: false },
+    };
+    assert.equal(
+      ns.isChampionDiscovered('senna', sennaProfile),
+      false,
+      'Shop-unlocked Senna must still lock Skip until first encounter'
+    );
+    let sennaBlastCalls = 0;
+    stage.startSennaAbsolution({
+      targetName: 'SennaFirst#EUW',
+      ritual: ns.getRitualMeta('lantern'),
+      skipLocked: !ns.isChampionDiscovered('senna', sennaProfile),
+      onSennaBlast: () => { sennaBlastCalls += 1; },
+    });
+    assert.equal(stage.canSkipCurrent(), false, 'First Senna encounter must lock Skip');
+    assert.equal(els['stage-skip-btn'].classList.contains('hidden'), true);
+    assert.equal(stage.skip(), false);
+    stage.close();
+
+    sennaProfile.stats.sennaWitnessed = true;
+    assert.equal(ns.isChampionDiscovered('senna', sennaProfile), true, 'Senna becomes discovered once witnessed');
+    sennaBlastCalls = 0;
+    const skipLenBeforeSenna = skipStingCalls.length;
+    stage.startSennaAbsolution({
+      targetName: 'SennaRepeat#EUW',
+      ritual: ns.getRitualMeta('lantern'),
+      skipLocked: !ns.isChampionDiscovered('senna', sennaProfile),
+      onSennaBlast: () => { sennaBlastCalls += 1; },
+    });
+    assert.equal(stage.canSkipCurrent(), true, 'Repeat Senna encounter must unlock Skip');
+    assert.equal(stage.skip(), true);
+    assert.equal(stage.phase, 'calm');
+    assert.equal(stage.sennaTimers.length, 0, 'Senna skip must clear pending timers');
+    assert.equal(els['reap-overlay'].classList.contains('senna-apparition-active'), false);
+    assert.equal(els['reap-overlay'].classList.contains('senna-pose-aim'), false);
+    assert.equal(els['reap-overlay'].classList.contains('senna-blast-active'), false);
+    assert.equal(els['reap-overlay'].classList.contains('senna-card-impact'), false);
+    assert.equal(sandbox.document.body.classList.contains('senna-intervening'), false);
+    assert.equal(sennaBlastCalls, 1, 'Senna skip must trigger onSennaBlast exactly once');
+    assert.equal(skipStingCalls.length, skipLenBeforeSenna + 1, 'Senna skip must trigger skip sting once');
+    assert.equal(skipStingCalls[skipStingCalls.length - 1], 'senna', 'Senna skip must play Senna sting');
+    stage.close();
+
     // 4. Undiscovered Kindred encounter locks Skip once, then repeat jumps to kindred_denied
     assert.equal(ns.isChampionDiscovered('kindred', mockProfile), false);
     stage.startKindredRespite({
@@ -1755,7 +1805,7 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     discordId: '99887766',
     createdAt: Date.now(),
     achievements: {},
-    stats: {},
+    stats: { dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(Date.now(), 0) },
     shop: {
       essence: 500,
       ownedItems: [],
@@ -1773,6 +1823,7 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
   const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${rawToken}`;
 
   const postShop = async (body) => {
+    if (kv._locks) kv._locks.delete('lock:shop:shoptester');
     const res = await shopApi.onRequestPost({
       request: makeReq('/api/shop', { method: 'POST', cookie, body }),
       env,
@@ -1783,6 +1834,22 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
   // Reject removed equip/unequip actions (sell-only swapping)
   assert.equal((await postShop({ action: 'equip', itemId: 'essence_reaver' })).status, 400);
   assert.equal((await postShop({ action: 'unequip', itemId: 'essence_reaver' })).status, 400);
+
+  // Verify bumped item costs (all +5 except Essence Reaver at 25)
+  const expectedCosts = {
+    essence_reaver: 25,
+    the_collector: 55,
+    ludens_echo: 40,
+    thornmail: 55,
+    phantom_dancer: 35,
+    infinity_edge: 130,
+    rabadons_deathcap: 130,
+    deaths_dance: 75,
+    seraphs_embrace: 90,
+  };
+  for (const [id, cost] of Object.entries(expectedCosts)) {
+    assert.equal(sharedApi.SHOP_ITEM_MAP.get(id).cost, cost, `Expected ${id} cost to be ${cost}`);
+  }
 
   // Reject locked slots 4-6 (slotIndex >= 3) on buy
   const lockedSlotRes = await postShop({ action: 'buy', itemId: 'the_collector', slotIndex: 3 });
@@ -1799,8 +1866,8 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
   assert.equal(bought[0].autoEquipped, true);
   assert.equal(bought[1].autoEquipped, true);
   assert.equal(bought[2].autoEquipped, true);
-  // 500 - (25 + 85 + 125) = 265 Essence remaining
-  assert.equal(bought[2].shop.essence, 265, 'Expected clean Essence subtraction on purchases');
+  // 500 - (25 + 90 + 130) = 255 Essence remaining
+  assert.equal(bought[2].shop.essence, 255, 'Expected clean Essence subtraction on purchases');
   assert.deepEqual(bought[2].shop.equippedItems, [
     'essence_reaver',
     'seraphs_embrace',
@@ -1833,6 +1900,7 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     let totalEssenceGained = 0;
     let totalSoulsGained = 0;
     for (let i = 1; i <= 7; i++) {
+      if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
       const res = await (
         await soulsKeyApi.onRequestPut({
           request: makeReq(`/api/souls/shopreap${i}%23euw`, {
@@ -1863,6 +1931,7 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     assert.equal((await postShop({ action: 'buy', itemId: 'the_collector' })).status, 200);
     const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
     await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '14'); // 16 - 14 = 2 remaining
+    if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
     const colRes = await (
       await soulsKeyApi.onRequestPut({
         request: makeReq('/api/souls/collector1%23euw', {
@@ -1884,15 +1953,17 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     const dailyAfter = JSON.parse((await kv.get(`daily:${sharedApi.getHarvestDayKey(Date.now())}`)) || '{"count":0}');
     assert.equal(dailyAfter.count, dailyBefore.count, 'Expected buying items never subtracts from Daily Board');
 
-    // Verify Infinity Edge + Twin Harvest strictly caps at 2x (not 4x)
+    // Verify Infinity Edge (6%) + Twin Harvest (1%) stack additively to 7% (strictly 2x, never 4x)
     const uTwin = JSON.parse(await kv.get('user:shoptester'));
     uTwin.achievements.twin_harvest = Date.now();
     await kv.put('user:shoptester', JSON.stringify(uTwin));
 
+    // Roll 0.065 (>= 0.06 and < 0.07) -> hits the combined 7% band via Infinity Edge, capped at 2x
     let seqIdx = 0;
-    const seq = [0.99, 0.99, 0.001, 0.001]; // stage1 miss, kindred miss, twin hit, IE hit
+    const seq = [0.99, 0.99, 0.065]; // stage1 miss, kindred miss, single additive double roll
     Math.random = () => seq[seqIdx++] ?? 0.99;
-    const doubleRes = await (
+    if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
+    const ieBandRes = await (
       await soulsKeyApi.onRequestPut({
         request: makeReq('/api/souls/iecap%23euw', {
           method: 'PUT',
@@ -1903,14 +1974,17 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
         params: { key: 'iecap%23euw' },
       })
     ).json();
-    assert.equal(doubleRes.bonusSouls, 2, 'Expected Twin Harvest + Infinity Edge to cap strictly at 2x souls');
-    assert.equal(doubleRes.essenceGained, 2, 'Expected Twin Harvest + Infinity Edge to cap strictly at 2x Essence');
+    assert.equal(ieBandRes.infinityEdgeCrit, true, 'Expected roll 0.065 (< 0.07 combined) to proc Infinity Edge');
+    assert.equal(ieBandRes.twinHarvest, false, 'Expected roll 0.065 (>= 0.01) not to report Twin Harvest');
+    assert.equal(ieBandRes.bonusSouls, 2, 'Expected strictly 2x souls (never 4x)');
+    assert.equal(ieBandRes.essenceGained, 2, 'Expected strictly 2x Essence (never 4x)');
 
-    // Verify Twin Harvest alone doubles souls ONLY, not Mist Essence
+    // Roll 0.005 (< 0.01) -> Twin Harvest doubles both souls AND Mist Essence, never 4x
     await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '0');
     seqIdx = 0;
-    const twinOnlySeq = [0.99, 0.99, 0.001, 0.99]; // stage1 miss, kindred miss, twin hit, IE miss
+    const twinOnlySeq = [0.99, 0.99, 0.005]; // stage1 miss, kindred miss, single additive double roll
     Math.random = () => twinOnlySeq[seqIdx++] ?? 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
     const twinOnlyRes = await (
       await soulsKeyApi.onRequestPut({
         request: makeReq('/api/souls/twinonly%23euw', {
@@ -1922,8 +1996,32 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
         params: { key: 'twinonly%23euw' },
       })
     ).json();
+    assert.equal(twinOnlyRes.twinHarvest, true, 'Expected roll 0.005 (< 0.01) to proc Twin Harvest');
+    assert.equal(twinOnlyRes.infinityEdgeCrit, false, 'Expected single roll not to double-proc Infinity Edge');
     assert.equal(twinOnlyRes.bonusSouls, 2, 'Expected Twin Harvest to double souls to 2');
-    assert.equal(twinOnlyRes.essenceGained, 1, 'Expected Twin Harvest alone NOT to double Mist Essence');
+    assert.equal(twinOnlyRes.essenceGained, 2, 'Expected Twin Harvest to double Mist Essence to 2');
+
+    // Roll 0.075 (>= 0.07) -> misses both
+    await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '0');
+    seqIdx = 0;
+    const missSeq = [0.99, 0.99, 0.075]; // stage1 miss, kindred miss, single additive double roll
+    Math.random = () => missSeq[seqIdx++] ?? 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
+    const missRes = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/iesix%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'IESix#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'iesix%23euw' },
+      })
+    ).json();
+    assert.equal(missRes.twinHarvest, false, 'Expected roll 0.075 (>= 0.07) to miss Twin Harvest');
+    assert.equal(missRes.infinityEdgeCrit, false, 'Expected roll 0.075 (>= 0.07) to miss Infinity Edge');
+    assert.equal(missRes.bonusSouls, 1, 'Expected normal 1 soul on miss');
+    assert.equal(missRes.essenceGained, 1, 'Expected normal 1 Essence on miss');
 
     // Verify Death's Dance 0.1% per reap & clock-hour rollover reset
     const curHour = Math.floor(Date.now() / (60 * 60 * 1000));
@@ -1942,8 +2040,8 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     ).json();
     const sellRes = await postShop({ action: 'sell', itemId: 'rabadons_deathcap' });
     assert.equal(sellRes.status, 200);
-    assert.equal(sellRes.data.refund, 62, 'Expected 50% refund of 125 (floor = 62)');
-    assert.equal(sellRes.data.shop.essence, beforeSell.shop.essence + 62);
+    assert.equal(sellRes.data.refund, 65, 'Expected 50% refund of 130 (floor = 65)');
+    assert.equal(sellRes.data.shop.essence, beforeSell.shop.essence + 65);
     assert.ok(!sellRes.data.shop.ownedItems.includes('rabadons_deathcap'));
     assert.ok(!sellRes.data.shop.equippedItems.includes('rabadons_deathcap'));
     assert.equal(sellRes.data.hourlyLimit, 14, 'Expected Rabadon +2 cap removed on sell');
@@ -1974,6 +2072,55 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     const sellSe = await postShop({ action: 'sell', itemId: 'seraphs_embrace' });
     assert.equal(sellSe.status, 200);
     assert.equal(sellSe.data.shop.itemState.seraphsCount, 0, 'Expected Seraph Embrace counter reset on sell');
+
+    // Verify default 50% +1 Mist Essence drop on Wisp trials (and stacking with Luden's Echo)
+    const clearWispCd = async () => {
+      await kv.delete('ratelimit:wisp:acct:shoptester');
+      if (kv._locks) kv._locks.delete('lock:wisp:acct:shoptester');
+    };
+    await clearWispCd();
+    Math.random = () => 0.25; // < 0.5 -> +1 base Mist Essence
+    const wispHitRes = await (
+      await soulsApi.onRequestPost({
+        request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+        env,
+      })
+    ).json();
+    assert.equal(wispHitRes.ok, true);
+    assert.equal(wispHitRes.wispBaseEssence, 1, 'Expected 50% base wisp drop at roll 0.25');
+    assert.equal(wispHitRes.essenceGained, 1, 'Expected +1 Mist Essence without Luden');
+
+    await clearWispCd();
+    Math.random = () => 0.75; // >= 0.5 -> 0 base Mist Essence
+    const wispMissRes = await (
+      await soulsApi.onRequestPost({
+        request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+        env,
+      })
+    ).json();
+    assert.equal(wispMissRes.ok, true);
+    assert.equal(wispMissRes.wispBaseEssence, 0, 'Expected no base wisp drop at roll 0.75');
+    assert.equal(wispMissRes.essenceGained, 0, 'Expected 0 Mist Essence on miss');
+
+    // With Luden's Echo equipped: base (0.25 -> +1) + Luden (0.2 -> +2) = +3
+    const uLudens = JSON.parse(await kv.get('user:shoptester'));
+    uLudens.shop.ownedItems = ['ludens_echo'];
+    uLudens.shop.equippedItems = ['ludens_echo'];
+    await kv.put('user:shoptester', JSON.stringify(uLudens));
+    await clearWispCd();
+    let wSeq = 0;
+    const wRolls = [0.25, 0.2];
+    Math.random = () => wRolls[wSeq++] ?? 0.99;
+    const wispComboRes = await (
+      await soulsApi.onRequestPost({
+        request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+        env,
+      })
+    ).json();
+    assert.equal(wispComboRes.ok, true);
+    assert.equal(wispComboRes.wispBaseEssence, 1);
+    assert.equal(wispComboRes.ludensEssenceGained, 2);
+    assert.equal(wispComboRes.essenceGained, 3, 'Expected +1 base + 2 Luden = +3 Mist Essence');
   } finally {
     Math.random = origRandom;
   }
@@ -2048,6 +2195,367 @@ await test('v2.4.0: changelog version gating & always-visible AdSense banner', (
   assert.ok(reapStageSrc.includes("Essence Reaver (+1)"), 'Expected Essence Reaver bonus label on post-reap card');
   assert.ok(reapStageSrc.includes("The Collector (+3)"), 'Expected The Collector bonus label on post-reap card');
   assert.ok(reapStageSrc.includes("Thornmail (+5)"), 'Expected Thornmail bonus label on post-reap card');
+});
+
+await test('security: anti-bot/macro server locks, atomic quota & 550ms min gap', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+
+  const userRecord = {
+    username: 'AntiBotUser',
+    usernameKey: 'antibotuser',
+    discordId: '55443322',
+    createdAt: Date.now(),
+    achievements: {},
+    stats: { dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(Date.now(), 0) },
+    shop: { essence: 100, ownedItems: ['essence_reaver'], equippedItems: ['essence_reaver'], itemState: {} },
+  };
+  await kv.put('user:antibotuser', JSON.stringify(userRecord));
+  const rawToken = 'antibot-session-token-987654';
+  const tokenHash = await authApi.hashSessionToken(rawToken);
+  await kv.put(`session:${tokenHash}`, JSON.stringify({ usernameKey: 'antibotuser', createdAt: Date.now() }));
+  const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${rawToken}`;
+
+  // 1. Server-side 550ms min gap blocks rapid-fire macro harvests when CF-Connecting-IP is present
+  const firstReap = await soulsKeyApi.onRequestPut({
+    request: makeReq('/api/souls/macro1%23euw', {
+      method: 'PUT',
+      cookie,
+      headers: { 'CF-Connecting-IP': '198.51.100.42' },
+      body: { riotId: 'Macro1#EUW', region: 'euw', lastRitual: 'lantern' },
+    }),
+    env,
+    params: { key: 'macro1%23euw' },
+  });
+  assert.equal(firstReap.status, 200);
+
+  const rapidReap = await soulsKeyApi.onRequestPut({
+    request: makeReq('/api/souls/macro2%23euw', {
+      method: 'PUT',
+      cookie,
+      headers: { 'CF-Connecting-IP': '198.51.100.42' },
+      body: { riotId: 'Macro2#EUW', region: 'euw', lastRitual: 'lantern' },
+    }),
+    env,
+    params: { key: 'macro2%23euw' },
+  });
+  assert.equal(rapidReap.status, 429, 'Expected rapid-fire macro reap within 550ms to be rejected with 429');
+
+  // 2. Parallel burst of shop sell requests cannot duplicate Mist Essence
+  const sellBurst = await Promise.all([
+    shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'sell', itemId: 'essence_reaver' } }),
+      env,
+    }),
+    shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'sell', itemId: 'essence_reaver' } }),
+      env,
+    }),
+  ]);
+  const statuses = sellBurst.map((r) => r.status).sort();
+  assert.equal(statuses[0], 200, 'Expected exactly one concurrent sell to succeed');
+  assert.ok(statuses[1] === 400 || statuses[1] === 429, `Expected second concurrent sell rejected (got ${statuses[1]})`);
+  const afterSellUser = JSON.parse(await kv.get('user:antibotuser'));
+  // 100 initial + 1 base Essence from firstReap + 12 (50% of 25) from single sell = 113
+  assert.equal(afterSellUser.shop.essence, 113, 'Expected single 50% refund of 25 (101 + 12 = 113)');
+});
+
+await test('Senna secret unlock: 500 Essence non-slot purchase, 2nd-half +1 Essence & Stage 2 +1 Soul encounter', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+
+  const userRecord = {
+    username: 'SennaTester',
+    usernameKey: 'sennatester',
+    discordId: '77665544',
+    createdAt: Date.now(),
+    achievements: {},
+    stats: { dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(Date.now(), 0) },
+    shop: {
+      essence: 499,
+      ownedItems: ['essence_reaver', 'phantom_dancer', 'ludens_echo'],
+      equippedItems: ['essence_reaver', 'phantom_dancer', 'ludens_echo'],
+      itemState: {},
+      unlockedSenna: false,
+    },
+  };
+  await kv.put('user:sennatester', JSON.stringify(userRecord));
+  const rawToken = 'senna-session-token-123456';
+  const tokenHash = await authApi.hashSessionToken(rawToken);
+  await kv.put(
+    `session:${tokenHash}`,
+    JSON.stringify({ usernameKey: 'sennatester', createdAt: Date.now() })
+  );
+  const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${rawToken}`;
+
+  const postShop = async (body) => {
+    if (kv._locks) kv._locks.delete('lock:shop:sennatester');
+    const res = await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body }),
+      env,
+    });
+    return { status: res.status, data: await res.json() };
+  };
+
+  // 1. Fails when Essence < 500
+  const tooPoor = await postShop({ action: 'buy_secret', id: 'senna_unlock' });
+  assert.equal(tooPoor.status, 400);
+  assert.equal(tooPoor.data.error, 'insufficient_essence');
+
+  // 2. While locked, 2nd-half reap awards only +1 base Essence & Stage 2 never picks Senna
+  const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
+  const origRandom = Math.random;
+  try {
+    await kv.put(`rate:hour:${hourBucket}:acct:sennatester`, '7');
+    Math.random = () => 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:sennatester');
+    const lockedReap = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/sennalocked1%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'SennaLocked1#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'sennalocked1%23euw' },
+      })
+    ).json();
+    assert.equal(lockedReap.ok, true);
+    assert.equal(lockedReap.essenceGained, 1, 'Expected +1 base Essence only while Senna is locked');
+    assert.ok(!lockedReap.itemProcs.includes('senna_absolution'));
+
+    // Stage 2 rolls with Senna locked never produce sennaAbsolution
+    for (const r2 of [0.01, 0.4, 0.7, 0.99]) {
+      let i = 0;
+      const seq = [0.001, r2, 0.99]; // stage1 hit, stage2 roll, kindred miss
+      Math.random = () => seq[i++] ?? 0.99;
+      await kv.put(`rate:hour:${hourBucket}:acct:sennatester`, '0');
+      if (kv._locks) kv._locks.delete('gap:reap:acct:sennatester');
+      const res = await (
+        await soulsKeyApi.onRequestPut({
+          request: makeReq(`/api/souls/sennalock${Math.floor(r2 * 100)}%23euw`, {
+            method: 'PUT',
+            cookie,
+            body: { riotId: `SennaLock${Math.floor(r2 * 100)}#EUW`, region: 'euw', lastRitual: 'lantern' },
+          }),
+          env,
+          params: { key: `sennalock${Math.floor(r2 * 100)}%23euw` },
+        })
+      ).json();
+      assert.equal(Boolean(res.sennaAbsolution), false, `Senna must not appear when locked (r2=${r2})`);
+    }
+
+    // 3. Purchase Senna at exactly 500 Essence (now 500 + 4 from above? set explicitly to 500)
+    const u500 = JSON.parse(await kv.get('user:sennatester'));
+    u500.shop.essence = 500;
+    await kv.put('user:sennatester', JSON.stringify(u500));
+
+    const buyRes = await postShop({ action: 'buy_secret', id: 'senna_unlock' });
+    assert.equal(buyRes.status, 200, 'Expected Senna 500 Essence purchase to succeed even with 3 full slots');
+    assert.equal(buyRes.data.unlockedSenna, true);
+    assert.equal(buyRes.data.shop.unlockedSenna, true);
+    assert.equal(buyRes.data.shop.essence, 0);
+    assert.equal(buyRes.data.shop.equippedItems.length, 3, 'Senna must NOT consume an item slot');
+    assert.equal(buyRes.data.shop.ownedItems.length, 3, 'Senna must NOT enter ownedItems');
+
+    // Repeat purchase rejected with 409; selling rejected with 400
+    assert.equal((await postShop({ action: 'buy_secret', id: 'senna_unlock' })).status, 409);
+    assert.equal((await postShop({ action: 'sell', itemId: 'senna_unlock' })).status, 400);
+
+    // 4. First-half quota (priorAttempts = 6 < 7) -> +1 base Essence only
+    await kv.put(`rate:hour:${hourBucket}:acct:sennatester`, '6');
+    Math.random = () => 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:sennatester');
+    const firstHalf = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/sennafh%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'SennaFH#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'sennafh%23euw' },
+      })
+    ).json();
+    assert.equal(firstHalf.essenceGained, 1, 'Expected +1 base Essence on first half (priorAttempts=6)');
+    assert.ok(!firstHalf.itemProcs.includes('senna_absolution'));
+
+    // 5. Second-half quota (priorAttempts = 7 >= 7) -> +1 base + 1 Senna = 2 Essence
+    await kv.put(`rate:hour:${hourBucket}:acct:sennatester`, '7');
+    Math.random = () => 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:sennatester');
+    const secondHalf = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/sennash%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'SennaSH#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'sennash%23euw' },
+      })
+    ).json();
+    assert.equal(secondHalf.essenceGained, 2, 'Expected 1 base + 1 Senna Essence on second half (priorAttempts=7)');
+    assert.ok(secondHalf.itemProcs.includes('senna_absolution'));
+
+    // 6. Second-half + The Collector stacking on last 2 quota reaps (remainingBeforeReap = 2) -> 1 + 1 + 3 = 5 Essence
+    const uCol = JSON.parse(await kv.get('user:sennatester'));
+    uCol.shop.ownedItems = ['the_collector'];
+    uCol.shop.equippedItems = ['the_collector'];
+    await kv.put('user:sennatester', JSON.stringify(uCol));
+    const colPrior = Math.max(Math.floor(secondHalf.hourly.limit / 2), secondHalf.hourly.limit - 2);
+    await kv.put(`rate:hour:${hourBucket}:acct:sennatester`, String(colPrior));
+    Math.random = () => 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:sennatester');
+    const stacked = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/sennastack%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'SennaStack#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'sennastack%23euw' },
+      })
+    ).json();
+    assert.equal(stacked.essenceGained, 5, `Expected 1 base + 1 Senna + 3 Collector = 5 Essence (got ${stacked.essenceGained}, procs=${JSON.stringify(stacked.itemProcs)}, hourly=${JSON.stringify(stacked.hourly)})`);
+    assert.ok(stacked.itemProcs.includes('senna_absolution'));
+    assert.ok(stacked.itemProcs.includes('the_collector'));
+
+    // 7. Stage 2 rare encounter eligible when unlocked (roll 0.95 hits 4th slice: senna) -> +1 Bonus Soul (total 2)
+    await kv.put(`rate:hour:${hourBucket}:acct:sennatester`, '0');
+    let seqIdx = 0;
+    const encSeq = [0.001, 0.95, 0.99]; // stage1 hit, stage2 hits senna, kindred miss
+    Math.random = () => encSeq[seqIdx++] ?? 0.99;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:sennatester');
+    const encRes = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/sennaenc%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'SennaEnc#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'sennaenc%23euw' },
+      })
+    ).json();
+    assert.equal(encRes.sennaAbsolution, true, 'Expected Stage 2 Senna Absolution encounter');
+    assert.equal(encRes.bonusSouls, 2, 'Expected 1 base + 1 Senna bonus soul');
+    assert.equal(encRes.record.lastRitual, 'senna_absolution');
+    assert.equal(encRes.stats.sennaWitnessed, true);
+    assert.equal(encRes.bonuses.compendium.senna, true);
+  } finally {
+    Math.random = origRandom;
+  }
+});
+
+await test('Daily streak +5 Mist Essence bonus (first daily reap only, zero extra DB writes)', async () => {
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+
+  let kvWrites = 0;
+  const origPut = kv.put.bind(kv);
+  kv.put = async (...args) => {
+    kvWrites += 1;
+    return origPut(...args);
+  };
+
+  await origPut('user:streaker', JSON.stringify({
+    username: 'Streaker',
+    usernameKey: 'streaker',
+    discordId: '44556677',
+    createdAt: Date.now(),
+    achievements: {},
+    stats: {},
+    shop: { essence: 10, ownedItems: [], equippedItems: [], itemState: {} },
+  }));
+  const rawToken = 'streak-session-token-112233';
+  const tokenHash = await authApi.hashSessionToken(rawToken);
+  await origPut(`session:${tokenHash}`, JSON.stringify({ usernameKey: 'streaker', createdAt: Date.now() }));
+  const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${rawToken}`;
+
+  const origRandom = Math.random;
+  const origNow = Date.now;
+  try {
+    Math.random = () => 0.99;
+    const day1 = Date.UTC(2026, 11, 25, 12, 0, 0);
+    Date.now = () => day1;
+
+    // 1. First reap of day 1 -> streak incremented, +5 bonus Essence (1 + 5 = 6)
+    kvWrites = 0;
+    const r1 = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/streak1%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'Streak1#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'streak1%23euw' },
+      })
+    ).json();
+    const writesOnStreakReap = kvWrites;
+    assert.equal(r1.ok, true);
+    assert.equal(r1.streak.incremented, true);
+    assert.equal(r1.streak.count, 1);
+    assert.equal(r1.essenceGained, 6, 'Expected 1 base + 5 daily streak Essence');
+    assert.ok(r1.itemProcs.includes('daily_streak'));
+    assert.equal(r1.shop.essence, 16);
+
+    // 2. Second reap same UTC day -> no streak bonus (+1 base only), identical DB write count
+    if (kv._locks) kv._locks.delete('gap:reap:acct:streaker');
+    kvWrites = 0;
+    const r2 = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/streak2%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'Streak2#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'streak2%23euw' },
+      })
+    ).json();
+    const writesOnNormalReap = kvWrites;
+    assert.equal(r2.ok, true);
+    assert.equal(r2.streak.incremented, false);
+    assert.equal(r2.essenceGained, 1, 'Expected +1 base Essence only on 2nd reap of same day');
+    assert.ok(!r2.itemProcs.includes('daily_streak'));
+    assert.equal(r2.shop.essence, 17);
+    assert.equal(writesOnStreakReap, writesOnNormalReap, 'Daily streak +5 bonus must add zero extra DB writes');
+
+    // 3. Next UTC day -> streak increments to 2 and grants +5 Essence again
+    Date.now = () => day1 + 24 * 60 * 60 * 1000;
+    if (kv._locks) kv._locks.delete('gap:reap:acct:streaker');
+    const r3 = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/streak3%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'Streak3#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'streak3%23euw' },
+      })
+    ).json();
+    assert.equal(r3.ok, true);
+    assert.equal(r3.streak.incremented, true);
+    assert.equal(r3.streak.count, 2);
+    assert.equal(r3.essenceGained, 6, 'Expected 1 base + 5 daily streak Essence on next UTC day');
+    assert.ok(r3.itemProcs.includes('daily_streak'));
+    assert.equal(r3.shop.essence, 23);
+  } finally {
+    Math.random = origRandom;
+    Date.now = origNow;
+  }
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

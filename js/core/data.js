@@ -374,6 +374,7 @@
       { id: 'kalista', weight: 100 },
       { id: 'karthus', weight: 100 },
       { id: 'viego', weight: 100 },
+      { id: 'senna', weight: 100, requiresUnlock: true },
     ],
   };
 
@@ -396,8 +397,14 @@
     if (!cfg.skipStage1 && Math.random() >= stage1Chance) return null;
 
     var allowViego = cfg.allowViego !== false;
+    var allowSenna = Boolean(cfg.allowSenna);
     var eligible = (pool.champions || []).filter(function (entry) {
-      return entry && entry.weight > 0 && (allowViego || entry.id !== 'viego');
+      return (
+        entry &&
+        entry.weight > 0 &&
+        (allowViego || entry.id !== 'viego') &&
+        (allowSenna || entry.id !== 'senna')
+      );
     });
     var picked = ns.utils.pickWeighted(eligible);
     return picked ? picked.id : null;
@@ -553,6 +560,36 @@
     return { triggered: false, interrupted: null, chance: chance };
   };
 
+  ns.SENNA_SECRET_UNLOCK = {
+    id: 'senna_unlock',
+    name: 'Senna',
+    title: 'The Redeemer',
+    cost: 500,
+    accent: '#c89b3c',
+    image: './img/champions/senna-cutout.png?v=' + ns.ASSET_VERSION,
+    hint: 'A white-gold sentinel waits in the mist \u2014 500 Mist Essence',
+  };
+
+  ns.SENNA_EVENT = {
+    bonusSouls: 1,
+    accent: '#c89b3c',
+    accentLight: '#ede3cc',
+    accentDark: '#08090c',
+    durationMs: 3800,
+    headline: 'ABSOLUTION',
+    verdict: 'ABSOLVED BY SENNA (+1 BONUS SOUL)',
+    ritualNotes: [
+      'A beam of white-gold relic light parts the Black Mist...',
+      'Senna steps from the shadow with Relic Cannon raised...',
+      'Absolution fires \u2014 +1 Bonus Soul sealed in white-gold...',
+    ],
+    calmQuotes: [
+      'The mist doesn\u2019t own you anymore. Senna granted Absolution (+1 Bonus Soul).',
+      'White-gold light pierced the tilt. Breathe easy \u2014 +1 Bonus Soul claimed.',
+      'Even in the deepest shadow, the Redeemer finds a way through. Queue fresh.',
+    ],
+  };
+
   ns.FIDDLESTICKS_EVENT = {
     accent: '#dc2626',
     durationMs: 25000,
@@ -649,7 +686,7 @@
       } else if (dc && typeof dc === 'object' && dc[id]) {
         return true;
       }
-      if (profile.bonuses && profile.bonuses.compendium && profile.bonuses.compendium[id]) {
+      if (id !== 'senna' && profile.bonuses && profile.bonuses.compendium && profile.bonuses.compendium[id]) {
         return true;
       }
       var champs = Array.isArray(ns.COMPENDIUM_CHAMPIONS) ? ns.COMPENDIUM_CHAMPIONS : [];
@@ -779,6 +816,14 @@
       accent: ns.FIDDLESTICKS_EVENT.accent,
       calmQuote: ns.FIDDLESTICKS_EVENT.whispers[0],
     },
+    senna_absolution: {
+      id: 'senna_absolution',
+      name: 'Absolution',
+      shortLabel: 'Senna (+1)',
+      verdict: ns.SENNA_EVENT.verdict,
+      accent: ns.SENNA_EVENT.accent,
+      calmQuote: ns.SENNA_EVENT.calmQuotes[0],
+    },
   };
 
   ns.getRitualMeta = function getRitualMeta(id) {
@@ -830,6 +875,8 @@
       '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c2.2 0 4-2 4-4.5S14.2 12 12 12s-4-2-4-4.5S9.8 3 12 3z"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="16.5" r="1.2" fill="currentColor" stroke="none"/>',
     fiddlesticks_ambush:
       '<path d="M3 7c3 0 5.5 2 9 6 3.5-4 6-6 9-6-2 3-4.5 5.5-9 10-4.5-4.5-7-7-9-10z"/><circle cx="9.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="11" r="1" fill="currentColor" stroke="none"/>',
+    senna_absolution:
+      '<path d="M12 2v20"/><path d="M4 12h16"/><path d="M7.5 7.5 12 12l4.5-4.5"/><circle cx="12" cy="12" r="3"/>',
   };
   RITUAL_ICON_PATHS.viego_echo = RITUAL_ICON_PATHS.viego_domination;
 
@@ -949,7 +996,7 @@
       tierLabel: 'GOLD',
       name: 'Twin Harvest of the Mist',
       requirement: 'Harvest 500 lifetime souls.',
-      reward: '+1% chance to 2x all souls on any reap',
+      reward: '+1% chance to 2x souls & Mist Essence on any reap (stacks additively with Infinity Edge for 7%)',
       bonusLabel: '+1% Twin Harvest (2x)',
     },
     {
@@ -1106,6 +1153,18 @@
       mechanic: 'Stalks the Sanctum exclusively between 03:33 and 04:44 local time, dimming the lantern, unleashing interactive crows, whispering mimicry into the Mist Feed, and stamping receipts with 03:33 TERRIFIED.',
       lore: 'Something has awoken in Runeterra. Something ancient. Something terrible. A twitching scarecrow of stolen voices and murder of crows that feeds on the raw terror of late-night solo queue.',
     },
+    {
+      id: 'senna',
+      statFlag: 'sennaWitnessed',
+      unlockHint: 'Unlock the secret 500 Mist Essence sentinel in the Sanctum Shop',
+      name: 'Senna',
+      title: 'The Redeemer',
+      accent: '#c89b3c',
+      image: './img/champions/senna-cutout.png?v=' + ns.ASSET_VERSION,
+      encounterName: 'Absolution',
+      mechanic: 'Awards +1 Mist Essence on every reap in the second half of your hourly quota and joins the Stage 2 rare encounter pool for +1 Bonus Soul.',
+      lore: 'Cursed from childhood to be haunted by the supernatural Black Mist, Senna now wields a relic cannon of shadow and light to absolve tilted souls.',
+    },
   ];
 
   ns.PROFILE_BADGES = [
@@ -1233,7 +1292,7 @@
     {
       id: 'the_collector',
       name: 'The Collector',
-      cost: 50,
+      cost: 55,
       accent: '#f59e0b',
       shortStat: '+3 Essence on last 2 quota',
       description: 'Your last 2 harvests of the hourly quota grant +3 Mist Essence each.',
@@ -1242,7 +1301,7 @@
     {
       id: 'ludens_echo',
       name: "Luden's Echo",
-      cost: 35,
+      cost: 40,
       accent: '#a78bfa',
       shortStat: '40% Wisp +2 Essence',
       description: 'Finished Wisp trials have a 40% chance to drop +2 Mist Essence.',
@@ -1251,16 +1310,16 @@
     {
       id: 'thornmail',
       name: 'Thornmail',
-      cost: 50,
+      cost: 55,
       accent: '#ef4444',
       shortStat: '+5 Essence / champion',
-      description: 'Any champion encounter (Kalista, Karthus, Viego, Kindred, or Fiddlesticks) grants +5 Mist Essence.',
+      description: 'Any champion encounter grants +5 Mist Essence.',
       icon: './img/items/thornmail.webp',
     },
     {
       id: 'phantom_dancer',
       name: 'Phantom Dancer',
-      cost: 30,
+      cost: 35,
       accent: '#2de2b3',
       shortStat: '-20% Wisp respawn',
       description: 'Wisp trials respawn 20% faster.',
@@ -1269,16 +1328,16 @@
     {
       id: 'infinity_edge',
       name: 'Infinity Edge',
-      cost: 125,
+      cost: 130,
       accent: '#fbbf24',
-      shortStat: '5% Double Harvest (2x cap)',
-      description: 'Every valid harvest has a 5% chance to double souls and Mist Essence (capped at 2x with Twin Harvest).',
+      shortStat: '6% Double Harvest (+Twin = 7%)',
+      description: 'Every valid harvest has a 6% chance to double souls and Mist Essence (stacks additively with Twin Harvest for 7%).',
       icon: './img/items/infinity-edge.webp',
     },
     {
       id: 'rabadons_deathcap',
       name: "Rabadon's Deathcap",
-      cost: 125,
+      cost: 130,
       accent: '#c084fc',
       shortStat: '+2 Hourly Reap Limit',
       description: 'Grants +2 permanent Hourly Reap Limit while equipped.',
@@ -1287,7 +1346,7 @@
     {
       id: 'deaths_dance',
       name: "Death's Dance",
-      cost: 70,
+      cost: 75,
       accent: '#fb7185',
       shortStat: '+0.1% rare / hourly reap',
       description: 'Every reap in the current clock hour grants +0.1% rare encounter chance (resets on the hour).',
@@ -1296,7 +1355,7 @@
     {
       id: 'seraphs_embrace',
       name: "Seraph's Embrace",
-      cost: 85,
+      cost: 90,
       accent: '#60a5fa',
       shortStat: '+1 Soul / 7 reaps',
       description: 'Every 7 valid harvests grants +1 bonus soul.',
@@ -1356,6 +1415,7 @@
           ? st.lastFiddleThornmailDay.slice(0, 16)
           : '',
       },
+      unlockedSenna: Boolean(src.unlockedSenna),
     };
   };
 
@@ -1377,9 +1437,10 @@
     return Number((stacks * ns.DEATHS_DANCE_PER_REAP).toFixed(6));
   };
 
-  ns.computeAchievementBonuses = function computeAchievementBonuses(achievements, stats) {
+  ns.computeAchievementBonuses = function computeAchievementBonuses(achievements, stats, opts) {
     var map = achievements && typeof achievements === 'object' ? achievements : {};
     var st = stats && typeof stats === 'object' ? stats : {};
+    var unlockedSenna = Boolean(opts && opts.unlockedSenna);
     var hasFirstSin = Boolean(map.first_sin_sealed);
     var hasIronRevenant = Boolean(map.iron_revenant);
     var hasOathsworn = Boolean(map.oathsworn_piercer);
@@ -1428,6 +1489,7 @@
         viego: hasSovereign || Boolean(st.viegoWitnessed),
         kindred: hasLambsDenial || Boolean(st.kindredWitnessed),
         fiddlesticks: hasHarbinger || Boolean(st.fiddlesticksWitnessed) || Boolean(ns.isFiddlesticksLocalUnlocked && ns.isFiddlesticksLocalUnlocked()),
+        senna: unlockedSenna || Boolean(st.sennaWitnessed),
       },
     };
   };

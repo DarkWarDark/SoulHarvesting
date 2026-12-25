@@ -13,6 +13,7 @@
     karthus_requiem: 'Marked by Requiem (+3)',
     viego_domination: 'Possessed by the Ruined King',
     viego_echo: 'Ruined Echo (+2)',
+    senna_absolution: 'Absolution by Senna (+1 Bonus Soul)',
   };
 
   function getHarvestDayKey(nowMs, resetHourUtc) {
@@ -57,6 +58,7 @@
       target.bonusSouls = Number(src.bonusSouls) || 2;
     }
     if (src.viegoEnded) target.viegoEnded = true;
+    if (src.sennaAbsolution) target.sennaAbsolution = true;
     if (src.twinHarvest) target.twinHarvest = true;
     if (src.viego && typeof src.viego === 'object') target.viego = Object.assign({}, src.viego);
     if (src.hourly && typeof src.hourly === 'object') target.hourly = Object.assign({}, src.hourly);

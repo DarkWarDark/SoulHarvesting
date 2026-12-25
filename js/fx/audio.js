@@ -67,6 +67,19 @@
     './audio/karthus/karthus-voice-time.mp3',
   ];
 
+  var SENNA_BUY_VOICE = './audio/senna/senna-buy-unlock.ogg';
+  var SENNA_VOICES = [
+    './audio/senna/senna-voice-dying-easy.ogg',
+    './audio/senna/senna-voice-mist-name.ogg',
+    './audio/senna/senna-voice-together.ogg',
+    './audio/senna/senna-voice-terror-night.ogg',
+    './audio/senna/senna-voice-laugh.ogg',
+    './audio/senna/senna-voice-kill-twice.ogg',
+    './audio/senna/senna-voice-in-range.ogg',
+    './audio/senna/senna-voice-guns-length.ogg',
+    './audio/senna/senna-voice-every-shot.ogg',
+  ];
+
   var VIEGO_ENCOUNTER_VOICE = './audio/viego/viego-encounter-laugh.ogg';
   var VIEGO_VOICES = [
     './audio/viego/viego-voice-brought-ruin.ogg',
@@ -330,6 +343,7 @@
       mordekaiser: ns.utils.createShuffledDeck(MORDE_CYCLE_TILT_VOICES),
       kalista: ns.utils.createShuffledDeck(KALISTA_VOICES),
       karthus: ns.utils.createShuffledDeck(KARTHUS_VOICES),
+      senna: ns.utils.createShuffledDeck(SENNA_VOICES),
       kindred: ns.utils.createShuffledDeck(KINDRED_ENCOUNTER_VOICES),
       kindredGaze: ns.utils.createShuffledDeck(KINDRED_GAZE_ARRIVAL_VOICES),
       fiddlesticks: ns.utils.createShuffledDeck(FIDDLESTICKS_VOICES),
@@ -974,6 +988,8 @@
       this.playRecipe('karthusSkip');
     } else if (id === 'kalista') {
       this.playRecipe('kalistaSkip');
+    } else if (id === 'senna') {
+      this.playSennaBlastSfx();
     } else if (id === 'viego') {
       this.playRecipe('viegoSkip');
     } else if (id === 'kindred') {
@@ -997,6 +1013,8 @@
       src = this.decks.karthus.next(null);
     } else if (id === 'kalista') {
       src = this.decks.kalista.next(null);
+    } else if (id === 'senna') {
+      src = this.decks.senna.next(null);
     } else if (id === 'viego') {
       src = VIEGO_ENCOUNTER_VOICE;
     } else if (id === 'kindred') {
@@ -1021,6 +1039,51 @@
     this.playRecipe('karthusRequiem');
     var src = this.decks.karthus.next(null);
     if (src) this.playVoiceClip(src, 0.24, null, null, 'karthus');
+  };
+
+  SoulAudioEngine.prototype.playSennaUnlock = function () {
+    if (this.muted || this.volume <= 0) return;
+    if (typeof this.playShopPurchase === 'function') this.playShopPurchase();
+    this.playVoiceClip(SENNA_BUY_VOICE, 0.12, null, null, 'senna');
+  };
+
+  SoulAudioEngine.prototype.playSennaCharge = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    // Rising dark-mist resonance + crystalline white-gold charge hum (~0.75s)
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 92, freqEnd: 290, duration: 0.72, gain: 0.08, startOffset: 0 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 220, freqEnd: 880, duration: 0.72, gain: 0.065, startOffset: 0.04 });
+    this.playNoiseSweep({ startOffset: 0, duration: 0.74, filterStart: 280, filterEnd: 2800, q: 3.4, gain: 0.095 });
+  };
+
+  SoulAudioEngine.prototype.playSennaBlastSfx = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    // Punchy Relic Cannon boom + piercing white-gold beam sweep + harmonic shimmer
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 185, freqEnd: 38, duration: 0.62, gain: 0.19, startOffset: 0 });
+    this.playTone(ctx, { type: 'sine', freqStart: 120, freqEnd: 32, duration: 0.7, gain: 0.18, startOffset: 0 });
+    this.playNoiseSweep({ startOffset: 0, duration: 0.55, filterStart: 4200, filterEnd: 480, q: 1.4, gain: 0.17 });
+    this.playNoiseSweep({ startOffset: 0.04, duration: 0.42, filterStart: 800, filterEnd: 5200, q: 2.0, gain: 0.11 });
+    var freqs = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    for (var i = 0; i < freqs.length; i++) {
+      this.playTone(ctx, {
+        type: i % 2 === 0 ? 'triangle' : 'sine',
+        freqStart: freqs[i],
+        freqEnd: freqs[i] * 1.015,
+        duration: 0.92,
+        gain: 0.078 - i * 0.011,
+        startOffset: 0.08 + i * 0.048,
+      });
+    }
+  };
+
+  SoulAudioEngine.prototype.playSennaAbsolution = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.playSennaBlastSfx();
+    var src = this.decks.senna.next(null);
+    if (src) this.playVoiceClip(src, 0.18, null, null, 'senna');
   };
 
   SoulAudioEngine.prototype.playViegoDomination = function () {

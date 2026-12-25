@@ -1,9 +1,22 @@
 (function (ns) {
   'use strict';
 
-  ns.CURRENT_PATCH_VERSION = '2.4.0';
+  ns.CURRENT_PATCH_VERSION = '2.5.0';
 
   ns.PATCH_NOTES = [
+    {
+      version: '2.5.0',
+      date: '2026-12-25',
+      title: 'The Redeemer & Mist Essence Overhaul',
+      highlights: [
+        'Secret Sanctum Unlock (??? \u2014 500 Mist Essence): permanently unlock a hidden sentinel outside the 3 active item slots. Gain +1 bonus Mist Essence on every valid harvest during the second half of your hourly quota with a white-gold Absolution highlight.',
+        'New Stage 2 Rare Encounter: once unlocked, the secret sentinel joins the rare encounter pool, awarding +1 bonus soul with a full laser-blast animation, voicelines, Absolution badge, and custom PNG receipt & Story Poster styling.',
+        'Daily Streak Bonus: your first daily reap that increments your streak now grants +5 bonus Mist Essence (not doubled by Infinity Edge or Twin Harvest).',
+        'Wisp Trials Economy: completed Wisp trials now have a default 50% chance to drop +1 Mist Essence, stacking cleanly with Luden\u2019s Echo (+2) for up to +3 per trial.',
+        'Infinity Edge & Twin Harvest Rework: Infinity Edge buffed to 6%, and Twin Harvest (+1%) now doubles Mist Essence too \u2014 stacking additively for a 7% chance at 2x souls & Mist Essence (strictly capped at 2x).',
+        'Shop Rebalance & Visual Polish: all Shop items increased by +5 Mist Essence (Essence Reaver stays 25), added exact 1:1 spectral shard particles flying from receipt cards to your Shop currency, and polished Skip/encounter audio handling.',
+      ],
+    },
     {
       version: '2.4.0',
       date: '2026-12-25',

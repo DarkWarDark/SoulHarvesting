@@ -31,6 +31,7 @@ export const ALL_FEED_RITUALS = new Set([
   'karthus_requiem',
   'viego_domination',
   'viego_echo',
+  'senna_absolution',
 ]);
 export const VALID_REGIONS = new Set([
   'euw', 'na', 'eune', 'kr', 'br', 'lan', 'las', 'oce', 'tr', 'jp', 'ru',
@@ -70,6 +71,7 @@ export function createD1Store(db, fallbackKv = null) {
   }
 
   return {
+    _d1: db,
     async get(key) {
       const k = String(key || '');
       if (!k) return null;
@@ -130,6 +132,88 @@ export function createD1Store(db, fallbackKv = null) {
       await db.prepare('DELETE FROM kv_store WHERE key = ?').bind(k).run();
     },
   };
+}
+
+/**
+ * Atomic per-actor lock to prevent parallel macro / race-condition exploits.
+ * Uses SQLite/D1 conditional UPSERT ... RETURNING when backed by SOUL_DB,
+ * with an in-memory lock map fallback for MockKV/legacy KV.
+ */
+export async function acquireActorLock(kv, lockKey, ttlMs = 5000) {
+  if (!kv || !lockKey) return true;
+  const now = Date.now();
+  const expiresAt = now + Math.max(500, ttlMs);
+  if (kv._d1 && typeof kv._d1.prepare === 'function') {
+    try {
+      const row = await kv._d1
+        .prepare(
+          'INSERT INTO kv_store (key, value, expires_at) VALUES (?, ?, ?) ' +
+            'ON CONFLICT(key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at ' +
+            'WHERE kv_store.expires_at IS NULL OR kv_store.expires_at <= ? ' +
+            'RETURNING key'
+        )
+        .bind(lockKey, '1', expiresAt, now)
+        .first();
+      return Boolean(row && row.key);
+    } catch (_err) {
+      return false;
+    }
+  }
+  if (!kv._locks) kv._locks = new Map();
+  const cur = kv._locks.get(lockKey) || 0;
+  if (cur > now) return false;
+  kv._locks.set(lockKey, expiresAt);
+  return true;
+}
+
+/**
+ * Atomically checks and increments an hourly quota counter so concurrent
+ * requests cannot exceed `limit`.
+ */
+export async function tryConsumeHourlyQuota(kv, rateKey, limit, ttlSec = RATE_LIMIT_TTL_SECONDS) {
+  const cap = Math.max(1, Math.floor(Number(limit) || 1));
+  if (kv && kv._d1 && typeof kv._d1.prepare === 'function') {
+    const expiresAt = Date.now() + Math.max(60, ttlSec) * 1000;
+    const row = await kv._d1
+      .prepare(
+        'INSERT INTO kv_store (key, value, expires_at) VALUES (?, ?, ?) ' +
+          'ON CONFLICT(key) DO UPDATE SET ' +
+          'value = CAST(CAST(kv_store.value AS INTEGER) + 1 AS TEXT), ' +
+          'expires_at = excluded.expires_at ' +
+          'WHERE CAST(kv_store.value AS INTEGER) < ? ' +
+          'RETURNING value'
+      )
+      .bind(rateKey, '1', expiresAt, cap)
+      .first();
+    if (!row) return { ok: false, used: cap };
+    return { ok: true, used: Math.max(1, parseInt(row.value || '1', 10) || 1) };
+  }
+  const raw = await kv.get(rateKey);
+  const used = Math.max(0, parseInt(raw || '0', 10) || 0);
+  if (used >= cap) return { ok: false, used };
+  const nextUsed = used + 1;
+  await kv.put(rateKey, String(nextUsed), { expirationTtl: ttlSec });
+  return { ok: true, used: nextUsed };
+}
+
+export async function refundHourlyQuota(kv, rateKey) {
+  if (!kv || !rateKey) return;
+  if (kv._d1 && typeof kv._d1.prepare === 'function') {
+    try {
+      await kv._d1
+        .prepare(
+          'UPDATE kv_store SET value = CAST(MAX(0, CAST(value AS INTEGER) - 1) AS TEXT) WHERE key = ?'
+        )
+        .bind(rateKey)
+        .run();
+    } catch (_err) {
+      // ignore
+    }
+    return;
+  }
+  const raw = await kv.get(rateKey);
+  const used = Math.max(0, parseInt(raw || '0', 10) || 0);
+  await kv.put(rateKey, String(Math.max(0, used - 1)), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
 }
 
 export function getKv(env) {
@@ -388,6 +472,7 @@ export function normalizeUserStats(raw) {
     mordeWindowSouls: Math.max(0, Math.floor(Number(s.mordeWindowSouls) || 0)),
     viegoWitnessed: Boolean(s.viegoWitnessed),
     kindredWitnessed: Boolean(s.kindredWitnessed),
+    sennaWitnessed: Boolean(s.sennaWitnessed),
     kalistaStreak: Math.max(0, Math.floor(Number(s.kalistaStreak) || 0)),
     karthusStreak: Math.max(0, Math.floor(Number(s.karthusStreak) || 0)),
     surgeKarthusCount: Math.max(0, Math.floor(Number(s.surgeKarthusCount) || 0)),
@@ -423,9 +508,10 @@ export function computeNextDailyStreak(prevStats, nowMs = Date.now()) {
   return { count, bestCount, lastDayKey: todayKey, incremented };
 }
 
-export function computeAchievementBonuses(achievements, stats) {
+export function computeAchievementBonuses(achievements, stats, opts = {}) {
   const map = normalizeAchievements(achievements);
   const st = normalizeUserStats(stats);
+  const unlockedSenna = Boolean(opts && opts.unlockedSenna);
   const hasFirstSin = Boolean(map[ACHIEVEMENT_IDS.FIRST_SIN_SEALED]);
   const hasIronRevenant = Boolean(map[ACHIEVEMENT_IDS.IRON_REVENANT]);
   const hasOathsworn = Boolean(map[ACHIEVEMENT_IDS.OATHSWORN_PIERCER]);
@@ -474,6 +560,7 @@ export function computeAchievementBonuses(achievements, stats) {
       viego: hasSovereign || st.viegoWitnessed,
       kindred: hasLambsDenial || st.kindredWitnessed,
       fiddlesticks: hasHarbinger,
+      senna: unlockedSenna || st.sennaWitnessed,
     },
   };
 }
@@ -481,6 +568,11 @@ export function computeAchievementBonuses(achievements, stats) {
 export const SHOP_MAX_EQUIPPED = 3;
 export const SHOP_COMING_SOON_SLOTS = 3;
 export const DEATHS_DANCE_PER_REAP = 0.001;
+export const SENNA_SECRET_ID = 'senna_unlock';
+export const SENNA_UNLOCK_COST = 500;
+export const SENNA_SECOND_HALF_ESSENCE = 1;
+export const SENNA_ENCOUNTER_BONUS_SOULS = 1;
+export const DAILY_STREAK_BONUS_ESSENCE = 5;
 
 export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
@@ -494,7 +586,7 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: 'the_collector',
     name: 'The Collector',
-    cost: 50,
+    cost: 55,
     accent: '#f59e0b',
     shortStat: '+3 Essence on last 2 quota',
     description: 'Your last 2 harvests of the hourly quota grant +3 Mist Essence each.',
@@ -502,7 +594,7 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: 'ludens_echo',
     name: "Luden's Echo",
-    cost: 35,
+    cost: 40,
     accent: '#a78bfa',
     shortStat: '40% Wisp +2 Essence',
     description: 'Finished Wisp trials have a 40% chance to drop +2 Mist Essence.',
@@ -510,15 +602,15 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: 'thornmail',
     name: 'Thornmail',
-    cost: 50,
+    cost: 55,
     accent: '#ef4444',
     shortStat: '+5 Essence / champion',
-    description: 'Any champion encounter (Kalista, Karthus, Viego, Kindred, or Fiddlesticks) grants +5 Mist Essence.',
+    description: 'Any champion encounter grants +5 Mist Essence.',
   }),
   Object.freeze({
     id: 'phantom_dancer',
     name: 'Phantom Dancer',
-    cost: 30,
+    cost: 35,
     accent: '#2de2b3',
     shortStat: '-20% Wisp respawn',
     description: 'Wisp trials respawn 20% faster.',
@@ -526,15 +618,15 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: 'infinity_edge',
     name: 'Infinity Edge',
-    cost: 125,
+    cost: 130,
     accent: '#fbbf24',
-    shortStat: '5% Double Harvest (2x cap)',
-    description: 'Every valid harvest has a 5% chance to double souls and Mist Essence (capped at 2x with Twin Harvest).',
+    shortStat: '6% Double Harvest (+Twin = 7%)',
+    description: 'Every valid harvest has a 6% chance to double souls and Mist Essence (stacks additively with Twin Harvest for 7%).',
   }),
   Object.freeze({
     id: 'rabadons_deathcap',
     name: "Rabadon's Deathcap",
-    cost: 125,
+    cost: 130,
     accent: '#c084fc',
     shortStat: '+2 Hourly Reap Limit',
     description: 'Grants +2 permanent Hourly Reap Limit while equipped.',
@@ -542,7 +634,7 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: 'deaths_dance',
     name: "Death's Dance",
-    cost: 70,
+    cost: 75,
     accent: '#fb7185',
     shortStat: '+0.1% rare / hourly reap',
     description: 'Every reap in the current clock hour grants +0.1% rare encounter chance (resets on the hour).',
@@ -550,7 +642,7 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({
     id: 'seraphs_embrace',
     name: "Seraph's Embrace",
-    cost: 85,
+    cost: 90,
     accent: '#60a5fa',
     shortStat: '+1 Soul / 7 reaps',
     description: 'Every 7 valid harvests grants +1 bonus soul.',
@@ -600,7 +692,14 @@ export function normalizeShopState(raw) {
         : '',
   };
 
-  return { essence, ownedItems, equippedItems, itemState };
+  const unlockedSenna = Boolean(src.unlockedSenna);
+
+  return { essence, ownedItems, equippedItems, itemState, unlockedSenna };
+}
+
+export function isSennaUnlocked(userOrShop) {
+  if (!userOrShop || typeof userOrShop !== 'object') return false;
+  return Boolean(userOrShop.unlockedSenna || (userOrShop.shop && userOrShop.shop.unlockedSenna));
 }
 
 export function hasEquippedItem(shop, itemId) {

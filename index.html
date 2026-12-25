@@ -117,11 +117,11 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./css/tokens.css?v=20261222v1" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261225v1" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261225v3" />
     <link rel="stylesheet" href="./css/presences.css?v=20261220v12" />
     <link rel="stylesheet" href="./css/rituals.css?v=20261222v1" />
-    <link rel="stylesheet" href="./css/encounters.css?v=20261253v2" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261225v9" />
+    <link rel="stylesheet" href="./css/encounters.css?v=20261253v7" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261225v14" />
   </head>
   <body>
     <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
@@ -334,13 +334,13 @@
             type="button"
             id="open-compendium-btn"
             class="nav-pill"
-            title="Shadow Isles Compendium: Unlock 7 rare champion encounters"
+            title="Shadow Isles Compendium: Unlock 8 rare champion encounters"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 7v14" />
               <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
             </svg>
-            <span id="compendium-nav-label">Compendium (0/7)</span>
+            <span id="compendium-nav-label">Compendium (0/8)</span>
           </button>
 
           <button
@@ -782,6 +782,10 @@
                 <div class="hourly-quota-bar" aria-hidden="true">
                   <span id="hourly-quota-fill" style="width: 0%;"></span>
                 </div>
+                <div id="senna-absolution-pill" class="senna-absolution-pill hidden" role="status">
+                  <span class="senna-absolution-dot" aria-hidden="true"></span>
+                  <span>ABSOLUTION ACTIVE: +1 Mist Essence / reap</span>
+                </div>
               </div>
 
               <div id="wisp-empowered-badge" class="wisp-empowered-badge hidden" role="status" aria-live="polite">
@@ -873,6 +877,73 @@
       <div id="karthus-apparition" class="karthus-apparition" aria-hidden="true">
         <div class="karthus-apparition-art"></div>
       </div>
+      <div id="senna-apparition" class="senna-apparition" aria-hidden="true">
+        <div class="senna-apparition-art">
+          <div class="senna-pose-layer pose-aim"></div>
+          <div class="senna-muzzle-charge" aria-hidden="true"></div>
+        </div>
+      </div>
+      <svg
+        id="senna-relic-blast"
+        class="senna-relic-blast"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="sennaBeamCore" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#f3ead6" stop-opacity="1" />
+            <stop offset="38%" stop-color="#ede3cc" stop-opacity="0.96" />
+            <stop offset="76%" stop-color="#c89b3c" stop-opacity="0.88" />
+            <stop offset="100%" stop-color="#8a6420" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="sennaBeamHalo" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#c89b3c" stop-opacity="0.72" />
+            <stop offset="35%" stop-color="#9e7426" stop-opacity="0.62" />
+            <stop offset="75%" stop-color="#5c4114" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="#08090c" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="sennaBeamRail" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#1f170c" stop-opacity="0.85" />
+            <stop offset="42%" stop-color="#3a2910" stop-opacity="0.62" />
+            <stop offset="100%" stop-color="#08090c" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="sennaShadowRibbon" x1="100%" y1="50%" x2="0%" y2="50%">
+            <stop offset="0%" stop-color="#c89b3c" stop-opacity="0.86" />
+            <stop offset="32%" stop-color="#1c150c" stop-opacity="0.92" />
+            <stop offset="74%" stop-color="#08090c" stop-opacity="0.86" />
+            <stop offset="100%" stop-color="#08090c" stop-opacity="0" />
+          </linearGradient>
+          <radialGradient id="sennaImpactBurst" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#f3ead6" stop-opacity="0.92" />
+            <stop offset="28%" stop-color="#c89b3c" stop-opacity="0.78" />
+            <stop offset="58%" stop-color="#7c5819" stop-opacity="0.4" />
+            <stop offset="100%" stop-color="#08090c" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <!-- Muzzle flare starburst aligned to barrel tip (~817, 455) -->
+        <g class="senna-muzzle-flare-group">
+          <circle cx="817" cy="455" r="102" fill="url(#sennaImpactBurst)" class="senna-muzzle-flare-orb" />
+          <polygon points="817,350 833,439 922,455 833,471 817,560 801,471 712,455 801,439" fill="#ede3cc" class="senna-muzzle-star" />
+        </g>
+        <!-- Straight horizontal Relic Cannon laser from barrel (817, 455) straight through center card -->
+        <g class="senna-beam-group">
+          <path d="M817 455 L-80 455" class="senna-beam-rail" />
+          <path d="M817 455 L-80 455" class="senna-beam-halo" />
+          <path d="M817 455 L-80 455" class="senna-beam-core" />
+          <path d="M817 455 C710 422, 570 488, 430 455 C260 422, 90 488, -80 455" class="senna-beam-ribbon r1" />
+          <path d="M817 455 C710 488, 570 422, 430 455 C260 488, 90 422, -80 455" class="senna-beam-ribbon r2" />
+        </g>
+        <!-- Center reap-card impact blast (720, 450) -->
+        <g class="senna-impact-group">
+          <circle cx="720" cy="450" r="195" fill="url(#sennaImpactBurst)" class="senna-impact-orb" />
+          <circle cx="720" cy="450" r="78" class="senna-impact-ring r1" />
+          <circle cx="720" cy="450" r="56" class="senna-impact-ring r2" />
+          <circle cx="720" cy="450" r="38" class="senna-impact-ring r3" />
+          <polygon points="720,300 738,412 855,355 768,442 895,468 762,482 820,585 724,492 645,595 688,480 560,468 680,432 612,340 704,408" fill="#ede3cc" class="senna-impact-shards" />
+        </g>
+      </svg>
+      <div id="senna-blast-flash" class="senna-blast-flash" aria-hidden="true"></div>
       <div id="karthus-sky-beam" class="karthus-sky-beam" aria-hidden="true"></div>
       <svg
         id="viego-page-swirl"
@@ -1403,6 +1474,8 @@
           <p id="shop-status-msg" class="shop-status-msg" hidden role="status"></p>
           <div class="shop-section-label">9-Item Pool</div>
           <div id="shop-item-grid" class="shop-item-grid"></div>
+          <div class="shop-section-label shop-secret-section-label">Secret Sanctum Unlock</div>
+          <div id="shop-secret-slot" class="shop-secret-slot"></div>
         </div>
       </div>
     </div>
@@ -1412,7 +1485,7 @@
       <div id="changelog-modal" class="vault-modal changelog-modal-panel" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
         <div class="modal-header">
           <div>
-            <h3 id="changelog-title">Patch Notes &mdash; v2.4.0</h3>
+            <h3 id="changelog-title">Patch Notes &mdash; v2.5.0</h3>
             <p class="modal-subtitle">What&rsquo;s new in the Shadow Isles Sanctum</p>
           </div>
           <button type="button" id="changelog-close" class="icon-btn" aria-label="Close Patch Notes">
@@ -1435,29 +1508,29 @@
 
     <!-- Core Data, Storage & Shield -->
     <script defer src="./js/core/utils.js?v=20261220v2"></script>
-    <script defer src="./js/core/data.js?v=20261225v6"></script>
-    <script defer src="./js/data/changelog.js?v=20261225v3"></script>
-    <script defer src="./js/core/soulStore.js?v=20261225v1"></script>
-    <script defer src="./js/core/soulShield.js?v=20261225v3"></script>
-    <script defer src="./js/core/share.js?v=20261219v1"></script>
+    <script defer src="./js/core/data.js?v=20261225v13"></script>
+    <script defer src="./js/data/changelog.js?v=20261225v4"></script>
+    <script defer src="./js/core/soulStore.js?v=20261225v2"></script>
+    <script defer src="./js/core/soulShield.js?v=20261225v6"></script>
+    <script defer src="./js/core/share.js?v=20261225v2"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
-    <script defer src="./js/fx/audio.js?v=20261225v4"></script>
-    <script defer src="./js/fx/mistCanvas.js?v=20261222v2"></script>
+    <script defer src="./js/fx/audio.js?v=20261225v8"></script>
+    <script defer src="./js/fx/mistCanvas.js?v=20261225v4"></script>
     <script defer src="./js/fx/lantern.js?v=20261220v12"></script>
-    <script defer src="./js/fx/receiptCard.js?v=20261221v1"></script>
+    <script defer src="./js/fx/receiptCard.js?v=20261225v3"></script>
     <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261225v2"></script>
-    <script defer src="./js/ui/profile.js?v=20261225v5"></script>
-    <script defer src="./js/ui/shop.js?v=20261225v10"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261225v12"></script>
+    <script defer src="./js/ui/profile.js?v=20261225v6"></script>
+    <script defer src="./js/ui/shop.js?v=20261225v21"></script>
     <script defer src="./js/ui/changelog.js?v=20261225v1"></script>
     <script defer src="./js/ui/adsToggle.js?v=20261225v2"></script>
     <script defer src="./js/ui/vault.js?v=20261223v1"></script>
-    <script defer src="./js/ui/mistFeed.js?v=20261219v3"></script>
-    <script defer src="./js/ui/eventsHud.js?v=20261219v3"></script>
+    <script defer src="./js/ui/mistFeed.js?v=20261225v4"></script>
+    <script defer src="./js/ui/eventsHud.js?v=20261225v4"></script>
     <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
-    <script defer src="./js/ui/wisps.js?v=20261225v3"></script>
-    <script defer src="./js/ui/devPreview.js?v=20261220v3"></script>
-    <script defer src="./js/ui/app.js?v=20261225v9"></script>
+    <script defer src="./js/ui/wisps.js?v=20261225v5"></script>
+    <script defer src="./js/ui/devPreview.js?v=20261225v3"></script>
+    <script defer src="./js/ui/app.js?v=20261225v14"></script>
   </body>
 </html>

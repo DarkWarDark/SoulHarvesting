@@ -12,9 +12,9 @@
     maxGameNameLen: 32,
     maxTagLen: 10,
     maxCrimeLen: 60,
-    reapMinGapMs: 2500,
+    reapMinGapMs: 700,
     reapWindowMs: 60 * 1000,
-    reapMaxPerWindow: 6,
+    reapMaxPerWindow: 25,
     searchMinGapMs: 500,
     searchWindowMs: 60 * 1000,
     searchMaxPerWindow: 20,
@@ -395,10 +395,12 @@
     var forceKarthus = Boolean(ns._forceNextKarthus);
     var forceViego = Boolean(ns._forceNextViego);
     var forceViegoDouble = Boolean(ns._forceNextViegoDouble);
+    var forceSenna = Boolean(ns._forceNextSenna);
     ns._forceNextKalista = false;
     ns._forceNextKarthus = false;
     ns._forceNextViego = false;
     ns._forceNextViegoDouble = false;
+    ns._forceNextSenna = false;
 
     var activeViego = this.getViegoState(now);
     var remainingAfterReap = Math.max(0, hourly.limit - (hourly.used + 1));
@@ -409,10 +411,11 @@
       viegoTriggered: false,
       viegoDouble: false,
       viegoEnded: false,
+      senna: false,
       nextViego: null,
     };
 
-    var isForcedTest = Boolean(forceKalista || forceKarthus || forceViego || forceViegoDouble);
+    var isForcedTest = Boolean(forceKalista || forceKarthus || forceViego || forceViegoDouble || forceSenna);
 
     if (activeViego.active && !forceKalista && !forceKarthus) {
       if (!isForcedTest && typeof ns.rollKindredIntervention === 'function') {
@@ -460,22 +463,25 @@
       ? 'kalista'
       : forceKarthus
         ? 'karthus'
-        : forceViego
-          ? 'viego'
-          : typeof ns.rollTwoStageEncounter === 'function'
-            ? ns.rollTwoStageEncounter({
-                nowMs: now,
-                isSurge:
-                  (typeof document !== 'undefined' && document.body && document.body.classList.contains('morde-event-active')) ||
-                  (ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive(now) : false),
-                allowViego: remainingAfterReap > 0,
-                rareChanceBonus:
-                  ((this.bonuses && this.bonuses.rareChanceBonus) || 0) +
-                  (ns.shop && typeof ns.shop.getDeathsDanceRareBonus === 'function'
-                    ? ns.shop.getDeathsDanceRareBonus(now)
-                    : 0),
-              })
-            : null;
+        : forceSenna
+          ? 'senna'
+          : forceViego
+            ? 'viego'
+            : typeof ns.rollTwoStageEncounter === 'function'
+              ? ns.rollTwoStageEncounter({
+                  nowMs: now,
+                  isSurge:
+                    (typeof document !== 'undefined' && document.body && document.body.classList.contains('morde-event-active')) ||
+                    (ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive(now) : false),
+                  allowViego: remainingAfterReap > 0,
+                  allowSenna: Boolean(ns.shop && typeof ns.shop.isSennaUnlocked === 'function' && ns.shop.isSennaUnlocked()),
+                  rareChanceBonus:
+                    ((this.bonuses && this.bonuses.rareChanceBonus) || 0) +
+                    (ns.shop && typeof ns.shop.getDeathsDanceRareBonus === 'function'
+                      ? ns.shop.getDeathsDanceRareBonus(now)
+                      : 0),
+                })
+              : null;
 
     // Separate, independent Kindred wildcard roll (bypasses Viego lock & never dilutes Kalista/Karthus/Viego odds)
     if (!isForcedTest && typeof ns.rollKindredIntervention === 'function') {
@@ -498,6 +504,8 @@
       res.kalista = true;
     } else if (encounter === 'karthus') {
       res.karthus = true;
+    } else if (encounter === 'senna') {
+      res.senna = true;
     } else if (encounter === 'viego') {
       res.viegoTriggered = true;
       var canPersist = remainingAfterReap > 0;
@@ -557,8 +565,22 @@
     }
 
     var bonusSouls = roll && roll.karthus ? karthusCfg.bonusSouls || 3 : roll && roll.viegoDouble ? 2 : 1;
-    var twinHarvest = Boolean(this.bonuses && this.bonuses.twinHarvestChance > 0 && Math.random() < this.bonuses.twinHarvestChance);
-    if (twinHarvest) bonusSouls *= 2;
+    if (roll && roll.senna) bonusSouls += 1;
+    var twinChance = (this.bonuses && this.bonuses.twinHarvestChance) || 0;
+    var hasIE = Boolean(ns.shop && typeof ns.shop.hasEquipped === 'function' && ns.shop.hasEquipped('infinity_edge'));
+    var ieChance = hasIE ? 0.06 : 0;
+    var combinedDouble = twinChance + ieChance;
+    var twinHarvest = false;
+    var infinityEdgeCrit = false;
+    if (combinedDouble > 0) {
+      var doubleRoll = Math.random();
+      if (doubleRoll < twinChance) {
+        twinHarvest = true;
+      } else if (doubleRoll < combinedDouble) {
+        infinityEdgeCrit = true;
+      }
+    }
+    if (twinHarvest || infinityEdgeCrit) bonusSouls *= 2;
     var wispEmpoweredConsumed = Boolean(opts.consumeWispBuff);
     if (wispEmpoweredConsumed) bonusSouls += 1;
     var resolvedRitual =
@@ -566,7 +588,9 @@
         ? 'karthus_requiem'
         : roll && roll.viegoTriggered
           ? 'viego_domination'
-          : opts.safeRitualId;
+          : roll && roll.senna
+            ? 'senna_absolution'
+            : opts.safeRitualId;
 
     return {
       key: id.key,
@@ -582,7 +606,9 @@
       viegoActive: Boolean(roll && roll.nextViego && roll.nextViego.active),
       viegoDouble: Boolean(roll && roll.viegoDouble),
       viegoEnded: Boolean(roll && roll.viegoEnded),
+      sennaAbsolution: Boolean(roll && roll.senna),
       twinHarvest: twinHarvest,
+      infinityEdgeCrit: infinityEdgeCrit,
       wispEmpoweredConsumed: wispEmpoweredConsumed,
       viego: (roll && roll.nextViego) || null,
       bonusSouls: bonusSouls,
@@ -759,6 +785,7 @@
               viegoActive: currentViego.active,
               viegoDouble: isViegoDouble,
               viegoEnded: Boolean(saved && saved.viegoEnded),
+              sennaAbsolution: Boolean(saved && saved.sennaAbsolution),
               twinHarvest: isTwinHarvest,
               infinityEdgeCrit: Boolean(saved && saved.infinityEdgeCrit),
               wispEmpoweredConsumed: wispConsumed,

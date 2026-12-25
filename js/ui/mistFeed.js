@@ -12,6 +12,7 @@
     karthus_requiem: 'Marked by Requiem (+3)',
     viego_domination: 'Possessed by the Ruined King',
     viego_echo: 'Ruined Echo (+2)',
+    senna_absolution: 'Absolution by Senna (+1 Bonus Soul)',
     fiddlesticks_ambush: 'I\u2019m coming to help... Where are you?',
   };
 
@@ -61,6 +62,7 @@
         var isKalista = item.ritualId === 'kalista_save';
         var isKarthus = item.ritualId === 'karthus_requiem';
         var isViego = item.ritualId === 'viego_domination' || item.ritualId === 'viego_echo';
+        var isSenna = item.ritualId === 'senna_absolution';
         var isFiddle = item.ritualId === 'fiddlesticks_ambush';
         var ritual = ns.getRitualMeta(item.ritualId);
         var regionMeta = ns.getRegion ? ns.getRegion(item.region) : null;
@@ -76,6 +78,7 @@
           (isKalista ? ' is-kalista' : '') +
           (isKarthus ? ' is-karthus' : '') +
           (isViego ? ' is-viego' : '') +
+          (isSenna ? ' is-senna' : '') +
           (isFiddle ? ' is-fiddle' : '') +
           '" style="--feed-accent:' + ns.escapeHtml(ritual.accent) + '">' +
           '  <span class="mist-feed-ritual">' + ns.escapeHtml(ritual.shortLabel) + '</span>' +
