@@ -17,6 +17,7 @@ import {
     isTrustedBotRequest,
     computeAchievementBonuses,
     normalizeShopState,
+    isSennaUnlocked,
 } from './_shared.js';
 
 export { constantTimeEqual, isRiotApiConfigured };
@@ -101,6 +102,8 @@ export function toPublicUser(user) {
     if (!user || !user.discordId) return null;
     const achievements = normalizeAchievements(user.achievements);
     const stats = normalizeUserStats(user.stats);
+    const unlockedSenna = isSennaUnlocked(user);
+    const shop = normalizeShopState({ ...(user.shop || {}), unlockedSenna });
     return {
         username: user.username,
         usernameKey: user.usernameKey,
@@ -114,8 +117,9 @@ export function toPublicUser(user) {
         discordAvatar: user.discordAvatar || null,
         achievements,
         stats,
-        bonuses: computeAchievementBonuses(achievements, stats),
-        shop: normalizeShopState(user.shop),
+        unlockedSenna,
+        bonuses: computeAchievementBonuses(achievements, stats, { unlockedSenna }),
+        shop,
     };
 }
 

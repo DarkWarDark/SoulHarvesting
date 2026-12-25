@@ -118,6 +118,31 @@
       ctx.reapStage.startKarthusRequiem(payload);
     };
 
+    ns.previewSenna = function (sampleName) {
+      var payload = buildPreviewBase(sampleName, ns.getRitualMeta('senna_absolution'), {
+        bonusSouls: 2,
+        sennaAbsolution: true,
+        essenceGained: 2,
+        itemProcs: ['senna_absolution'],
+        onSennaBlast: function () {
+          if (ctx.mistCanvas && typeof ctx.mistCanvas.triggerBurst === 'function') {
+            ctx.mistCanvas.triggerBurst('senna_absolution');
+          }
+        },
+      });
+      if (ns.isLocalDevHost && ns.isLocalDevHost() && ctx.profile && ctx.profile.getProfile()) {
+        var sp = ctx.profile.getProfile();
+        ctx.profile.handleUnlockedAchievements(
+          [],
+          null,
+          Object.assign({}, sp.stats || {}, { sennaWitnessed: true })
+        );
+      }
+      if (ctx.reapStage && typeof ctx.reapStage.startSennaAbsolution === 'function') {
+        ctx.reapStage.startSennaAbsolution(payload);
+      }
+    };
+
     ns.previewViego = function (sampleName) {
       var payload = buildPreviewBase(sampleName, ns.getRitualMeta('viego_domination'), { viegoTriggered: true });
       if (document.body) document.body.classList.remove('viego-active');
@@ -253,6 +278,7 @@
           viegoWitnessed: true,
           kindredWitnessed: true,
           fiddlesticksWitnessed: true,
+          sennaWitnessed: true,
           ritualCounts: { lantern: 3, shatter: 3, iron_curse: 3, perma_mute: 3 },
           regionsHarvested: (ns.REGIONS || []).map(function (r) { return r.id; }),
         });

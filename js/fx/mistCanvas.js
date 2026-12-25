@@ -328,6 +328,14 @@
       });
       this.emitShockwave(cx, cy, 22, maxDim * 0.55, 0.94, '#f8fafc');
       this.emitShockwave(cx, cy, 12, maxDim * 0.38, 0.88, '#38bdf8');
+    } else if (ritualId === 'senna_absolution') {
+      this.emitRadial(cx, cy, {
+        count: 68, posJitter: 36, speedMin: 3.6, speedSpread: 11, sizeMin: 2.4, sizeSpread: 5.0,
+        alpha: 0.98, decayMin: 0.011, decaySpread: 0.01, mode: 'spark',
+        pickColor: function (idx) { return idx % 3 === 0 ? '#ede3cc' : idx % 2 === 0 ? '#c89b3c' : '#7c5819'; },
+      });
+      this.emitShockwave(cx, cy, 22, maxDim * 0.55, 0.9, '#c89b3c');
+      this.emitShockwave(cx, cy, 12, maxDim * 0.36, 0.78, '#ede3cc');
     } else if (ritualId === 'karthus_requiem') {
       var pillarCount = this.reducedMotion ? 26 : 64;
       for (i = 0; i < pillarCount; i++) {

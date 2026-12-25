@@ -616,13 +616,20 @@
       this.profile.handleUnlockedAchievements(unlockIds, null, nextStats);
     }
 
+    var wispEssSuffix = '';
     if (this.shop && typeof this.shop.applyOfflineWispDrop === 'function') {
       var offlineDrop = this.shop.applyOfflineWispDrop();
-      if (offlineDrop > 0) {
-        if (typeof this.shop.triggerItemProcEffects === 'function') {
-          this.shop.triggerItemProcEffects(['ludens_echo']);
-        }
-        this.showPayoffBanner('Luden\u2019s Echo dropped +' + offlineDrop + ' Mist Essence!', 'soul');
+      var baseGain = offlineDrop && typeof offlineDrop === 'object' ? Number(offlineDrop.base) || 0 : 0;
+      var ludensGain = offlineDrop && typeof offlineDrop === 'object' ? Number(offlineDrop.ludens) || 0 : 0;
+      if (ludensGain > 0 && typeof this.shop.triggerItemProcEffects === 'function') {
+        this.shop.triggerItemProcEffects(['ludens_echo']);
+      }
+      if (baseGain > 0 && ludensGain > 0) {
+        wispEssSuffix = " \u00B7 +" + baseGain + " Mist Essence \u00B7 Luden's Echo (+" + ludensGain + ')';
+      } else if (ludensGain > 0) {
+        wispEssSuffix = " \u00B7 Luden's Echo (+" + ludensGain + ' Mist Essence)';
+      } else if (baseGain > 0) {
+        wispEssSuffix = ' \u00B7 +' + baseGain + ' Mist Essence';
       }
     }
 
@@ -645,13 +652,13 @@
           .catch(function () {});
       }
       this.onSyncLantern();
-      this.showPayoffBanner('+1 Soul from Wisp Essence', 'soul');
+      this.showPayoffBanner('+1 Soul from Wisp Essence' + wispEssSuffix, 'soul');
     } else {
       if (this.shield && typeof this.shield.setWispEmpowered === 'function') {
         this.shield.setWispEmpowered(true);
       }
       this.syncEmpoweredUI();
-      this.showPayoffBanner('Wisp Empowered (+1 Bonus Soul on Next Harvest)', 'buff');
+      this.showPayoffBanner('Wisp Empowered (+1 Bonus Soul on Next Harvest)' + wispEssSuffix, 'buff');
     }
   };
 
@@ -695,13 +702,23 @@
           }
         }
 
-        var didLudens = res.ludensEchoProc || (Number(res.essenceGained) || 0) > 0;
-        if (didLudens && self.shop && typeof self.shop.triggerItemProcEffects === 'function') {
+        var baseEss = typeof res.wispBaseEssence === 'number' ? res.wispBaseEssence : 0;
+        var ludensEss = typeof res.ludensEssenceGained === 'number'
+          ? res.ludensEssenceGained
+          : (res.ludensEchoProc ? 2 : 0);
+        if (ludensEss > 0 && self.shop && typeof self.shop.triggerItemProcEffects === 'function') {
           self.shop.triggerItemProcEffects(['ludens_echo']);
         }
-        var ludensSuffix = didLudens
-          ? " \u00B7 Luden's Echo (+" + (Number(res.essenceGained) || 2) + ' Mist Essence)'
-          : '';
+        var essSuffix = '';
+        if (baseEss > 0 && ludensEss > 0) {
+          essSuffix = " \u00B7 +" + baseEss + " Mist Essence \u00B7 Luden's Echo (+" + ludensEss + ')';
+        } else if (ludensEss > 0) {
+          essSuffix = " \u00B7 Luden's Echo (+" + ludensEss + ' Mist Essence)';
+        } else if (baseEss > 0) {
+          essSuffix = ' \u00B7 +' + baseEss + ' Mist Essence';
+        } else if ((Number(res.essenceGained) || 0) > 0) {
+          essSuffix = ' \u00B7 +' + Number(res.essenceGained) + ' Mist Essence';
+        }
         if (res.mode === 'direct_soul') {
           self.onLocalSoulAward(Number(res.bonusSouls) || 1);
           if (res.daily && self.vault) {
@@ -714,10 +731,10 @@
           }
           self.syncEmpoweredUI();
           self.onSyncLantern();
-          self.showPayoffBanner('+1 Soul from Wisp Essence' + ludensSuffix, 'soul');
+          self.showPayoffBanner('+1 Soul from Wisp Essence' + essSuffix, 'soul');
         } else {
           self.syncEmpoweredUI();
-          self.showPayoffBanner('Wisp Empowered (+1 Bonus Soul on Next Harvest)' + ludensSuffix, 'buff');
+          self.showPayoffBanner('Wisp Empowered (+1 Bonus Soul on Next Harvest)' + essSuffix, 'buff');
         }
       })
       .catch(function (err) {

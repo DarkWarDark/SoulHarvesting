@@ -157,6 +157,7 @@
       : function () { return true; };
 
     this.phase = 'idle';
+    this._essenceOrbsFiredForReap = false;
     this.skipLocked = false;
     this.pendingSkipCommit = null;
     this.isKindredHijackActive = false;
@@ -167,9 +168,11 @@
     this.countdownId = null;
     this.shareTimers = [];
     this.kindredTimers = [];
+    this.sennaTimers = [];
     this.lastFocusedEl = null;
     this.currentReap = null;
     this.currentShield = null;
+    this._essenceOrbsFiredForReap = false;
 
     var self = this;
     if (this.backdrop) {
@@ -191,6 +194,7 @@
       this.phase === 'karthus_requiem' ||
       this.phase === 'viego_domination' ||
       this.phase === 'kalista_save' ||
+      this.phase === 'senna_absolution' ||
       this.phase === 'kindred_respite'
     );
   };
@@ -207,6 +211,10 @@
       'kalista-apparition-active',
       'karthus-apparition-active',
       'viego-apparition-active',
+      'senna-apparition-active',
+      'senna-pose-aim',
+      'senna-blast-active',
+      'senna-card-impact',
       'kindred-apparition-active',
       'kindred-pose-draw',
       'kindred-shot-active',
@@ -220,6 +228,7 @@
     if (this.isKindredHijackActive || this.phase === 'kindred_respite') return 'kindred';
     if (this.phase === 'karthus_requiem') return 'karthus';
     if (this.phase === 'kalista_save') return 'kalista';
+    if (this.phase === 'senna_absolution') return 'senna';
     if (this.phase === 'viego_domination') return 'viego';
     if (this.phase === 'ritual' && this.currentReap && this.currentReap.ritual && this.currentReap.ritual.id === 'realm_of_death') {
       return 'mordekaiser';
@@ -297,6 +306,11 @@
     this.kindredTimers = [];
   };
 
+  ReapStageController.prototype.clearSennaTimers = function () {
+    for (var i = 0; i < this.sennaTimers.length; i++) clearTimeout(this.sennaTimers[i]);
+    this.sennaTimers = [];
+  };
+
   ReapStageController.prototype.clearAllTimers = function (opts) {
     var keepKalistaTail = Boolean(opts && opts.keepKalistaTail);
     if (this.timerId) { clearTimeout(this.timerId); this.timerId = null; }
@@ -304,18 +318,35 @@
     if (this.viegoBlastTimerId) { clearTimeout(this.viegoBlastTimerId); this.viegoBlastTimerId = null; }
     this.clearShareTimers();
     this.clearKindredTimers();
+    this.clearSennaTimers();
     if (!keepKalistaTail) {
       if (this.kalistaTailTimerId) { clearTimeout(this.kalistaTailTimerId); this.kalistaTailTimerId = null; }
       if (document.body) {
-        document.body.classList.remove('kalista-intervening', 'karthus-intervening', 'viego-intervening', 'kindred-intervening');
+        document.body.classList.remove('kalista-intervening', 'karthus-intervening', 'viego-intervening', 'senna-intervening', 'kindred-intervening');
       }
     }
+  };
+
+  ReapStageController.prototype.maybeFireEssenceOrbs = function (amount) {
+    var val = Math.max(0, Math.floor(Number(amount) || 0));
+    if (val <= 0 || this._essenceOrbsFiredForReap) return;
+    if (!ns.shop || typeof ns.shop.spawnEssenceOrbs !== 'function') return;
+    this._essenceOrbsFiredForReap = true;
+    var self = this;
+    setTimeout(function () {
+      if (!ns.shop || typeof ns.shop.spawnEssenceOrbs !== 'function') return;
+      var badgeEl = self.card && typeof self.card.querySelector === 'function'
+        ? self.card.querySelector('.reap-essence-badge')
+        : null;
+      ns.shop.spawnEssenceOrbs(val, badgeEl);
+    }, 120);
   };
 
   ReapStageController.prototype.close = function () {
     this.clearAllTimers();
     this.clearScreenFx();
     this.phase = 'idle';
+    this._essenceOrbsFiredForReap = false;
     this.skipLocked = false;
     this.pendingSkipCommit = null;
     this.isKindredHijackActive = false;
@@ -345,6 +376,7 @@
     this.clearAllTimers();
     this.currentReap = null;
     this.currentShield = null;
+    this._essenceOrbsFiredForReap = false;
     this.phase = 'self_reap';
     this.skipLocked = false;
     this.pendingSkipCommit = null;
@@ -394,6 +426,7 @@
     var self = this;
     this.captureFocusIfOpening();
     this.clearAllTimers();
+    this._essenceOrbsFiredForReap = false;
     this.phase = opts.phase;
     this.skipLocked = Boolean(opts.skipLocked);
     this.clearScreenFx();
@@ -452,6 +485,98 @@
     if (opts.autoSkip && !this.skipLocked && this.isSkipUnlockedFn()) {
       this.skip();
     }
+  };
+
+  ReapStageController.prototype.startSennaAbsolution = function (reapData) {
+    var self = this;
+    var cfg = ns.SENNA_EVENT || {};
+    var durationMs = cfg.durationMs || 3900;
+    var pickedNote = pickRandom(cfg.ritualNotes, 'A beam of white-gold relic light parts the Black Mist...');
+    var pickedCalm = pickRandom(cfg.calmQuotes, 'The mist doesn\u2019t own you anymore. Senna granted Absolution (+1 Bonus Soul).');
+    var ritual = Object.assign({}, ns.getRitualMeta('senna_absolution'), { calmQuote: pickedCalm, durationMs: durationMs });
+
+    this.currentShield = null;
+    this.currentReap = Object.assign({}, reapData, {
+      ritual: ritual,
+      ritualNote: pickedNote,
+      verdict: ritual.verdict,
+      calmQuote: pickedCalm,
+      sennaAbsolution: true,
+      sennaBonusSouls: cfg.bonusSouls || 1,
+    });
+
+    var sennaBlastFired = false;
+    function fireSennaBlastOnce() {
+      if (sennaBlastFired) return;
+      sennaBlastFired = true;
+      if (typeof reapData.onSennaBlast === 'function') reapData.onSennaBlast();
+    }
+
+    this.startBossEncounter({
+      phase: 'senna_absolution',
+      ritualId: 'senna_absolution',
+      accent: ritual.accent,
+      ariaLabel: "Senna's Absolution awards +1 Bonus Soul",
+      impactClass: 'stage-impact-senna',
+      bodyClass: 'senna-intervening',
+      apparitionClass: 'senna-apparition-active',
+      targetName: reapData.targetName,
+      offense: reapData.offense,
+      eyebrowIcon: ns.getRitualIconSvg ? ns.getRitualIconSvg('senna_absolution', 20) : '',
+      eyebrowText: 'SECRET SENTINEL \u2014 SENNA',
+      progressNote: pickedNote,
+      durationMs: durationMs,
+      skipLocked: Boolean(reapData.skipLocked || reapData.isFirstHarvest),
+      autoSkip: Boolean(reapData.autoSkip),
+      fxHtml:
+        '<div class="fx-layer fx-senna-stage" aria-hidden="true">' +
+        '  <div class="senna-card-blast-wipe"></div>' +
+        '  <div class="senna-relic-beam"></div>' +
+        '  <div class="senna-gold-ring"></div>' +
+        '  <div class="senna-absolution-banner">ABSOLUTION \u2014 +1 BONUS SOUL</div>' +
+        '</div>',
+      onScheduled: function () {
+        var tAim = setTimeout(function () {
+          if (self.phase !== 'senna_absolution' || !self.overlay) return;
+          self.overlay.classList.add('senna-pose-aim');
+          if (ns.audio && typeof ns.audio.playSennaCharge === 'function') ns.audio.playSennaCharge();
+          var lbl = self.card && self.card.querySelector('.progress-label');
+          if (lbl) lbl.textContent = 'Senna charges Absolution...';
+        }, 80);
+
+        var tBlast = setTimeout(function () {
+          if (self.phase !== 'senna_absolution' || !self.overlay) return;
+          self.overlay.classList.add('senna-blast-active');
+          if (ns.audio && typeof ns.audio.playSennaAbsolution === 'function') ns.audio.playSennaAbsolution();
+          var lbl = self.card && self.card.querySelector('.progress-label');
+          if (lbl) lbl.textContent = 'ABSOLUTION FIRED \u2014 +1 Bonus Soul claimed!';
+        }, 860);
+
+        var tImpact = setTimeout(function () {
+          if (self.phase !== 'senna_absolution' || !self.overlay) return;
+          self.overlay.classList.add('senna-card-impact');
+          if (self.card) self.card.classList.add('stage-impact-senna-hit');
+          fireSennaBlastOnce();
+        }, 960);
+
+        self.sennaTimers.push(tAim, tBlast, tImpact);
+      },
+      onComplete: function () {
+        if (document.body) document.body.classList.remove('senna-intervening');
+        fireSennaBlastOnce();
+        self.clearSennaTimers();
+        self.stripApparitionClasses();
+        self.phase = 'calm';
+        if (ns.audio && typeof ns.audio.playCalmExhale === 'function') ns.audio.playCalmExhale();
+        self.render();
+      },
+      onSkip: function () {
+        if (document.body) document.body.classList.remove('senna-intervening');
+        fireSennaBlastOnce();
+        self.phase = 'calm';
+        self.render();
+      },
+    });
   };
 
   ReapStageController.prototype.startKarthusRequiem = function (reapData) {
@@ -915,6 +1040,7 @@
       });
     }
     this.bindShareButtons();
+    this.maybeFireEssenceOrbs(data && data.essenceGained);
   };
 
   /* ---- Soul Shielded Countdown Screen ---- */
@@ -1078,6 +1204,7 @@
       });
     }
     if (isKalista && !expired && this.currentReap) this.bindShareButtons();
+    if (isKalista && !expired) this.maybeFireEssenceOrbs(data && data.essenceGained);
   };
 
   /* ---- Standard Ritual Playback ---- */
@@ -1087,6 +1214,7 @@
     var self = this;
     this.captureFocusIfOpening();
     this.clearAllTimers();
+    this._essenceOrbsFiredForReap = false;
     this.currentShield = null;
     this.currentReap = Object.assign({}, reapData, ns.pickRitualCopy ? ns.pickRitualCopy(reapData.ritual) : {});
     this.phase = 'ritual';
@@ -1554,8 +1682,11 @@
     the_collector: 'The Collector (+3)',
     thornmail: 'Thornmail (+5)',
     infinity_edge: 'Infinity Edge (2x)',
+    twin_harvest: 'Twin Harvest (2x)',
     seraphs_embrace: "Seraph's Embrace (+1 Soul)",
     ludens_echo: "Luden's Echo (+2)",
+    senna_absolution: 'Senna Absolution (+1)',
+    daily_streak: 'Daily Streak (+5)',
   };
 
   ReapStageController.prototype.buildEssenceCalloutHtml = function (amount, itemProcs) {
@@ -1596,12 +1727,13 @@
     }
     this.syncSkipButton();
 
-    this.overlay.className = 'reap-overlay ritual-' + ritual.id + ' phase-' + this.phase + (!isRitual && reap.viegoDouble ? ' is-viego-double-calm' : '');
+    var isSennaCalm = !isRitual && Boolean(reap.sennaAbsolution || ritual.id === 'senna_absolution');
+    this.overlay.className = 'reap-overlay ritual-' + ritual.id + ' phase-' + this.phase + (!isRitual && reap.viegoDouble ? ' is-viego-double-calm' : '') + (isSennaCalm ? ' is-senna-absolution-calm' : '');
     this.overlay.style.setProperty('--ritual-accent', ritual.accent);
     this.overlay.setAttribute('aria-label', 'Soul harvest ritual: ' + ritual.name);
     this.syncDoubleCrown(!isRitual && Boolean(reap.viegoDouble));
     this.syncBodyStageClasses();
-    this.card.className = 'reap-stage-card' + (isRitual ? ' stage-impact-' + ritual.id : '') + (!isRitual && reap.viegoDouble ? ' viego-double-card' : '');
+    this.card.className = 'reap-stage-card' + (isRitual ? ' stage-impact-' + ritual.id : '') + (!isRitual && reap.viegoDouble ? ' viego-double-card' : '') + (isSennaCalm ? ' senna-absolution-card' : '');
 
     var nameplateHtml = isRitual && ritual.id === 'shatter'
       ? '<div class="shatter-split-box"><div class="plate-name-wrap shatter-half top-half"><h2 class="plate-summoner">' + safeName + '</h2>' + offenseHtml + '</div><div class="plate-name-wrap shatter-half bottom-half" aria-hidden="true"><h2 class="plate-summoner">' + safeName + '</h2>' + offenseHtml + '</div></div>'
@@ -1657,11 +1789,15 @@
         ? '<div class="wisp-bonus-callout"><span class="wisp-bonus-badge">WISP EMPOWERED \u2014 +1 BONUS SOUL CLAIMED</span></div>'
         : '';
 
+      var sennaBadge = reap.sennaAbsolution || ritual.id === 'senna_absolution'
+        ? '<div class="senna-absolution-callout"><span class="senna-absolution-badge">ABSOLUTION \u2014 +1 BONUS SOUL CLAIMED</span></div>'
+        : '';
+
       var essenceCallout = this.buildEssenceCalloutHtml(reap.essenceGained, reap.itemProcs);
 
       bottomHtml =
         '<div class="calm-panel">' +
-        karthusBadge + viegoBadge + viegoSigBlock + wispBonusBadge + essenceCallout +
+        karthusBadge + sennaBadge + viegoBadge + viegoSigBlock + wispBonusBadge + essenceCallout +
         '  <div class="breath-guide"><div class="breath-ring"></div><svg class="breath-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg></div>' +
         '  <p class="calm-quote">' + ns.escapeHtml(reap.calmQuote || ritual.calmQuote) + '</p>' +
         '  <p class="calm-sub">' + calmSub + '</p>' +
@@ -1705,6 +1841,7 @@
 
     if (!isRitual) {
       this.bindShareButtons();
+      this.maybeFireEssenceOrbs(reap.essenceGained);
       var reapAnotherBtn = document.getElementById('stage-reap-another');
       if (reapAnotherBtn) {
         reapAnotherBtn.addEventListener('click', function () {

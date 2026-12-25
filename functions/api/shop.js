@@ -11,14 +11,18 @@ import {
   SHOP_ITEM_MAP,
   SHOP_MAX_EQUIPPED,
   SHOP_COMING_SOON_SLOTS,
+  SENNA_SECRET_ID,
+  SENNA_UNLOCK_COST,
   HOUR_MS,
   jsonResponse,
   kvUnavailableResponse,
   parseJsonBody,
   getKv,
   enforceSameOrigin,
+  acquireActorLock,
   getHarvestDayKey,
   normalizeShopState,
+  isSennaUnlocked,
   hasEquippedItem,
   getShopHourlyBonus,
   computeAchievementBonuses,
@@ -29,14 +33,18 @@ const HOURLY_REAP_LIMIT = 14;
 const THORNMAIL_CHAMPION_ESSENCE = 5;
 
 function buildShopPayload(shop, userRecord) {
+  const unlockedSenna = isSennaUnlocked(userRecord) || isSennaUnlocked(shop);
+  const normalizedShop = normalizeShopState({ ...(shop || {}), unlockedSenna });
   const bonuses = computeAchievementBonuses(
     userRecord && userRecord.achievements,
-    userRecord && userRecord.stats
+    userRecord && userRecord.stats,
+    { unlockedSenna }
   );
-  const shopHourlyBonus = getShopHourlyBonus(shop);
+  const shopHourlyBonus = getShopHourlyBonus(normalizedShop);
   return {
     ok: true,
-    shop,
+    shop: normalizedShop,
+    unlockedSenna,
     maxEquipped: SHOP_MAX_EQUIPPED,
     comingSoonSlots: SHOP_COMING_SOON_SLOTS,
     shopHourlyBonus,
@@ -91,6 +99,16 @@ export async function onRequestPost({ request, env }) {
   const body = parsed.body;
   const action = String(body.action || '').trim().toLowerCase();
   const itemId = String(body.itemId || '').trim();
+  const lockKey = `lock:shop:${user.usernameKey}`;
+  // Single atomic lock + 650ms cooldown (1 write, 0 extra reads, auto-expires — no DELETE needed)
+  const locked = await acquireActorLock(kv, lockKey, 650);
+  if (!locked) {
+    return jsonResponse(
+      { error: 'rate_limited', message: 'Another shop transaction is in progress. Please wait.' },
+      429
+    );
+  }
+
   const shop = normalizeShopState(user.shop);
 
   if (action === 'buy') {
@@ -234,6 +252,43 @@ export async function onRequestPost({ request, env }) {
       ...buildShopPayload(nextShop, updatedUser),
       action: 'fiddle_encounter',
       essenceGained: THORNMAIL_CHAMPION_ESSENCE,
+    });
+  }
+
+  if (action === 'buy_secret') {
+    const secretId = String(body.id || body.itemId || '').trim();
+    if (secretId !== SENNA_SECRET_ID) {
+      return jsonResponse({ error: 'invalid_item', message: 'Unknown secret unlock.' }, 400);
+    }
+    if (user.unlockedSenna || shop.unlockedSenna) {
+      return jsonResponse(
+        { error: 'already_unlocked', message: 'Senna is already permanently unlocked.' },
+        409
+      );
+    }
+    if (shop.essence < SENNA_UNLOCK_COST) {
+      return jsonResponse(
+        {
+          error: 'insufficient_essence',
+          message: `Need ${SENNA_UNLOCK_COST} Mist Essence (you have ${shop.essence}).`,
+          essence: shop.essence,
+          cost: SENNA_UNLOCK_COST,
+        },
+        400
+      );
+    }
+    const nextShop = normalizeShopState({
+      ...shop,
+      essence: shop.essence - SENNA_UNLOCK_COST,
+      unlockedSenna: true,
+    });
+    const updatedUser = { ...user, unlockedSenna: true, shop: nextShop };
+    await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
+    return jsonResponse({
+      ...buildShopPayload(nextShop, updatedUser),
+      action: 'buy_secret',
+      id: secretId,
+      unlockedSenna: true,
     });
   }
 

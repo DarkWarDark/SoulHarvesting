@@ -276,6 +276,20 @@
       return y + '-' + m + '-' + day;
     }
 
+    function willIncrementDailyStreak() {
+      var todayKey = formatUtcDayKey(Date.now());
+      var raw = ns.utils && ns.utils.storage ? ns.utils.storage.get(STREAK_STORAGE_KEY, '') : '';
+      var parsed = null;
+      try {
+        parsed = raw ? JSON.parse(raw) : null;
+      } catch (_err) {
+        parsed = null;
+      }
+      var prevCount = parsed && Number.isFinite(Number(parsed.count)) ? Math.max(0, Math.floor(Number(parsed.count))) : 0;
+      var lastDay = parsed && typeof parsed.lastDayKey === 'string' ? parsed.lastDayKey : '';
+      return !(lastDay === todayKey && prevCount > 0);
+    }
+
     function recordDailyStreak(serverStreak) {
       if (serverStreak && typeof serverStreak.count === 'number' && serverStreak.count >= 1) {
         var sCount = Math.max(1, Math.floor(serverStreak.count));
@@ -568,6 +582,9 @@
             eventsHud.renderHourlyQuota();
             eventsHud.syncViegoPresence();
           }
+          if (profile && typeof profile.syncCompendiumNav === 'function') {
+            profile.syncCompendiumNav();
+          }
         },
       });
       ns.shop = shop;
@@ -703,6 +720,7 @@
         mordeWindowSouls: nextMordeWin,
         viegoWitnessed: Boolean(prev.viegoWitnessed || opts.isViegoTrigger),
         kindredWitnessed: Boolean(prev.kindredWitnessed),
+        sennaWitnessed: Boolean(prev.sennaWitnessed || opts.isSenna),
         kalistaStreak: 0,
         karthusStreak: nextKarStreak,
         surgeKarthusCount: nextSurgeKar,
@@ -799,11 +817,11 @@
               var kindredEssenceGained = 0;
               var kindredItemProcs = [];
               if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
-                shop.syncFromServer(attempt.shop);
+                shop.syncFromServer(attempt.shop, { suppressOrbs: true });
                 kindredEssenceGained = Number(attempt.essenceGained) || 0;
                 kindredItemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs : [];
               } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
-                var offlineKindred = shop.applyOfflineHarvest({ kindredDenied: true, isChampion: true });
+                var offlineKindred = shop.applyOfflineHarvest({ kindredDenied: true, isChampion: true, suppressOrbs: true });
                 kindredEssenceGained = Number(offlineKindred && offlineKindred.essenceGained) || 0;
                 kindredItemProcs = (offlineKindred && offlineKindred.itemProcs) || [];
               }
@@ -856,11 +874,11 @@
               var kalistaEssenceGained = 0;
               var kalistaItemProcs = [];
               if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
-                shop.syncFromServer(attempt.shop);
+                shop.syncFromServer(attempt.shop, { suppressOrbs: true });
                 kalistaEssenceGained = Number(attempt.essenceGained) || 0;
                 kalistaItemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs : [];
               } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
-                var offlineKal = shop.applyOfflineHarvest({ kalistaSaved: true, isChampion: true });
+                var offlineKal = shop.applyOfflineHarvest({ kalistaSaved: true, isChampion: true, suppressOrbs: true });
                 kalistaEssenceGained = Number(offlineKal && offlineKal.essenceGained) || 0;
                 kalistaItemProcs = (offlineKal && offlineKal.itemProcs) || [];
               }
@@ -920,17 +938,26 @@
           var isViegoTrigger = Boolean(attempt.viegoTriggered);
           var isViegoDouble = Boolean(attempt.viegoDouble);
           var isViegoEnded = Boolean(attempt.viegoEnded);
+          var isSenna = Boolean(attempt.sennaAbsolution);
           var wasUnderViego = Boolean(!isViegoTrigger && (attempt.viegoActive || isViegoEnded || isViegoDouble));
-          var bonusSouls = Number(attempt.bonusSouls) || (isKarthus ? 3 : isViegoDouble ? 2 : 1);
-          var effectiveRitualId = isKarthus ? 'karthus_requiem' : isViegoTrigger ? 'viego_domination' : ritualObj.id;
+          var bonusSouls = Number(attempt.bonusSouls) || (isKarthus ? 3 : isViegoDouble ? 2 : isSenna ? 2 : 1);
+          var effectiveRitualId = isKarthus
+            ? 'karthus_requiem'
+            : isViegoTrigger
+              ? 'viego_domination'
+              : isSenna
+                ? 'senna_absolution'
+                : ritualObj.id;
           var isFirstHarvestReceipt = isFirstVisitZeroSouls();
           var encounterChampId = isKarthus
             ? 'karthus'
             : isViegoTrigger
               ? 'viego'
-              : ritualObj.id === 'realm_of_death'
-                ? 'mordekaiser'
-                : null;
+              : isSenna
+                ? 'senna'
+                : ritualObj.id === 'realm_of_death'
+                  ? 'mordekaiser'
+                  : null;
           var encounterDiscovered = !encounterChampId || !ns.isChampionDiscovered
             ? true
             : ns.isChampionDiscovered(encounterChampId, activeProfile);
@@ -938,15 +965,21 @@
           var reapEssenceGained = 0;
           var reapItemProcs = [];
           if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
-            shop.syncFromServer(attempt.shop);
+            shop.syncFromServer(attempt.shop, { suppressOrbs: true });
             reapEssenceGained = Number(attempt.essenceGained) || 0;
             reapItemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs : [];
           } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
+            var qNow = shield.getHourlyQuotaStatus();
             var offlineReward = shop.applyOfflineHarvest({
-              isChampion: Boolean(isKarthus || isViegoTrigger),
+              isChampion: Boolean(isKarthus || isViegoTrigger || isSenna),
               baseSouls: bonusSouls,
-              alreadyDoubled: Boolean(attempt.twinHarvest),
-              remainingBeforeReap: shield.getHourlyQuotaStatus().remaining + 1,
+              twinHarvest: Boolean(attempt.twinHarvest),
+              infinityEdgeCrit: Boolean(attempt.infinityEdgeCrit),
+              remainingBeforeReap: qNow.remaining + 1,
+              priorAttempts: Math.max(0, qNow.used - 1),
+              hourlyLimit: qNow.limit,
+              dailyStreakIncremented: willIncrementDailyStreak(),
+              suppressOrbs: true,
             });
             reapEssenceGained = Number(offlineReward && offlineReward.essenceGained) || 0;
             reapItemProcs = (offlineReward && offlineReward.itemProcs) || [];
@@ -967,6 +1000,7 @@
             localStreak = evaluateLocalAchievements({
               isKarthus: isKarthus,
               isViegoTrigger: isViegoTrigger,
+              isSenna: isSenna,
               ritualId: ritualObj.id,
               region: region,
               bonusSouls: bonusSouls,
@@ -979,9 +1013,10 @@
 
           if (isKarthus) ns.audio.playKarthusRequiem();
           else if (isViegoTrigger) ns.audio.playViegoDomination();
+          else if (isSenna) { /* Charge & blast audio fire inside startSennaAbsolution timeline */ }
           else ns.audio.playRitual(ritualObj.id, state.tiltValue, { viegoActive: wasUnderViego, viegoDouble: isViegoDouble });
 
-          mistCanvas.triggerBurst(effectiveRitualId);
+          if (!isSenna) mistCanvas.triggerBurst(effectiveRitualId);
           if (isViegoDouble) setTimeout(function () { mistCanvas.triggerBurst('viego_echo'); }, 680);
 
           bumpLocalSoulCount(bonusSouls);
@@ -992,9 +1027,11 @@
             ? 'Marked by Requiem (+3)'
             : isViegoTrigger
               ? 'Possessed by the Ruined King'
-              : isViegoDouble
-                ? 'Ruined Echo (+2)'
-                : publicSin;
+              : isSenna
+                ? 'Absolution by Senna (+1 Bonus Soul)'
+                : isViegoDouble
+                  ? 'Ruined Echo (+2)'
+                  : publicSin;
 
           if (attempt.bundled) {
             if (attempt.daily) {
@@ -1068,6 +1105,7 @@
             viegoTriggered: isViegoTrigger,
             viegoDouble: isViegoDouble,
             viegoEnded: isViegoEnded,
+            sennaAbsolution: isSenna,
             wispEmpoweredConsumed: Boolean(attempt.wispEmpoweredConsumed),
             essenceGained: reapEssenceGained,
             itemProcs: reapItemProcs,
@@ -1081,8 +1119,15 @@
             receiptText: ns.buildHarvestReceipt({
               riotId: displayName,
               crime: cleanOffense,
-              ritual: isKarthus ? ns.getRitualMeta('karthus_requiem') : isViegoTrigger ? ns.getRitualMeta('viego_domination') : ritualObj,
+              ritual: isKarthus
+                ? ns.getRitualMeta('karthus_requiem')
+                : isViegoTrigger
+                  ? ns.getRitualMeta('viego_domination')
+                  : isSenna
+                    ? ns.getRitualMeta('senna_absolution')
+                    : ritualObj,
               viegoDouble: isViegoDouble,
+              sennaAbsolution: isSenna,
               ironCladReceipt: ironCladReceipt,
               fiddleTerrified: fiddleTerrified,
               tiltLevel: state.tiltValue,
@@ -1097,7 +1142,10 @@
 
           if (isKarthus) reapStage.startKarthusRequiem(stagePayload);
           else if (isViegoTrigger) reapStage.startViegoDomination(stagePayload);
-          else reapStage.start(stagePayload);
+          else if (isSenna && typeof reapStage.startSennaAbsolution === 'function') {
+            stagePayload.onSennaBlast = function () { mistCanvas.triggerBurst('senna_absolution'); };
+            reapStage.startSennaAbsolution(stagePayload);
+          } else reapStage.start(stagePayload);
         })
         .catch(function () {
           state.isReaping = false;

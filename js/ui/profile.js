@@ -296,8 +296,14 @@
     if (ch.id === 'fiddlesticks' && ns.isFiddlesticksLocalUnlocked && ns.isFiddlesticksLocalUnlocked()) {
       return true;
     }
+    if (ch.id === 'senna' && ns.shop && typeof ns.shop.isSennaUnlocked === 'function' && ns.shop.isSennaUnlocked()) {
+      return true;
+    }
     var p = this.profile;
     if (!p) return false;
+    if (ch.id === 'senna' && (p.unlockedSenna || (p.shop && p.shop.unlockedSenna))) {
+      return true;
+    }
     return Boolean(
       (ch.achievementId && p.achievements && p.achievements[ch.achievementId]) ||
       (ch.statFlag && p.stats && p.stats[ch.statFlag]) ||
@@ -1243,6 +1249,7 @@
       var isUnlocked = self.isCompendiumChampionUnlocked(ch);
       var reqMeta = ns.getAchievementMeta ? ns.getAchievementMeta(ch.achievementId) : null;
       var unlockText = ch.unlockHint || (reqMeta ? 'Unlock ' + reqMeta.name : 'Unlock the corresponding achievement');
+      var sennaEncountered = ch.id === 'senna' && isUnlocked && Boolean((p && p.stats && p.stats.sennaWitnessed) || (ns.isChampionDiscovered && ns.isChampionDiscovered('senna', null)));
       return (
         '<article class="compendium-card' + (isUnlocked ? ' is-unlocked' : ' is-locked') + '" style="--champ-accent:' + ns.escapeHtml(ch.accent) + '">' +
         '  <div class="compendium-art-wrap" aria-hidden="true">' +
@@ -1251,7 +1258,10 @@
         '  <div class="compendium-info">' +
         '    <div class="compendium-head">' +
         '      <div><strong>' + (isUnlocked ? ns.escapeHtml(ch.name) : '???') + '</strong><span class="compendium-title">' + (isUnlocked ? ns.escapeHtml(ch.title) : 'Unseen Shadow Isles Entity') + '</span></div>' +
-        '      <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Discovered' : 'Locked') + '</span>' +
+        '      <div class="compendium-badges">' +
+        (sennaEncountered ? '<span class="compendium-absolution-badge">Absolution</span>' : '') +
+        '        <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Discovered' : 'Locked') + '</span>' +
+        '      </div>' +
         '    </div>' +
         (isUnlocked
           ? '<p class="compendium-lore">' + ns.escapeHtml(ch.lore) + '</p><p class="compendium-mechanic"><strong>' + ns.escapeHtml(ch.encounterName) + ':</strong> ' + ns.escapeHtml(ch.mechanic) + '</p>'

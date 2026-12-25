@@ -23,6 +23,7 @@
     this.hourlyQuotaCount = document.getElementById('hourly-quota-count');
     this.hourlyQuotaReset = document.getElementById('hourly-quota-reset');
     this.hourlyQuotaFill = document.getElementById('hourly-quota-fill');
+    this.sennaAbsolutionPill = document.getElementById('senna-absolution-pill');
     this.viegoModeBanner = document.getElementById('viego-mode-banner');
     this.viegoModeMeta = document.getElementById('viego-mode-meta');
     this.viegoPresenceEl = document.getElementById('viego-sanctum-presence');
@@ -204,6 +205,8 @@
     var resetStr = ns.formatCountdown ? ns.formatCountdown(q.retryAfterMs) : '';
     var isFull = q.used >= q.limit;
     var isWarn = !isFull && q.used >= Math.max(1, q.limit - 3);
+    var sennaUnlocked = Boolean(ns.shop && typeof ns.shop.isSennaUnlocked === 'function' && ns.shop.isSennaUnlocked());
+    var isSennaSecondHalf = sennaUnlocked && q.used >= Math.floor(q.limit / 2);
 
     if (this.hourlyQuotaCount) this.hourlyQuotaCount.textContent = q.used + '/' + q.limit;
     if (this.hourlyQuotaReset) {
@@ -213,6 +216,10 @@
     this.hourlyQuotaCard.classList.toggle('hidden', q.used <= 0);
     this.hourlyQuotaCard.classList.toggle('quota-warn', isWarn);
     this.hourlyQuotaCard.classList.toggle('quota-full', isFull);
+    this.hourlyQuotaCard.classList.toggle('senna-absolution-active', isSennaSecondHalf);
+    if (this.sennaAbsolutionPill) {
+      this.sennaAbsolutionPill.classList.toggle('hidden', !isSennaSecondHalf);
+    }
     this.hourlyQuotaCard.title = q.used + ' of ' + q.limit + ' souls reaped this hour \u00B7 resets in ' + resetStr;
   };
 

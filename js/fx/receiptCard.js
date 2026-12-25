@@ -18,6 +18,7 @@
     kalista_save: { src: './img/champions/kalista-cutout.png', accent: '#17c3d1', mode: 'cutout' },
     viego_domination: { src: './img/champions/viego-cutout.webp', accent: '#0d6b54', mode: 'cutout' },
     kindred_respite: { src: './img/champions/kindred-cutout.png', accent: '#f8fafc', mode: 'cutout' },
+    senna_absolution: { src: './img/champions/senna-cutout.png', accent: '#c89b3c', mode: 'cutout' },
     realm_of_death: { src: './img/champions/morde-glimpse.jpg', accent: '#769487', mode: 'cover' },
   };
 
@@ -27,6 +28,7 @@
     realm_of_death: 'MORDEKAISER HAMMERED THEM INTO THE DEATH REALM',
     kalista_save: 'KALISTA INTERVENED \u2014 FATE\u2019S CALL (12H WARD)',
     kindred_respite: 'KINDRED INTERVENED \u2014 LAMB\u2019S RESPITE (+0 SOULS)',
+    senna_absolution: 'SENNA APPEARED \u2014 ABSOLUTION (+1 BONUS SOUL)',
     lantern: 'THRESH SEALED THEIR SOUL IN THE LANTERN',
   };
 
@@ -35,6 +37,7 @@
     karthus_requiem: { main: 'MARKED', sub: 'BY KARTHUS\u2019S REQUIEM' },
     viego_domination: { main: 'POSSESSED', sub: 'BY THE RUINED KING' },
     kindred_respite: { main: 'SPARED', sub: 'BY KINDRED\u2019S LAMB\u2019S RESPITE' },
+    senna_absolution: { main: 'ABSOLVED', sub: 'BY SENNA\u2019S RELIC LIGHT' },
     realm_of_death: { main: 'BANISHED', sub: 'BY MORDEKAISER\u2019S NIGHTFALL' },
   };
 
@@ -122,8 +125,10 @@
     var d = data || {};
     var fallbackRitual = (ns.RITUALS && ns.RITUALS[0]) || { id: 'lantern', name: 'Banish to Lantern', accent: '#2de2b3', verdict: 'SOUL CLAIMED', calmQuote: '' };
     var ritual = d.ritual || fallbackRitual;
-    var bgRitualId = d.viegoDouble ? 'viego_domination' : ritual.id;
+    var isSenna = Boolean(ritual.id === 'senna_absolution' || d.sennaAbsolution);
+    var bgRitualId = d.viegoDouble ? 'viego_domination' : isSenna ? 'senna_absolution' : ritual.id;
     var accent =
+      (isSenna ? '#c89b3c' : null) ||
       (ritual.id && SPECIAL_CHAMPION_BG[ritual.id] && (ritual.accent || SPECIAL_CHAMPION_BG[ritual.id].accent)) ||
       ritual.accent ||
       '#2de2b3';
@@ -141,7 +146,8 @@
       cooldownHours: (ns.SOUL_SHIELD && ns.SOUL_SHIELD.cooldownHours) || 1,
       isKalista: ritual.id === 'kalista_save',
       isKindred: ritual.id === 'kindred_respite',
-      isSpecialChamp: Boolean(SPECIAL_CHAMPION_BG[ritual.id]),
+      isSenna: isSenna,
+      isSpecialChamp: Boolean(SPECIAL_CHAMPION_BG[ritual.id] || isSenna),
       viegoDouble: Boolean(d.viegoDouble),
       ironCladReceipt: Boolean(d.ironCladReceipt),
       fiddleTerrified: Boolean(d.fiddleTerrified || (ns.isFiddleTerrifiedSession && ns.isFiddleTerrifiedSession())),
@@ -410,6 +416,39 @@
     ctx.restore();
   }
 
+  function drawSennaAbsolutionStamp(ctx, cx, cy, scale) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (scale) ctx.scale(scale, scale);
+    ctx.rotate(-0.08);
+    var w = 286;
+    var h = 76;
+    ctx.shadowColor = 'rgba(200, 155, 60, 0.44)';
+    ctx.shadowBlur = 22;
+    roundedRectPath(ctx, -w / 2, -h / 2, w, h, 10);
+    ctx.fillStyle = 'rgba(8, 9, 12, 0.96)';
+    ctx.fill();
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#c89b3c';
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    roundedRectPath(ctx, -w / 2 + 6, -h / 2 + 6, w - 12, h - 12, 6);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(237, 227, 204, 0.42)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ede3cc';
+    ctx.font = '800 19px "Cinzel", Georgia, serif';
+    ctx.fillText('ABSOLUTION', 0, -11);
+    ctx.fillStyle = '#c89b3c';
+    ctx.font = '700 12px "JetBrains Mono", monospace';
+    ctx.fillText('+1 BONUS SOUL \u00B7 SENNA', 0, 14);
+    ctx.restore();
+  }
+
   function drawViegoEchoStamp(ctx, cx, cy, scale) {
     ctx.save();
     ctx.translate(cx, cy);
@@ -497,13 +536,28 @@
     var m = normalizeCardData(rawData);
 
     var bgGrad = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-    bgGrad.addColorStop(0, '#040a0e');
-    bgGrad.addColorStop(0.52, '#071217');
-    bgGrad.addColorStop(1, '#03070a');
+    if (m.isSenna) {
+      bgGrad.addColorStop(0, '#06070a');
+      bgGrad.addColorStop(0.52, '#14120c');
+      bgGrad.addColorStop(1, '#040507');
+    } else {
+      bgGrad.addColorStop(0, '#040a0e');
+      bgGrad.addColorStop(0.52, '#071217');
+      bgGrad.addColorStop(1, '#03070a');
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, CARD_W, CARD_H);
 
     if (champImg) drawChampionBg(ctx, champImg, m.bgRitualId, m.accent, CARD_W, CARD_H, false);
+
+    if (m.isSenna) {
+      var sennaGlow = ctx.createRadialGradient(990, 260, 16, 990, 260, 420);
+      sennaGlow.addColorStop(0, 'rgba(237, 227, 204, 0.14)');
+      sennaGlow.addColorStop(0.5, 'rgba(200, 155, 60, 0.11)');
+      sennaGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sennaGlow;
+      ctx.fillRect(0, 0, CARD_W, CARD_H);
+    }
 
     [[180, 120, 440, 0.16], [990, 320, 360, 0.2]].forEach(function (g) {
       var rg = ctx.createRadialGradient(g[0], g[1], 14, g[0], g[1], g[2]);
@@ -629,6 +683,8 @@
     if (m.viegoDouble) {
       drawViegoCrownCrest(ctx, CARD_W / 2, 46, 0.92);
       drawViegoEchoStamp(ctx, 965, 186, 1);
+    } else if (m.isSenna) {
+      drawSennaAbsolutionStamp(ctx, 965, 186, 1);
     } else if (m.ironCladReceipt) {
       ctx.save();
       ctx.strokeStyle = 'rgba(163, 188, 177, 0.42)';
@@ -693,14 +749,30 @@
     var cx = POSTER_W / 2;
 
     var bgGrad = ctx.createLinearGradient(0, 0, 0, POSTER_H);
-    bgGrad.addColorStop(0, '#03080c');
-    bgGrad.addColorStop(0.32, '#07141a');
-    bgGrad.addColorStop(0.68, '#051015');
-    bgGrad.addColorStop(1, '#020609');
+    if (m.isSenna) {
+      bgGrad.addColorStop(0, '#06070a');
+      bgGrad.addColorStop(0.32, '#14120c');
+      bgGrad.addColorStop(0.68, '#0c0b09');
+      bgGrad.addColorStop(1, '#040507');
+    } else {
+      bgGrad.addColorStop(0, '#03080c');
+      bgGrad.addColorStop(0.32, '#07141a');
+      bgGrad.addColorStop(0.68, '#051015');
+      bgGrad.addColorStop(1, '#020609');
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, POSTER_W, POSTER_H);
 
     if (champImg) drawChampionBg(ctx, champImg, m.bgRitualId, m.accent, POSTER_W, POSTER_H, true);
+
+    if (m.isSenna) {
+      var sennaPosterGlow = ctx.createRadialGradient(cx, 540, 24, cx, 540, 520);
+      sennaPosterGlow.addColorStop(0, 'rgba(237, 227, 204, 0.14)');
+      sennaPosterGlow.addColorStop(0.5, 'rgba(200, 155, 60, 0.11)');
+      sennaPosterGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = sennaPosterGlow;
+      ctx.fillRect(0, 0, POSTER_W, POSTER_H);
+    }
 
     [[250, 520, 0.2], [620, 480, 0.24], [1780, 540, 0.14]].forEach(function (g) {
       var rg = ctx.createRadialGradient(cx, g[0], 24, cx, g[0], g[1]);
@@ -746,6 +818,8 @@
     if (m.viegoDouble) {
       drawViegoCrownCrest(ctx, cx, 78, 1.15);
       drawViegoEchoStamp(ctx, 765, 470, 1.08);
+    } else if (m.isSenna) {
+      drawSennaAbsolutionStamp(ctx, 765, 470, 1.08);
     } else if (m.ironCladReceipt) {
       ctx.save();
       ctx.strokeStyle = 'rgba(163, 188, 177, 0.42)';
@@ -926,7 +1000,11 @@
     var drawFn = isPoster ? drawStoryPoster : drawCard;
     var w = isPoster ? POSTER_W : CARD_W;
     var h = isPoster ? POSTER_H : CARD_H;
-    var bgId = reapData && reapData.viegoDouble ? 'viego_domination' : reapData && reapData.ritual && reapData.ritual.id;
+    var bgId = reapData && reapData.viegoDouble
+      ? 'viego_domination'
+      : reapData && (reapData.sennaAbsolution || (reapData.ritual && reapData.ritual.id === 'senna_absolution'))
+        ? 'senna_absolution'
+        : reapData && reapData.ritual && reapData.ritual.id;
 
     var render = function (skipBg) {
       return Promise.all([waitForFonts(), skipBg ? Promise.resolve(null) : loadChampionBgImage(bgId)])
