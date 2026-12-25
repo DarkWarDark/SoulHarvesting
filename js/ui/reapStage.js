@@ -2,80 +2,137 @@
   'use strict';
 
   var SHARD_CONFIGS = [
-    { tx: '-160px', ty: '-105px', rot: '-140deg', delay: '0.38s', size: 15 },
-    { tx: '-120px', ty: '92px', rot: '110deg', delay: '0.40s', size: 12 },
-    { tx: '155px', ty: '-115px', rot: '165deg', delay: '0.37s', size: 16 },
-    { tx: '175px', ty: '78px', rot: '-120deg', delay: '0.41s', size: 13 },
-    { tx: '-50px', ty: '-145px', rot: '95deg', delay: '0.39s', size: 11 },
-    { tx: '60px', ty: '130px', rot: '-95deg', delay: '0.42s', size: 14 },
-    { tx: '-195px', ty: '-18px', rot: '200deg', delay: '0.40s', size: 10 },
-    { tx: '200px', ty: '-26px', rot: '-190deg', delay: '0.38s', size: 11 },
-    { tx: '-88px', ty: '-44px', rot: '75deg', delay: '0.44s', size: 9 },
-    { tx: '102px', ty: '38px', rot: '-75deg', delay: '0.45s', size: 10 },
-    { tx: '-18px', ty: '125px', rot: '135deg', delay: '0.41s', size: 12 },
-    { tx: '28px', ty: '-125px', rot: '-155deg', delay: '0.43s', size: 13 },
-    { tx: '-145px', ty: '45px', rot: '-180deg', delay: '0.48s', size: 11 },
-    { tx: '140px', ty: '-55px', rot: '145deg', delay: '0.49s', size: 12 },
-    { tx: '-25px', ty: '-85px', rot: '85deg', delay: '0.50s', size: 9 },
-    { tx: '35px', ty: '88px', rot: '-110deg', delay: '0.51s', size: 10 },
-    { tx: '-215px', ty: '40px', rot: '220deg', delay: '0.47s', size: 8 },
-    { tx: '215px', ty: '32px', rot: '-210deg', delay: '0.48s', size: 9 },
+    { tx: '-160px', ty: '-105px', rot: '-140deg', delay: '0.24s', size: 15 },
+    { tx: '-120px', ty: '92px', rot: '110deg', delay: '0.26s', size: 12 },
+    { tx: '155px', ty: '-115px', rot: '165deg', delay: '0.22s', size: 16 },
+    { tx: '175px', ty: '78px', rot: '-120deg', delay: '0.28s', size: 13 },
+    { tx: '-50px', ty: '-145px', rot: '95deg', delay: '0.25s', size: 11 },
+    { tx: '60px', ty: '130px', rot: '-95deg', delay: '0.29s', size: 14 },
+    { tx: '-195px', ty: '-18px', rot: '200deg', delay: '0.27s', size: 10 },
+    { tx: '200px', ty: '-26px', rot: '-190deg', delay: '0.24s', size: 11 },
+    { tx: '-88px', ty: '-44px', rot: '75deg', delay: '0.30s', size: 9 },
+    { tx: '102px', ty: '38px', rot: '-75deg', delay: '0.31s', size: 10 },
+    { tx: '-18px', ty: '125px', rot: '135deg', delay: '0.28s', size: 12 },
+    { tx: '28px', ty: '-125px', rot: '-155deg', delay: '0.29s', size: 13 },
+    { tx: '-145px', ty: '45px', rot: '-180deg', delay: '0.33s', size: 11 },
+    { tx: '140px', ty: '-55px', rot: '145deg', delay: '0.34s', size: 12 },
+    { tx: '-25px', ty: '-85px', rot: '85deg', delay: '0.35s', size: 9 },
+    { tx: '35px', ty: '88px', rot: '-110deg', delay: '0.36s', size: 10 },
+    { tx: '-215px', ty: '40px', rot: '220deg', delay: '0.32s', size: 8 },
+    { tx: '215px', ty: '32px', rot: '-210deg', delay: '0.34s', size: 9 },
   ];
 
   var BLOOD_DROP_CONFIGS = [
-    { bx: '-145px', by: '-58px', dx: '-185px', dy: '98px', rot: '-35deg', delay: '0.36s', w: 12, h: 18 },
-    { bx: '-102px', by: '-84px', dx: '-132px', dy: '72px', rot: '-18deg', delay: '0.38s', w: 10, h: 15 },
-    { bx: '152px', by: '-74px', dx: '190px', dy: '86px', rot: '38deg', delay: '0.36s', w: 13, h: 19 },
-    { bx: '122px', by: '28px', dx: '156px', dy: '142px', rot: '55deg', delay: '0.37s', w: 11, h: 16 },
-    { bx: '-178px', by: '18px', dx: '-215px', dy: '132px', rot: '-52deg', delay: '0.39s', w: 9, h: 14 },
-    { bx: '64px', by: '-96px', dx: '86px', dy: '64px', rot: '22deg', delay: '0.37s', w: 10, h: 16 },
-    { bx: '-48px', by: '42px', dx: '-68px', dy: '148px', rot: '-26deg', delay: '0.40s', w: 12, h: 17 },
-    { bx: '185px', by: '-22px', dx: '222px', dy: '118px', rot: '46deg', delay: '0.38s', w: 9, h: 14 },
-    { bx: '-22px', by: '-74px', dx: '-34px', dy: '92px', rot: '-12deg', delay: '0.41s', w: 8, h: 13 },
-    { bx: '92px', by: '48px', dx: '116px', dy: '154px', rot: '32deg', delay: '0.39s', w: 10, h: 15 },
-    { bx: '-160px', by: '-92px', dx: '-210px', dy: '48px', rot: '-42deg', delay: '0.43s', w: 11, h: 16 },
-    { bx: '165px', by: '62px', dx: '215px', dy: '165px', rot: '48deg', delay: '0.44s', w: 12, h: 18 },
-    { bx: '-72px', by: '-105px', dx: '-95px', dy: '38px', rot: '-20deg', delay: '0.45s', w: 9, h: 14 },
-    { bx: '38px', by: '-112px', dx: '52px', dy: '36px', rot: '16deg', delay: '0.44s', w: 8, h: 13 },
-    { bx: '-128px', by: '68px', dx: '-162px', dy: '170px', rot: '-40deg', delay: '0.46s', w: 11, h: 16 },
-    { bx: '18px', by: '76px', dx: '24px', dy: '175px', rot: '14deg', delay: '0.47s', w: 10, h: 15 },
-    { bx: '-205px', by: '-36px', dx: '-250px', dy: '96px', rot: '-64deg', delay: '0.45s', w: 8, h: 12 },
-    { bx: '205px', by: '-52px', dx: '248px', dy: '74px', rot: '60deg', delay: '0.46s', w: 9, h: 13 },
-    { bx: '-12px', by: '18px', dx: '-18px', dy: '145px', rot: '-8deg', delay: '0.49s', w: 13, h: 19 },
-    { bx: '76px', by: '-34px', dx: '104px', dy: '112px', rot: '28deg', delay: '0.48s', w: 11, h: 16 },
-    { bx: '-84px', by: '12px', dx: '-114px', dy: '124px', rot: '-30deg', delay: '0.50s', w: 10, h: 15 },
-    { bx: '132px', by: '-102px', dx: '168px', dy: '44px', rot: '34deg', delay: '0.49s', w: 9, h: 13 },
-    { bx: '-152px', by: '96px', dx: '-192px', dy: '186px', rot: '-48deg', delay: '0.52s', w: 8, h: 12 },
-    { bx: '48px', by: '98px', dx: '64px', dy: '188px', rot: '22deg', delay: '0.51s', w: 11, h: 16 },
+    { bx: '-145px', by: '-58px', dx: '-185px', dy: '98px', rot: '-35deg', delay: '0.22s', w: 12, h: 18 },
+    { bx: '-102px', by: '-84px', dx: '-132px', dy: '72px', rot: '-18deg', delay: '0.24s', w: 10, h: 15 },
+    { bx: '152px', by: '-74px', dx: '190px', dy: '86px', rot: '38deg', delay: '0.22s', w: 13, h: 19 },
+    { bx: '122px', by: '28px', dx: '156px', dy: '142px', rot: '55deg', delay: '0.24s', w: 11, h: 16 },
+    { bx: '-178px', by: '18px', dx: '-215px', dy: '132px', rot: '-52deg', delay: '0.25s', w: 9, h: 14 },
+    { bx: '64px', by: '-96px', dx: '86px', dy: '64px', rot: '22deg', delay: '0.23s', w: 10, h: 16 },
+    { bx: '-48px', by: '42px', dx: '-68px', dy: '148px', rot: '-26deg', delay: '0.26s', w: 12, h: 17 },
+    { bx: '185px', by: '-22px', dx: '222px', dy: '118px', rot: '46deg', delay: '0.25s', w: 9, h: 14 },
+    { bx: '-22px', by: '-74px', dx: '-34px', dy: '92px', rot: '-12deg', delay: '0.28s', w: 8, h: 13 },
+    { bx: '92px', by: '48px', dx: '116px', dy: '154px', rot: '32deg', delay: '0.27s', w: 10, h: 15 },
+    { bx: '-160px', by: '-92px', dx: '-210px', dy: '48px', rot: '-42deg', delay: '0.29s', w: 11, h: 16 },
+    { bx: '165px', by: '62px', dx: '215px', dy: '165px', rot: '48deg', delay: '0.30s', w: 12, h: 18 },
+    { bx: '-72px', by: '-105px', dx: '-95px', dy: '38px', rot: '-20deg', delay: '0.31s', w: 9, h: 14 },
+    { bx: '38px', by: '-112px', dx: '52px', dy: '36px', rot: '16deg', delay: '0.30s', w: 8, h: 13 },
+    { bx: '-128px', by: '68px', dx: '-162px', dy: '170px', rot: '-40deg', delay: '0.32s', w: 11, h: 16 },
+    { bx: '18px', by: '76px', dx: '24px', dy: '175px', rot: '14deg', delay: '0.33s', w: 10, h: 15 },
+    { bx: '-205px', by: '-36px', dx: '-250px', dy: '96px', rot: '-64deg', delay: '0.31s', w: 8, h: 12 },
+    { bx: '205px', by: '-52px', dx: '248px', dy: '74px', rot: '60deg', delay: '0.32s', w: 9, h: 13 },
+    { bx: '-12px', by: '18px', dx: '-18px', dy: '145px', rot: '-8deg', delay: '0.35s', w: 13, h: 19 },
+    { bx: '76px', by: '-34px', dx: '104px', dy: '112px', rot: '28deg', delay: '0.34s', w: 11, h: 16 },
+    { bx: '-84px', by: '12px', dx: '-114px', dy: '124px', rot: '-30deg', delay: '0.36s', w: 10, h: 15 },
+    { bx: '132px', by: '-102px', dx: '168px', dy: '44px', rot: '34deg', delay: '0.35s', w: 9, h: 13 },
+    { bx: '-152px', by: '96px', dx: '-192px', dy: '186px', rot: '-48deg', delay: '0.37s', w: 8, h: 12 },
+    { bx: '48px', by: '98px', dx: '64px', dy: '188px', rot: '22deg', delay: '0.36s', w: 11, h: 16 },
   ];
 
   var BLOOD_SPLAT_CONFIGS = [
-    { x: '16%', y: '22%', size: 46, delay: '0.38s', rot: '-18deg' },
-    { x: '80%', y: '26%', size: 54, delay: '0.42s', rot: '24deg' },
-    { x: '24%', y: '74%', size: 50, delay: '0.46s', rot: '12deg' },
-    { x: '76%', y: '72%', size: 44, delay: '0.48s', rot: '-28deg' },
-    { x: '50%', y: '52%', size: 68, delay: '0.40s', rot: '6deg' },
-    { x: '36%', y: '34%', size: 36, delay: '0.50s', rot: '-35deg' },
-    { x: '64%', y: '62%', size: 38, delay: '0.52s', rot: '30deg' },
+    { x: '16%', y: '22%', size: 46, delay: '0.24s', rot: '-18deg' },
+    { x: '80%', y: '26%', size: 54, delay: '0.26s', rot: '24deg' },
+    { x: '24%', y: '74%', size: 50, delay: '0.29s', rot: '12deg' },
+    { x: '76%', y: '72%', size: 44, delay: '0.31s', rot: '-28deg' },
+    { x: '50%', y: '52%', size: 68, delay: '0.25s', rot: '6deg' },
+    { x: '36%', y: '34%', size: 36, delay: '0.33s', rot: '-35deg' },
+    { x: '64%', y: '62%', size: 38, delay: '0.35s', rot: '30deg' },
   ];
 
   var BLOOD_DRIP_CONFIGS = [
-    { x: '18%', y: '18%', h: '140px', w: '5px', delay: '0.44s' },
-    { x: '32%', y: '44%', h: '120px', w: '4px', delay: '0.48s' },
-    { x: '47%', y: '48%', h: '155px', w: '6px', delay: '0.42s' },
-    { x: '56%', y: '42%', h: '130px', w: '4px', delay: '0.50s' },
-    { x: '72%', y: '24%', h: '145px', w: '5px', delay: '0.46s' },
-    { x: '84%', y: '30%', h: '110px', w: '3px', delay: '0.52s' },
+    { x: '18%', y: '18%', h: '140px', w: '5px', delay: '0.28s' },
+    { x: '32%', y: '44%', h: '120px', w: '4px', delay: '0.31s' },
+    { x: '47%', y: '48%', h: '155px', w: '6px', delay: '0.27s' },
+    { x: '56%', y: '42%', h: '130px', w: '4px', delay: '0.33s' },
+    { x: '72%', y: '24%', h: '145px', w: '5px', delay: '0.29s' },
+    { x: '84%', y: '30%', h: '110px', w: '3px', delay: '0.35s' },
   ];
 
   var SPAM_PINGS = [
     { x: '-38%', y: '-34%', delay: '0.04s' },
-    { x: '36%', y: '-38%', delay: '0.10s' },
-    { x: '-44%', y: '18%', delay: '0.16s' },
-    { x: '42%', y: '22%', delay: '0.22s' },
-    { x: '4%', y: '-46%', delay: '0.28s' },
-    { x: '-22%', y: '36%', delay: '0.32s' },
-    { x: '26%', y: '-16%', delay: '0.36s' },
+    { x: '36%', y: '-38%', delay: '0.08s' },
+    { x: '-44%', y: '18%', delay: '0.13s' },
+    { x: '42%', y: '22%', delay: '0.18s' },
+    { x: '4%', y: '-46%', delay: '0.22s' },
+    { x: '-22%', y: '36%', delay: '0.27s' },
+    { x: '26%', y: '-16%', delay: '0.31s' },
+  ];
+
+  var SCREEN_BLOOD_POPS = [
+    { x: '9%', y: '14%', size: 96, rot: '-18deg', delay: '0.22s', dripH: '74px' },
+    { x: '89%', y: '16%', size: 88, rot: '26deg', delay: '0.26s', dripH: '62px' },
+    { x: '12%', y: '82%', size: 102, rot: '14deg', delay: '0.32s', dripH: '0px' },
+    { x: '88%', y: '80%', size: 94, rot: '-24deg', delay: '0.35s', dripH: '0px' },
+    { x: '24%', y: '10%', size: 62, rot: '42deg', delay: '0.28s', dripH: '58px' },
+    { x: '76%', y: '11%', size: 68, rot: '-35deg', delay: '0.34s', dripH: '66px' },
+    { x: '6%', y: '48%', size: 78, rot: '19deg', delay: '0.31s', dripH: '82px' },
+    { x: '94%', y: '46%', size: 82, rot: '-14deg', delay: '0.37s', dripH: '76px' },
+    { x: '20%', y: '62%', size: 54, rot: '-42deg', delay: '0.36s', dripH: '0px' },
+    { x: '81%', y: '64%', size: 58, rot: '33deg', delay: '0.39s', dripH: '0px' },
+  ];
+
+  var SCREEN_LP_DROPS = [
+    { x: '5%', label: '-28 LP', delay: '0.06s', dur: '1.18s', rot: '-16deg', size: '1.25rem', fall: '118vh' },
+    { x: '12%', label: '-31 LP', delay: '0.18s', dur: '1.12s', rot: '12deg', size: '1.05rem', fall: '122vh' },
+    { x: '19%', label: '-100 LP', delay: '0.10s', dur: '1.30s', rot: '-22deg', size: '1.55rem', fall: '115vh' },
+    { x: '26%', label: '-19 LP', delay: '0.32s', dur: '1.08s', rot: '18deg', size: '0.96rem', fall: '120vh' },
+    { x: '34%', label: '-34 LP', delay: '0.02s', dur: '1.24s', rot: '-9deg', size: '1.3rem', fall: '118vh' },
+    { x: '42%', label: '0 LP', delay: '0.24s', dur: '1.28s', rot: '24deg', size: '1.18rem', fall: '116vh' },
+    { x: '49%', label: '-25 LP', delay: '0.14s', dur: '1.16s', rot: '-14deg', size: '1.08rem', fall: '120vh' },
+    { x: '56%', label: 'IRON IV', delay: '0.28s', dur: '1.32s', rot: '15deg', size: '1.12rem', fall: '116vh' },
+    { x: '63%', label: '-38 LP', delay: '0.08s', dur: '1.14s', rot: '-20deg', size: '1.42rem', fall: '122vh' },
+    { x: '70%', label: '-22 LP', delay: '0.22s', dur: '1.20s', rot: '11deg', size: '1.02rem', fall: '118vh' },
+    { x: '77%', label: '-45 LP', delay: '0.12s', dur: '1.26s', rot: '-18deg', size: '1.38rem', fall: '116vh' },
+    { x: '84%', label: '-29 LP', delay: '0.30s', dur: '1.10s', rot: '22deg', size: '1.14rem', fall: '120vh' },
+    { x: '91%', label: '-1000 LP', delay: '0.04s', dur: '1.34s', rot: '-12deg', size: '1.62rem', fall: '114vh' },
+    { x: '15%', label: '-27 LP', delay: '0.42s', dur: '1.06s', rot: '16deg', size: '0.98rem', fall: '120vh' },
+    { x: '60%', label: '-33 LP', delay: '0.38s', dur: '1.12s', rot: '-15deg', size: '1.18rem', fall: '118vh' },
+    { x: '87%', label: '-24 LP', delay: '0.44s', dur: '1.04s', rot: '14deg', size: '1.0rem', fall: '122vh' },
+  ];
+
+  var SCREEN_MUTE_PINGS = [
+    // Top edge
+    { x: '12%', y: '10%', delay: '0.02s', size: 42 },
+    { x: '28%', y: '8%', delay: '0.08s', size: 48 },
+    { x: '50%', y: '7%', delay: '0.14s', size: 44 },
+    { x: '72%', y: '8%', delay: '0.06s', size: 46 },
+    { x: '88%', y: '10%', delay: '0.18s', size: 40 },
+    // Right edge
+    { x: '92%', y: '28%', delay: '0.10s', size: 50 },
+    { x: '94%', y: '50%', delay: '0.20s', size: 44 },
+    { x: '91%', y: '72%', delay: '0.26s', size: 48 },
+    { x: '82%', y: '40%', delay: '0.30s', size: 38 },
+    // Bottom edge
+    { x: '88%', y: '89%', delay: '0.12s', size: 44 },
+    { x: '70%', y: '92%', delay: '0.22s', size: 46 },
+    { x: '50%', y: '93%', delay: '0.28s', size: 42 },
+    { x: '30%', y: '92%', delay: '0.16s', size: 48 },
+    { x: '12%', y: '89%', delay: '0.24s', size: 42 },
+    // Left edge
+    { x: '8%', y: '72%', delay: '0.04s', size: 46 },
+    { x: '6%', y: '50%', delay: '0.15s', size: 50 },
+    { x: '9%', y: '28%', delay: '0.21s', size: 44 },
+    { x: '18%', y: '42%', delay: '0.32s', size: 38 },
   ];
 
   var CYCLE_ICON_SVG =
@@ -91,10 +148,19 @@
     this.overlay = document.getElementById('reap-overlay');
     this.backdrop = document.getElementById('reap-backdrop');
     this.card = document.getElementById('reap-stage-card');
+    this.screenFx = document.getElementById('reap-screen-fx');
     this.doubleCrownEl = document.getElementById('viego-double-crown');
+    this.skipBtn = document.getElementById('stage-skip-btn');
     this.callbacks = callbacks || {};
+    this.isSkipUnlockedFn = typeof this.callbacks.isSkipUnlocked === 'function'
+      ? this.callbacks.isSkipUnlocked
+      : function () { return true; };
 
     this.phase = 'idle';
+    this.skipLocked = false;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.kindredInterrupted = null;
     this.timerId = null;
     this.kalistaTailTimerId = null;
     this.viegoBlastTimerId = null;
@@ -111,9 +177,84 @@
         if (self.isDismissable()) self.close();
       });
     }
+    if (this.skipBtn) {
+      this.skipBtn.addEventListener('click', function () {
+        self.skip();
+      });
+    }
   }
 
   ReapStageController.prototype.isOpen = function () { return this.phase !== 'idle'; };
+  ReapStageController.prototype.isAnimationPhase = function () {
+    return (
+      this.phase === 'ritual' ||
+      this.phase === 'karthus_requiem' ||
+      this.phase === 'viego_domination' ||
+      this.phase === 'kalista_save' ||
+      this.phase === 'kindred_respite'
+    );
+  };
+  ReapStageController.prototype.canSkipCurrent = function () {
+    return Boolean(this.isAnimationPhase() && !this.skipLocked && this.isSkipUnlockedFn());
+  };
+  ReapStageController.prototype.syncSkipButton = function () {
+    if (!this.skipBtn || !this.skipBtn.classList) return;
+    this.skipBtn.classList.toggle('hidden', !this.canSkipCurrent());
+  };
+  ReapStageController.prototype.stripApparitionClasses = function () {
+    if (!this.overlay || !this.overlay.classList) return;
+    this.overlay.classList.remove(
+      'kalista-apparition-active',
+      'karthus-apparition-active',
+      'viego-apparition-active',
+      'kindred-apparition-active',
+      'kindred-pose-draw',
+      'kindred-shot-active',
+      'kindred-victim-struck',
+      'kindred-from-left',
+      'kindred-from-right',
+      'kindred-target-card'
+    );
+  };
+  ReapStageController.prototype.getActiveSkipChampion = function () {
+    if (this.isKindredHijackActive || this.phase === 'kindred_respite') return 'kindred';
+    if (this.phase === 'karthus_requiem') return 'karthus';
+    if (this.phase === 'kalista_save') return 'kalista';
+    if (this.phase === 'viego_domination') return 'viego';
+    if (this.phase === 'ritual' && this.currentReap && this.currentReap.ritual && this.currentReap.ritual.id === 'realm_of_death') {
+      return 'mordekaiser';
+    }
+    return null;
+  };
+  ReapStageController.prototype.clearScreenFx = function () {
+    if (this.screenFx) this.screenFx.innerHTML = '';
+  };
+  ReapStageController.prototype.skip = function () {
+    if (!this.canSkipCurrent()) return false;
+    var skipChampion = this.getActiveSkipChampion();
+    var kindredInterrupted = this.kindredInterrupted || null;
+    var skippedRitualId = this.currentReap && this.currentReap.ritual ? this.currentReap.ritual.id : null;
+    var commit = this.pendingSkipCommit;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.skipLocked = false;
+    this.clearAllTimers();
+    this.clearScreenFx();
+    this.stripApparitionClasses();
+    if (typeof commit === 'function') commit();
+    if (ns.audio) {
+      if (skipChampion && typeof ns.audio.playChampionSkipSting === 'function') {
+        ns.audio.playChampionSkipSting(skipChampion, { interrupted: kindredInterrupted });
+      } else if (typeof ns.audio.playStandardSkipAudio === 'function') {
+        ns.audio.playStandardSkipAudio(skippedRitualId);
+      } else {
+        if (typeof ns.audio.stopAllSequenceAudio === 'function') ns.audio.stopAllSequenceAudio();
+        if (typeof ns.audio.playCalmExhale === 'function') ns.audio.playCalmExhale();
+      }
+    }
+    this.syncSkipButton();
+    return true;
+  };
   ReapStageController.prototype.isDismissable = function () {
     return this.phase === 'calm' || this.phase === 'shielded' || this.phase === 'self_reap' || this.phase === 'kindred_denied';
   };
@@ -173,23 +314,18 @@
 
   ReapStageController.prototype.close = function () {
     this.clearAllTimers();
+    this.clearScreenFx();
     this.phase = 'idle';
+    this.skipLocked = false;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.kindredInterrupted = null;
     this.currentReap = null;
     this.currentShield = null;
     this.syncDoubleCrown(false);
+    this.stripApparitionClasses();
+    this.syncSkipButton();
     if (this.overlay) {
-      this.overlay.classList.remove(
-        'kalista-apparition-active',
-        'karthus-apparition-active',
-        'viego-apparition-active',
-        'kindred-apparition-active',
-        'kindred-pose-draw',
-        'kindred-shot-active',
-        'kindred-victim-struck',
-        'kindred-from-left',
-        'kindred-from-right',
-        'kindred-target-card'
-      );
       this.overlay.classList.add('hidden');
     }
     if (this.card) this.card.innerHTML = '';
@@ -210,7 +346,12 @@
     this.currentReap = null;
     this.currentShield = null;
     this.phase = 'self_reap';
+    this.skipLocked = false;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.clearScreenFx();
     this.syncDoubleCrown(false);
+    this.syncSkipButton();
 
     var self = this;
     this.overlay.className = 'reap-overlay phase-self_reap';
@@ -254,7 +395,15 @@
     this.captureFocusIfOpening();
     this.clearAllTimers();
     this.phase = opts.phase;
+    this.skipLocked = Boolean(opts.skipLocked);
+    this.clearScreenFx();
+    this.pendingSkipCommit = typeof opts.onSkip === 'function'
+      ? opts.onSkip
+      : typeof opts.onComplete === 'function'
+        ? opts.onComplete
+        : null;
     this.syncDoubleCrown(false);
+    this.syncSkipButton();
 
     var safeName = ns.escapeHtml(opts.targetName);
     var crimeHtml = opts.offense
@@ -292,8 +441,17 @@
 
     this.timerId = setTimeout(function () {
       self.timerId = null;
-      if (self.phase === opts.phase && opts.onComplete) opts.onComplete();
+      if (self.phase === opts.phase && opts.onComplete) {
+        self.pendingSkipCommit = null;
+        self.skipLocked = false;
+        opts.onComplete();
+        self.syncSkipButton();
+      }
     }, opts.durationMs);
+
+    if (opts.autoSkip && !this.skipLocked && this.isSkipUnlockedFn()) {
+      this.skip();
+    }
   };
 
   ReapStageController.prototype.startKarthusRequiem = function (reapData) {
@@ -327,6 +485,8 @@
       eyebrowText: 'RARE ENCOUNTER \u2014 KARTHUS',
       progressNote: pickedNote,
       durationMs: durationMs,
+      skipLocked: Boolean(reapData.skipLocked || reapData.isFirstHarvest),
+      autoSkip: Boolean(reapData.autoSkip),
       fxHtml:
         '<div class="fx-layer fx-karthus-stage" aria-hidden="true">' +
         '  <div class="karthus-beam-core"></div>' +
@@ -337,6 +497,11 @@
         if (document.body) document.body.classList.remove('karthus-intervening');
         self.phase = 'calm';
         if (ns.audio && typeof ns.audio.playCalmExhale === 'function') ns.audio.playCalmExhale();
+        self.render();
+      },
+      onSkip: function () {
+        if (document.body) document.body.classList.remove('karthus-intervening');
+        self.phase = 'calm';
         self.render();
       },
     });
@@ -359,6 +524,7 @@
       viegoTriggered: true,
     });
 
+    var viegoExplosionFired = false;
     this.startBossEncounter({
       phase: 'viego_domination',
       ritualId: 'viego_domination',
@@ -374,6 +540,8 @@
       eyebrowText: 'RARE ENCOUNTER &mdash; VIEGO',
       progressNote: pickedNote,
       durationMs: durationMs,
+      skipLocked: Boolean(reapData.skipLocked || reapData.isFirstHarvest),
+      autoSkip: Boolean(reapData.autoSkip),
       fxHtml:
         '<div class="fx-layer fx-viego-stage" aria-hidden="true">' +
         '  <div class="viego-card-blast-flash"></div>' +
@@ -399,13 +567,29 @@
       onScheduled: function () {
         self.viegoBlastTimerId = setTimeout(function () {
           self.viegoBlastTimerId = null;
-          if (self.phase === 'viego_domination' && self.callbacks.onViegoExplosion) self.callbacks.onViegoExplosion();
+          if (self.phase === 'viego_domination') {
+            viegoExplosionFired = true;
+            if (self.callbacks.onViegoExplosion) self.callbacks.onViegoExplosion();
+          }
         }, cfg.explosionDelayMs || 1850);
       },
       onComplete: function () {
         if (document.body) document.body.classList.remove('viego-intervening');
+        if (!viegoExplosionFired && self.callbacks.onViegoExplosion) {
+          viegoExplosionFired = true;
+          self.callbacks.onViegoExplosion();
+        }
         self.phase = 'calm';
         if (ns.audio && typeof ns.audio.playCalmExhale === 'function') ns.audio.playCalmExhale();
+        self.render();
+      },
+      onSkip: function () {
+        if (document.body) document.body.classList.remove('viego-intervening');
+        if (!viegoExplosionFired && self.callbacks.onViegoExplosion) {
+          viegoExplosionFired = true;
+          self.callbacks.onViegoExplosion();
+        }
+        self.phase = 'calm';
         self.render();
       },
     });
@@ -437,6 +621,8 @@
       eyebrowText: 'RARE INTERVENTION \u2014 KALISTA',
       progressNote: 'Kalista\u2019s Fate\u2019s Call yanks their soul into spectral safety...',
       durationMs: durationMs,
+      skipLocked: Boolean(saveData.skipLocked || saveData.isFirstHarvest),
+      autoSkip: Boolean(saveData.autoSkip),
       fxHtml:
         '<div class="fx-layer fx-kalista-stage" aria-hidden="true">' +
         '  <div class="kalista-side-mist left"></div><div class="kalista-side-mist right"></div>' +
@@ -468,6 +654,10 @@
           if (document.body) document.body.classList.remove('kalista-intervening');
         }, 1200);
       },
+      onSkip: function () {
+        if (document.body) document.body.classList.remove('kalista-intervening');
+        self.showShielded(saveData);
+      },
     });
   };
 
@@ -489,10 +679,11 @@
     var kindredFromLeft = interrupted === 'kalista' || (interrupted === 'viego' && mordeActive);
 
     // 1) Launch the fake-out encounter first so the rival champion appears normally
+    var fakeOutData = Object.assign({}, data, { skipLocked: true, autoSkip: false });
     if (interrupted === 'karthus') {
-      this.startKarthusRequiem(data);
+      this.startKarthusRequiem(fakeOutData);
     } else if (interrupted === 'viego') {
-      this.startViegoDomination(data);
+      this.startViegoDomination(fakeOutData);
     } else if (interrupted === 'kalista') {
       var now = Date.now();
       this.startKalistaSave({
@@ -519,9 +710,11 @@
         tilt: data.tilt,
         quip: '',
         viewerKey: null,
+        skipLocked: true,
+        autoSkip: false,
       });
     } else {
-      this.start(data);
+      this.start(fakeOutData);
     }
 
     // Cancel the fake-out's completion & Viego's explosion so Kindred hijacks mid-ritual
@@ -532,6 +725,20 @@
     var deniedLabels = cfg.deniedLabels || {};
     var bannerText = deniedLabels[interrupted] || 'LAMB\u2019S RESPITE \u2014 HARVEST DENIED (+0 SOULS)';
     var kindredIcon = ns.getRitualIconSvg ? ns.getRitualIconSvg('kindred_respite', 20) : '';
+
+    // Preserve fake-out phase so its requestAnimationFrame apparition still triggers before Kindred arrives
+    this.isKindredHijackActive = true;
+    this.kindredInterrupted = interrupted;
+    this.skipLocked = Boolean(data && (data.skipLocked || data.isFirstHarvest));
+    this.pendingSkipCommit = function () {
+      self.showKindredDenied(data, interrupted, bannerText);
+    };
+    this.syncSkipButton();
+
+    if (!this.skipLocked && this.isSkipUnlockedFn() && data && data.autoSkip) {
+      this.skip();
+      return;
+    }
 
     // 2) Kindred enters from the opposite side
     var isNormalTarget = interrupted === 'normal';
@@ -639,8 +846,13 @@
 
     this.clearAllTimers();
     this.phase = 'kindred_denied';
+    this.skipLocked = false;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.clearScreenFx();
     this.currentShield = null;
     this.syncDoubleCrown(false);
+    this.syncSkipButton();
     this.syncBodyStageClasses();
 
     this.currentReap = {
@@ -685,6 +897,7 @@
       '  <p class="kindred-denied-title">' + ns.escapeHtml(verdictText) + '</p>' +
       '</div>' +
       '<div class="calm-panel">' +
+      this.buildEssenceCalloutHtml(data && data.essenceGained, data && data.itemProcs) +
       '  <p class="calm-quote">&ldquo;' + ns.escapeHtml(quip) + '&rdquo;</p>' +
       '  <p class="kindred-quota-note"><strong>+0 Souls</strong> harvested &middot; Your hourly harvest quota was still spent (+1).</p>' +
       '  <div class="calm-actions">' +
@@ -713,7 +926,12 @@
     this.currentReap = null;
     this.currentShield = shieldData;
     this.phase = 'shielded';
+    this.skipLocked = false;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.clearScreenFx();
     this.syncDoubleCrown(false);
+    this.syncSkipButton();
     this.renderShielded();
     this.overlay.classList.remove('hidden');
     this.syncBodyStageClasses();
@@ -817,6 +1035,7 @@
         '  <div class="shield-bar"><span data-shield-bar style="width:' + this.getShieldPct(remaining).toFixed(2) + '%"></span></div>' +
         '</div>' +
         '<div class="calm-panel">' +
+        (isKalista ? this.buildEssenceCalloutHtml(data && data.essenceGained, data && data.itemProcs) : '') +
         '  <p class="calm-quote">' + ns.escapeHtml(data.quip) + '</p>' +
         '  <p class="calm-sub">' +
         (isKalista
@@ -871,18 +1090,171 @@
     this.currentShield = null;
     this.currentReap = Object.assign({}, reapData, ns.pickRitualCopy ? ns.pickRitualCopy(reapData.ritual) : {});
     this.phase = 'ritual';
+    this.skipLocked = Boolean(reapData.skipLocked || reapData.isFirstHarvest);
+    this.pendingSkipCommit = function () {
+      self.phase = 'calm';
+      self.render();
+    };
     this.render();
     this.overlay.classList.remove('hidden');
+    this.syncSkipButton();
     this.syncBodyStageClasses();
+
+    if (!this.skipLocked && this.isSkipUnlockedFn() && Boolean(reapData.autoSkip)) {
+      this.skip();
+      return;
+    }
 
     this.timerId = setTimeout(function () {
       self.timerId = null;
       if (self.phase === 'ritual') {
+        self.pendingSkipCommit = null;
+        self.skipLocked = false;
         self.phase = 'calm';
         if (ns.audio && typeof ns.audio.playCalmExhale === 'function') ns.audio.playCalmExhale();
         self.render();
+        self.syncSkipButton();
       }
-    }, reapData.ritual.durationMs || 2600);
+    }, reapData.ritual.durationMs || 1750);
+  };
+
+  ReapStageController.prototype.buildScreenFxHtml = function (ritualId) {
+    if (ritualId === 'lantern') {
+      var buildInterlockingChainSvg = function (uid) {
+        var flatGrad = 'scFlat_' + uid;
+        var edgeGrad = 'scEdge_' + uid;
+        var specGrad = 'scSpec_' + uid;
+        var linkCount = 12;
+        var step = 96;
+        var backLinks = '';
+        var midConnectors = '';
+        var frontLinks = '';
+
+        for (var i = 0; i < linkCount; i++) {
+          var x = i * step;
+          // Alternating horizontal rounded oval link (split into back/front halves for true interlocking)
+          backLinks +=
+            '<g transform="translate(' + x + ', 44)">' +
+            '  <path d="M22,48 H94 C112,48 122,38 122,24 C122,10 112,0 94,0 H22 C4,0 -6,10 -6,24 C-6,38 4,48 22,48 Z" fill="none" stroke="#060d10" stroke-width="26" stroke-linejoin="round"/>' +
+            '  <path d="M22,48 H94 C112,48 122,38 122,24 C122,10 112,0 94,0 H22 C4,0 -6,10 -6,24 C-6,38 4,48 22,48 Z" fill="none" stroke="url(#' + flatGrad + ')" stroke-width="20" stroke-linejoin="round"/>' +
+            '  <path d="M18,7 H96 C106,7 112,12 114,18" fill="none" stroke="url(#' + specGrad + ')" stroke-width="4.5" stroke-linecap="round" opacity="0.82"/>' +
+            '</g>';
+
+          // Interlocking tilted vertical connector link between adjacent horizontal links
+          if (i < linkCount - 1) {
+            var cx = x + 68;
+            midConnectors +=
+              '<g transform="translate(' + cx + ', 22) rotate(-14 34 46)">' +
+              '  <rect x="8" y="28" width="56" height="36" rx="18" fill="none" stroke="#050b0e" stroke-width="24"/>' +
+              '  <rect x="8" y="28" width="56" height="36" rx="18" fill="none" stroke="url(#' + edgeGrad + ')" stroke-width="18"/>' +
+              '  <path d="M18,32 H54" fill="none" stroke="#c2fff0" stroke-width="3.6" stroke-linecap="round" opacity="0.72"/>' +
+              '  <path d="M20,60 H52" fill="none" stroke="#2de2b3" stroke-width="2.4" stroke-linecap="round" opacity="0.52"/>' +
+              '</g>';
+          }
+
+          // Front lower lip of horizontal oval link overlapping the connector's inner bar
+          frontLinks +=
+            '<g transform="translate(' + x + ', 44)">' +
+            '  <path d="M22,48 H94 C110,48 120,40 122,28" fill="none" stroke="#060d10" stroke-width="26" stroke-linecap="round"/>' +
+            '  <path d="M22,48 H94 C110,48 120,40 122,28" fill="none" stroke="url(#' + flatGrad + ')" stroke-width="20" stroke-linecap="round"/>' +
+            '  <path d="M24,42 H92 C104,42 111,38 115,32" fill="none" stroke="#5eead4" stroke-width="3.2" stroke-linecap="round" opacity="0.58"/>' +
+            '  <path d="M24,52 H90" fill="none" stroke="#0b1d1c" stroke-width="3" stroke-linecap="round" opacity="0.75"/>' +
+            '</g>';
+        }
+
+        return (
+          '<svg viewBox="0 0 1160 136" class="screen-chain-svg" aria-hidden="true">' +
+          '  <defs>' +
+          '    <linearGradient id="' + flatGrad + '" x1="0%" y1="0%" x2="0%" y2="100%">' +
+          '      <stop offset="0%" stop-color="#8cb4ad"/>' +
+          '      <stop offset="28%" stop-color="#354f54"/>' +
+          '      <stop offset="62%" stop-color="#132126"/>' +
+          '      <stop offset="86%" stop-color="#2c5c56"/>' +
+          '      <stop offset="100%" stop-color="#0b1619"/>' +
+          '    </linearGradient>' +
+          '    <linearGradient id="' + edgeGrad + '" x1="0%" y1="0%" x2="100%" y2="100%">' +
+          '      <stop offset="0%" stop-color="#a7d4cc"/>' +
+          '      <stop offset="35%" stop-color="#2e464c"/>' +
+          '      <stop offset="68%" stop-color="#101b1f"/>' +
+          '      <stop offset="100%" stop-color="#388578"/>' +
+          '    </linearGradient>' +
+          '    <linearGradient id="' + specGrad + '" x1="0%" y1="0%" x2="100%" y2="0%">' +
+          '      <stop offset="0%" stop-color="#5eead4" stop-opacity="0.35"/>' +
+          '      <stop offset="45%" stop-color="#e6fff9" stop-opacity="0.95"/>' +
+          '      <stop offset="100%" stop-color="#2de2b3" stop-opacity="0.4"/>' +
+          '    </linearGradient>' +
+          '  </defs>' +
+          '  <g class="screen-chain-track">' + backLinks + midConnectors + frontLinks + '</g>' +
+          '</svg>'
+        );
+      };
+      return (
+        '<div class="screen-fx-lantern">' +
+        '  <div class="screen-chain-corner top-right">' + buildInterlockingChainSvg('tr') + '</div>' +
+        '  <div class="screen-chain-corner bottom-left">' + buildInterlockingChainSvg('bl') + '</div>' +
+        '</div>'
+      );
+    }
+
+    if (ritualId === 'shatter') {
+      var popsHtml = SCREEN_BLOOD_POPS.map(function (p) {
+        var dripHtml = p.dripH && p.dripH !== '0px'
+          ? '<span class="screen-blood-drip" style="--drip-h:' + p.dripH + ';--delay:' + p.delay + '"></span>'
+          : '';
+        return (
+          '<span class="screen-blood-pop" style="left:' + p.x + ';top:' + p.y + ';--size:' + p.size + 'px;--rot:' + p.rot + ';--delay:' + p.delay + '">' +
+          dripHtml +
+          '</span>'
+        );
+      }).join('');
+      return (
+        '<div class="screen-fx-shatter">' +
+        '  <div class="screen-slash-cut cut-1"></div>' +
+        '  <div class="screen-slash-cut cut-2"></div>' +
+        popsHtml +
+        '</div>'
+      );
+    }
+
+    if (ritualId === 'iron_curse') {
+      var lpHtml = SCREEN_LP_DROPS.map(function (d) {
+        return (
+          '<span class="screen-lp-drop" style="left:' + d.x + ';--lp-delay:' + d.delay + ';--lp-dur:' + d.dur + ';--lp-rot:' + d.rot + ';--lp-size:' + d.size + ';--lp-fall:' + d.fall + '">' +
+          ns.escapeHtml(d.label) +
+          '</span>'
+        );
+      }).join('');
+      return '<div class="screen-fx-iron">' + lpHtml + '</div>';
+    }
+
+    if (ritualId === 'perma_mute') {
+      var mutePingsHtml = SCREEN_MUTE_PINGS.map(function (p) {
+        return (
+          '<span class="screen-mute-ping" style="left:' + p.x + ';top:' + p.y + ';--mp-size:' + p.size + 'px;--mp-delay:' + p.delay + '">' +
+          '  <span class="screen-mute-ring"></span>' +
+          '  <span class="screen-mute-glyph">?</span>' +
+          '</span>'
+        );
+      }).join('');
+      return (
+        '<div class="screen-fx-mute">' +
+        '  <div class="screen-mute-swarm">' + mutePingsHtml + '</div>' +
+        '  <div class="screen-mute-bar top"></div>' +
+        '  <div class="screen-mute-bar bottom"></div>' +
+        '</div>'
+      );
+    }
+
+    if (ritualId === 'realm_of_death') {
+      return (
+        '<div class="screen-fx-realm">' +
+        '  <span class="screen-realm-pillar left"></span>' +
+        '  <span class="screen-realm-pillar right"></span>' +
+        '</div>'
+      );
+    }
+
+    return '';
   };
 
   ReapStageController.prototype.buildFxHtml = function (ritualId) {
@@ -1177,6 +1549,33 @@
 
   /* ---- Ritual & Calm Phase Renderer ---- */
 
+  var ESSENCE_PROC_LABELS = {
+    essence_reaver: 'Essence Reaver (+1)',
+    the_collector: 'The Collector (+3)',
+    thornmail: 'Thornmail (+5)',
+    infinity_edge: 'Infinity Edge (2x)',
+    seraphs_embrace: "Seraph's Embrace (+1 Soul)",
+    ludens_echo: "Luden's Echo (+2)",
+  };
+
+  ReapStageController.prototype.buildEssenceCalloutHtml = function (amount, itemProcs) {
+    var val = Math.max(0, Math.floor(Number(amount) || 0));
+    if (val <= 0) return '';
+    var labels = [];
+    if (Array.isArray(itemProcs)) {
+      for (var i = 0; i < itemProcs.length; i++) {
+        var lbl = ESSENCE_PROC_LABELS[itemProcs[i]];
+        if (lbl && labels.indexOf(lbl) === -1) labels.push(lbl);
+      }
+    }
+    var detail = labels.length ? ' \u00B7 ' + ns.escapeHtml(labels.join(' \u00B7 ')) : '';
+    return (
+      '<div class="reap-essence-callout">' +
+      '  <span class="reap-essence-badge">+' + val + ' MIST ESSENCE' + detail + '</span>' +
+      '</div>'
+    );
+  };
+
   ReapStageController.prototype.render = function () {
     if (!this.currentReap || !this.overlay || !this.card) return;
     this.clearShareTimers();
@@ -1188,6 +1587,14 @@
     var safeName = ns.escapeHtml(reap.targetName);
     var offenseHtml = reap.offense ? '<div class="plate-offense">Crime: ' + ns.escapeHtml(reap.offense) + '</div>' : '';
     var isRitual = this.phase === 'ritual';
+    if (!isRitual) {
+      this.skipLocked = false;
+      this.pendingSkipCommit = null;
+      this.clearScreenFx();
+    } else if (this.screenFx) {
+      this.screenFx.innerHTML = this.buildScreenFxHtml(ritual.id);
+    }
+    this.syncSkipButton();
 
     this.overlay.className = 'reap-overlay ritual-' + ritual.id + ' phase-' + this.phase + (!isRitual && reap.viegoDouble ? ' is-viego-double-calm' : '');
     this.overlay.style.setProperty('--ritual-accent', ritual.accent);
@@ -1250,9 +1657,11 @@
         ? '<div class="wisp-bonus-callout"><span class="wisp-bonus-badge">WISP EMPOWERED \u2014 +1 BONUS SOUL CLAIMED</span></div>'
         : '';
 
+      var essenceCallout = this.buildEssenceCalloutHtml(reap.essenceGained, reap.itemProcs);
+
       bottomHtml =
         '<div class="calm-panel">' +
-        karthusBadge + viegoBadge + viegoSigBlock + wispBonusBadge +
+        karthusBadge + viegoBadge + viegoSigBlock + wispBonusBadge + essenceCallout +
         '  <div class="breath-guide"><div class="breath-ring"></div><svg class="breath-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg></div>' +
         '  <p class="calm-quote">' + ns.escapeHtml(reap.calmQuote || ritual.calmQuote) + '</p>' +
         '  <p class="calm-sub">' + calmSub + '</p>' +

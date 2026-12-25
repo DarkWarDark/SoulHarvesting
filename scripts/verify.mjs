@@ -295,24 +295,59 @@ await test('data.js: ritual metadata, icons, tilt tiers & midnight-crossing UTC 
   assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 1, 0, 0)).unlocked, true);
   assert.equal(ns.getRitualWindowState(wrap, Date.UTC(2026, 5, 10, 12, 0, 0)).unlocked, false);
 
-  // Kindred Gold achievement (Lamb's Denial) metadata & +2 hourly reap cap bonus
+  // Kindred Gold achievement (Lamb's Denial) metadata & +1 hourly reap cap bonus (v2.4.0 cleanup)
   const lambsMeta = ns.getAchievementMeta('lambs_denial');
   assert.ok(lambsMeta, 'Expected lambs_denial achievement in data.js');
   assert.equal(lambsMeta.tier, 'gold');
   const lambsBonuses = ns.computeAchievementBonuses({ lambs_denial: Date.now() }, {});
-  assert.equal(lambsBonuses.hourlyLimitBonus, 2);
+  assert.equal(lambsBonuses.hourlyLimitBonus, 1);
   assert.equal(lambsBonuses.compendium.kindred, true);
   const witnessBonuses = ns.computeAchievementBonuses({}, { kindredWitnessed: true });
   assert.equal(witnessBonuses.hourlyLimitBonus, 0);
   assert.equal(witnessBonuses.compendium.kindred, true);
 
-  // Fiddlesticks Mythic achievement (Harbinger of 03:33): +1 hourly reap cap & +0.1% rare chance
+  // Fiddlesticks Mythic achievement (Harbinger of 03:33): +0.1% rare chance & Compendium + badges
   const harbMeta = ns.getAchievementMeta('harbinger_0333');
   assert.ok(harbMeta, 'Expected harbinger_0333 achievement in data.js');
   const harbBonuses = ns.computeAchievementBonuses({ harbinger_0333: Date.now() }, {});
-  assert.equal(harbBonuses.hourlyLimitBonus, 1);
+  assert.equal(harbBonuses.hourlyLimitBonus, 0);
   assert.equal(harbBonuses.rareChanceBonus, 0.001);
   assert.equal(harbBonuses.compendium.fiddlesticks, true);
+
+  // All 3 Mythic achievements sum to +0.3% rare encounter chance
+  const mythicBonuses = ns.computeAchievementBonuses(
+    {
+      encore_deathsinger: Date.now(),
+      dark_sovereigns_chosen: Date.now(),
+      harbinger_0333: Date.now(),
+    },
+    {}
+  );
+  assert.equal(mythicBonuses.rareChanceBonus, 0.003);
+
+  // Badge & Lore Bronze achievements have empty reward copy
+  assert.equal(ns.getAchievementMeta('whisper_lantern').reward, '');
+  assert.equal(ns.getAchievementMeta('chain_apprentice').reward, '');
+  assert.equal(ns.getAchievementMeta('wisping').reward, '');
+
+  // Bronze & trimmed Silver achievements grant zero gameplay bonuses
+  const trimmedBonuses = ns.computeAchievementBonuses(
+    {
+      whisper_lantern: Date.now(),
+      chain_apprentice: Date.now(),
+      world_reaper: Date.now(),
+      wisping: Date.now(),
+      oathsworn_piercer: Date.now(),
+      chorus_deathsinger: Date.now(),
+      sovereigns_dominion: Date.now(),
+      streak_7_days: Date.now(),
+    },
+    {}
+  );
+  assert.equal(trimmedBonuses.rareChanceBonus, 0);
+  assert.equal(trimmedBonuses.hourlyLimitBonus, 0);
+  assert.equal(trimmedBonuses.shieldReductionMs, 0);
+  assert.equal(trimmedBonuses.viegoEchoBonus, 0);
 });
 
 await test('share.js: $-safe receipts, Karthus +3, Viego +2, OP.GG URLs & region inference', () => {
@@ -600,6 +635,329 @@ await test('soulShield.js: ward protection, zero quota/limiter burn on shield/Ka
   assert.equal(shield.getViegoState().active, true);
   shield.setPreviewViegoState(null);
   assert.equal(shield.getViegoState().active, false);
+});
+
+await test('reap timing & GPU-safe keyframes: 1.5s–2.0s standard rituals, preserved rare pacing, no filter/box-shadow in @keyframes', () => {
+  const { ns } = createFrontendEnv();
+  for (const id of ['lantern', 'shatter', 'iron_curse', 'perma_mute', 'realm_of_death']) {
+    const meta = ns.getRitualMeta(id);
+    assert.ok(meta.durationMs >= 1500 && meta.durationMs <= 2000, `${id} durationMs ${meta.durationMs} outside 1500–2000ms`);
+  }
+  assert.equal(ns.KALISTA_EVENT.durationMs, 3900, 'Kalista duration preserved');
+  assert.equal(ns.KARTHUS_EVENT.durationMs, 5200, 'Karthus duration preserved');
+  assert.equal(ns.VIEGO_EVENT.durationMs, 6350, 'Viego duration preserved');
+  assert.equal(ns.KINDRED_EVENT.durationMs, 4500, 'Kindred duration preserved');
+  assert.equal(ns.FIDDLESTICKS_EVENT.durationMs, 25000, 'Fiddlesticks duration preserved');
+
+  const ritualsCss = fs.readFileSync(path.join(ROOT, 'css/rituals.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const kfMatches = [...ritualsCss.matchAll(/@keyframes\s+([a-zA-Z0-9_-]+)\s*\{([\s\S]*?\n\})/g)];
+  assert.ok(kfMatches.length > 0, 'Expected @keyframes in css/rituals.css');
+  for (const [, name, body] of kfMatches) {
+    assert.ok(!/\bfilter\s*:/i.test(body), `Keyframe "${name}" in css/rituals.css animates filter`);
+    assert.ok(!/\bbox-shadow\s*:/i.test(body), `Keyframe "${name}" in css/rituals.css animates box-shadow`);
+  }
+});
+
+await test('Universal Skip & first-time champion encounter lock (reapStage, fiddlesticks & discovery helpers)', async () => {
+  function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+      add: (...cs) => cs.forEach((c) => set.add(c)),
+      remove: (...cs) => cs.forEach((c) => set.delete(c)),
+      contains: (c) => set.has(c),
+      toggle: (c, force) => {
+        const next = force === undefined ? !set.has(c) : Boolean(force);
+        if (next) set.add(c);
+        else set.delete(c);
+        return next;
+      },
+    };
+  }
+  function makeEl(id, initialClasses = []) {
+    return {
+      id,
+      className: '',
+      innerHTML: '',
+      textContent: '',
+      disabled: false,
+      style: { setProperty: () => {}, width: '' },
+      classList: makeClassList(initialClasses),
+      setAttribute: () => {},
+      getAttribute: () => '',
+      addEventListener: () => {},
+      querySelector: () => null,
+      appendChild: () => {},
+      focus: () => {},
+      offsetWidth: 0,
+    };
+  }
+
+  const els = {
+    'reap-overlay': makeEl('reap-overlay', ['hidden']),
+    'reap-backdrop': makeEl('reap-backdrop'),
+    'reap-screen-fx': makeEl('reap-screen-fx'),
+    'reap-stage-card': makeEl('reap-stage-card'),
+    'viego-double-crown': makeEl('viego-double-crown', ['hidden']),
+    'stage-skip-btn': makeEl('stage-skip-btn', ['hidden']),
+    'fiddle-ambush-stage': makeEl('fiddle-ambush-stage', ['hidden']),
+    'fiddle-skip-btn': makeEl('fiddle-skip-btn', ['hidden']),
+  };
+  const storageMap = new Map();
+  let audioStopAllCalls = 0;
+  let standardSkipCalls = 0;
+  let calmExhaleCalls = 0;
+  let skipStingCalls = [];
+
+  const sandbox = {
+    window: null,
+    document: {
+      body: { classList: makeClassList() },
+      activeElement: null,
+      visibilityState: 'visible',
+      hidden: false,
+      getElementById: (id) => els[id] || null,
+      querySelector: () => null,
+      createElement: () => makeEl('dyn'),
+      addEventListener: () => {},
+      contains: () => false,
+    },
+    location: { protocol: 'file:', hostname: '', origin: 'null', href: 'file:///index.html', search: '' },
+    navigator: {},
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+    },
+    sessionStorage: {
+      getItem: () => null,
+      setItem: () => {},
+    },
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    cancelAnimationFrame: (id) => clearTimeout(id),
+    console, Date, Math, JSON, Promise, setTimeout, clearTimeout, setInterval, clearInterval,
+    RegExp, Array, Object, Number, String, Boolean, Error, URLSearchParams,
+  };
+  sandbox.window = sandbox;
+  sandbox.window.addEventListener = () => {};
+  vm.createContext(sandbox);
+
+  for (const scriptPath of [
+    'js/core/utils.js',
+    'js/core/data.js',
+    'js/core/soulStore.js',
+    'js/core/soulShield.js',
+    'js/ui/reapStage.js',
+    'js/ui/fiddlesticks.js',
+  ]) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, scriptPath), 'utf8'), sandbox, { filename: scriptPath });
+  }
+  const ns = sandbox.SoulHarvester;
+  ns.audio = {
+    stopAllSequenceAudio: () => { audioStopAllCalls += 1; },
+    stopVoiceLine: () => {},
+    playStandardSkipAudio: () => { standardSkipCalls += 1; calmExhaleCalls += 1; },
+    playCalmExhale: () => { calmExhaleCalls += 1; },
+    playChampionSkipSting: (id) => { skipStingCalls.push(id); },
+    playFiddlesticksAppear: () => 'v1.mp3',
+    playFiddlesticksLeave: () => 'v2.mp3',
+    startFiddlesticksMusic: () => {},
+    stopFiddlesticksMusic: () => {},
+  };
+
+  let skipUnlocked = false;
+  const stage = new ns.ReapStageController({ isSkipUnlocked: () => skipUnlocked });
+  const store = new ns.SoulStoreService({ preferRemote: false });
+  const shield = new ns.SoulShieldRegistry({ store });
+
+  const origRandom = Math.random;
+  Math.random = () => 0.99;
+  try {
+    // 1. First reap locks Skip
+    const r1 = await shield.tryReap('FirstVictim#EUW', 'lantern', '0/10 Powerspike', 'euw');
+    assert.equal(r1.ok, true);
+    stage.start({
+      targetName: r1.record.riotId,
+      ritual: ns.getRitualMeta('lantern'),
+      isFirstHarvest: true,
+      skipLocked: true,
+    });
+    assert.equal(stage.canSkipCurrent(), false, 'First reap must lock Skip');
+    assert.equal(els['stage-skip-btn'].classList.contains('hidden'), true, 'Skip button hidden on first reap');
+    assert.equal(stage.skip(), false, 'skip() must refuse while locked');
+    stage.close();
+
+    // 2. Subsequent normal reap unlocks Skip and settles cleanly without altering quota
+    skipUnlocked = true;
+    const quotaBefore = shield.getHourlyQuotaStatus().used;
+    stage.start({
+      targetName: 'SecondVictim#EUW',
+      ritual: ns.getRitualMeta('shatter'),
+      isFirstHarvest: false,
+      skipLocked: false,
+    });
+    assert.equal(stage.canSkipCurrent(), true, 'Skip must be enabled after first reap');
+    assert.equal(els['stage-skip-btn'].classList.contains('hidden'), false, 'Skip button visible during repeat ritual');
+    assert.ok(els['reap-screen-fx'].innerHTML.includes('screen-slash-cut'), 'Shatter must render full-screen cuts');
+    assert.ok(els['reap-screen-fx'].innerHTML.includes('screen-blood-pop'), 'Shatter must render screen blood pops');
+    const exhaleBefore = calmExhaleCalls;
+    assert.equal(stage.skip(), true, 'skip() must succeed');
+    assert.equal(stage.phase, 'calm', 'skip() must jump straight to calm receipt');
+    assert.equal(stage.timerId, null, 'skip() must clear pending ritual timeout');
+    assert.equal(els['reap-screen-fx'].innerHTML, '', 'skip() must clear full-screen ritual FX');
+    assert.equal(standardSkipCalls, 1, 'normal ritual skip must call playStandardSkipAudio()');
+    assert.equal(audioStopAllCalls, 0, 'normal ritual skip must preserve Thresh voiceline instead of stopAllSequenceAudio()');
+    assert.equal(calmExhaleCalls, exhaleBefore + 1, 'skip() must play the post-ritual calm sound');
+    assert.equal(skipStingCalls.length, 0, 'normal ritual skip must not play a champion skip sting');
+    assert.equal(shield.getHourlyQuotaStatus().used, quotaBefore, 'skip() must not alter hourly quota');
+    stage.close();
+
+    // Check screen-wide FX HTML for lantern, iron_curse, perma_mute
+    stage.start({ targetName: 'ChainVictim#EUW', ritual: ns.getRitualMeta('lantern'), skipLocked: false });
+    assert.ok(els['reap-screen-fx'].innerHTML.includes('screen-chain-corner top-right'), 'Lantern must render top-right chains');
+    assert.ok(els['reap-screen-fx'].innerHTML.includes('screen-chain-corner bottom-left'), 'Lantern must render bottom-left chains');
+    stage.close();
+    stage.start({ targetName: 'IronVictim#EUW', ritual: ns.getRitualMeta('iron_curse'), skipLocked: false });
+    assert.ok(els['reap-screen-fx'].innerHTML.includes('screen-lp-drop'), 'Iron curse must render falling LP numbers');
+    stage.close();
+    stage.start({ targetName: 'MuteVictim#EUW', ritual: ns.getRitualMeta('perma_mute'), skipLocked: false });
+    assert.ok(els['reap-screen-fx'].innerHTML.includes('screen-mute-ping'), 'Perma-mute must render screen-wide ? pings');
+    stage.close();
+
+    // 3. Undiscovered Karthus encounter locks Skip once, then repeat unlocks Skip
+    const mockProfile = { discoveredChampions: {}, achievements: {}, stats: {} };
+    assert.equal(ns.isChampionDiscovered('karthus', mockProfile), false);
+    stage.startKarthusRequiem({
+      targetName: 'ThirdVictim#EUW',
+      ritual: ns.getRitualMeta('lantern'),
+      skipLocked: !ns.isChampionDiscovered('karthus', mockProfile),
+    });
+    ns.markChampionDiscovered('karthus', mockProfile);
+    assert.equal(stage.canSkipCurrent(), false, 'First Karthus encounter must lock Skip');
+    assert.equal(els['stage-skip-btn'].classList.contains('hidden'), true);
+    assert.equal(stage.skip(), false);
+    stage.close();
+
+    assert.equal(ns.isChampionDiscovered('karthus', mockProfile), true);
+    stage.startKarthusRequiem({
+      targetName: 'FourthVictim#EUW',
+      ritual: ns.getRitualMeta('lantern'),
+      skipLocked: !ns.isChampionDiscovered('karthus', mockProfile),
+    });
+    assert.equal(stage.canSkipCurrent(), true, 'Repeat Karthus encounter must unlock Skip');
+    assert.equal(stage.skip(), true);
+    assert.equal(stage.phase, 'calm');
+    assert.equal(skipStingCalls[skipStingCalls.length - 1], 'karthus', 'Karthus skip must play Karthus sting');
+    stage.close();
+
+    // 4. Undiscovered Kindred encounter locks Skip once, then repeat jumps to kindred_denied
+    assert.equal(ns.isChampionDiscovered('kindred', mockProfile), false);
+    stage.startKindredRespite({
+      interrupted: 'karthus',
+      targetName: 'FifthVictim#EUW',
+      ritual: ns.getRitualMeta('lantern'),
+      skipLocked: !ns.isChampionDiscovered('kindred', mockProfile),
+    });
+    ns.markChampionDiscovered('kindred', mockProfile);
+    assert.equal(stage.canSkipCurrent(), false, 'First Kindred encounter must lock Skip');
+    assert.equal(stage.skip(), false);
+    stage.close();
+
+    assert.equal(ns.isChampionDiscovered('kindred', mockProfile), true);
+    stage.startKindredRespite({
+      interrupted: 'karthus',
+      targetName: 'SixthVictim#EUW',
+      ritual: ns.getRitualMeta('lantern'),
+      skipLocked: !ns.isChampionDiscovered('kindred', mockProfile),
+    });
+    assert.equal(stage.phase, 'karthus_requiem', 'Kindred fake-out must preserve rival phase until arrival so rAF apparition renders');
+    assert.equal(stage.getActiveSkipChampion(), 'kindred', 'Skip target must still resolve to kindred during fake-out');
+    assert.equal(stage.canSkipCurrent(), true, 'Repeat Kindred encounter must unlock Skip');
+    assert.equal(stage.skip(), true);
+    assert.equal(stage.phase, 'kindred_denied');
+    assert.equal(skipStingCalls[skipStingCalls.length - 1], 'kindred', 'Kindred skip must play Kindred sting');
+    assert.equal(stage.kindredTimers.length, 0);
+    stage.close();
+
+    // 5. Undiscovered Fiddlesticks ambush locks Skip once, then repeat skips cleanly
+    const fiddle = new ns.FiddlesticksController({ isSkipUnlocked: () => skipUnlocked });
+    fiddle.triggerAmbush({ preview: true });
+    assert.equal(fiddle.canSkip(), false, 'First Fiddlesticks ambush must lock Skip');
+    assert.equal(els['fiddle-skip-btn'].classList.contains('hidden'), true);
+    assert.equal(fiddle.skip(), false);
+    fiddle.endAmbush();
+    if (fiddle.cleanupTimerId) clearTimeout(fiddle.cleanupTimerId);
+
+    const stingsBefore = skipStingCalls.length;
+    fiddle.triggerAmbush({ preview: true });
+    assert.equal(fiddle.canSkip(), true, 'Repeat Fiddlesticks ambush must unlock Skip');
+    assert.equal(els['fiddle-skip-btn'].classList.contains('hidden'), false);
+    assert.equal(fiddle.skip(), true);
+    assert.equal(fiddle.isAmbushActive(), false);
+    assert.equal(skipStingCalls.length, stingsBefore + 1, 'Fiddlesticks skip() must invoke playChampionSkipSting');
+    assert.equal(skipStingCalls[skipStingCalls.length - 1], 'fiddlesticks', 'Fiddlesticks skip must play Fiddlesticks sting');
+  } finally {
+    Math.random = origRandom;
+  }
+});
+
+await test('audio.js: Thresh never overlaps himself; encountered champions override Thresh', () => {
+  const createdEls = [];
+  function MockAudio(src) {
+    this.src = src;
+    this.preload = '';
+    this.volume = 1;
+    this.currentTime = 0;
+    this.paused = true;
+    this.ended = false;
+    this.onended = null;
+    this.play = () => { this.paused = false; return Promise.resolve(); };
+    this.pause = () => { this.paused = true; };
+    createdEls.push(this);
+  }
+  const sandbox = {
+    window: null,
+    Audio: MockAudio,
+    document: { createElement: () => ({}), addEventListener: () => {} },
+    location: { protocol: 'file:', hostname: '', origin: 'null', href: 'file:///index.html', search: '' },
+    navigator: {},
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    console, Date, Math, JSON, Promise, setTimeout, clearTimeout, setInterval, clearInterval,
+    RegExp, Array, Object, Number, String, Boolean, Error, URLSearchParams,
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  for (const scriptPath of ['js/core/utils.js', 'js/fx/audio.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, scriptPath), 'utf8'), sandbox, { filename: scriptPath });
+  }
+  const audio = sandbox.SoulHarvester.audio;
+
+  // 1. Thresh starts speaking
+  audio.playVoiceClip('./audio/thresh/voice-this-way.mp3', 0, null, null, 'thresh');
+  assert.equal(audio.activeVoiceSpeaker, 'thresh');
+  const firstEl = audio.activeVoiceEl;
+  assert.ok(firstEl && !firstEl.paused, 'First Thresh voiceline should be playing');
+
+  // 2. Second Thresh voiceline while first is still playing -> ignored (no overlap)
+  audio.playVoiceClip('./audio/thresh/voice-screaming.mp3', 0, null, null, 'thresh');
+  assert.equal(audio.activeVoiceEl, firstEl, 'Second Thresh voiceline must NOT interrupt active Thresh line');
+  assert.equal(firstEl.paused, false);
+
+  // 3. Karthus encountered/skipped while Thresh is speaking -> overrides Thresh cleanly
+  audio.playChampionSkipSting('karthus');
+  assert.equal(firstEl.paused, true, 'Thresh voiceline must pause when Karthus overrides');
+  assert.equal(audio.activeVoiceSpeaker, 'karthus', 'Karthus must take over activeVoiceSpeaker');
+
+  // 4. Web Audio future-scheduled voice node is NOT treated as actively playing and flushes on skip
+  let stoppedFuture = false;
+  audio.ctx = { currentTime: 10.0 };
+  audio.activeVoiceEl = null;
+  audio.activeVoiceNode = { stop: () => { stoppedFuture = true; } };
+  audio.activeVoiceSpeaker = 'karthus';
+  audio.activeVoiceStartAt = 10.68;
+  audio.pendingVoiceOpts = { src: './audio/karthus/karthus-voice-song.mp3', isVoice: true, speaker: 'karthus', delaySec: 0.03 };
+  assert.equal(audio.isVoiceActivelyPlaying(), false, 'Future-scheduled Web Audio voice must not report actively playing');
+  assert.equal(audio.flushPendingVoice('karthus'), true, 'flushPendingVoice must flush future-scheduled Web Audio voice');
+  assert.equal(stoppedFuture, true, 'Future-scheduled node must be stopped before immediate replay');
 });
 
 // ============================================================================
@@ -1379,6 +1737,317 @@ await test('D1 adapter (SOUL_DB): zero KV writes, TTL expiry & seamless legacy S
   const dailyData = await dailyRes.json();
   assert.equal(dailyData.count, 2);
   assert.equal(legacyKvWrites, 0, 'Expected /api/daily to write only to D1, zero SOUL_KV writes');
+});
+
+await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item effects', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+  const sharedApi = await importFn('functions/api/_shared.js');
+
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+
+  // Seed signed-in user directly inside user:<usernameKey> with a valid hashed session cookie
+  const userRecord = {
+    username: 'ShopTester',
+    usernameKey: 'shoptester',
+    discordId: '99887766',
+    createdAt: Date.now(),
+    achievements: {},
+    stats: {},
+    shop: {
+      essence: 500,
+      ownedItems: [],
+      equippedItems: [],
+      itemState: {},
+    },
+  };
+  await kv.put('user:shoptester', JSON.stringify(userRecord));
+  const rawToken = 'test-shop-session-token-123456';
+  const tokenHash = await authApi.hashSessionToken(rawToken);
+  await kv.put(
+    `session:${tokenHash}`,
+    JSON.stringify({ usernameKey: 'shoptester', createdAt: Date.now() })
+  );
+  const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${rawToken}`;
+
+  const postShop = async (body) => {
+    const res = await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body }),
+      env,
+    });
+    return { status: res.status, data: await res.json() };
+  };
+
+  // Reject removed equip/unequip actions (sell-only swapping)
+  assert.equal((await postShop({ action: 'equip', itemId: 'essence_reaver' })).status, 400);
+  assert.equal((await postShop({ action: 'unequip', itemId: 'essence_reaver' })).status, 400);
+
+  // Reject locked slots 4-6 (slotIndex >= 3) on buy
+  const lockedSlotRes = await postShop({ action: 'buy', itemId: 'the_collector', slotIndex: 3 });
+  assert.equal(lockedSlotRes.status, 400);
+  assert.equal(lockedSlotRes.data.error, 'slot_locked');
+
+  // Buy 3 items: all 3 auto-equip into active slots 0-2
+  const bought = [];
+  for (const id of ['essence_reaver', 'seraphs_embrace', 'rabadons_deathcap']) {
+    const buyRes = await postShop({ action: 'buy', itemId: id });
+    assert.equal(buyRes.status, 200, `Expected buy ${id} to succeed`);
+    bought.push(buyRes.data);
+  }
+  assert.equal(bought[0].autoEquipped, true);
+  assert.equal(bought[1].autoEquipped, true);
+  assert.equal(bought[2].autoEquipped, true);
+  // 500 - (25 + 85 + 125) = 265 Essence remaining
+  assert.equal(bought[2].shop.essence, 265, 'Expected clean Essence subtraction on purchases');
+  assert.deepEqual(bought[2].shop.equippedItems, [
+    'essence_reaver',
+    'seraphs_embrace',
+    'rabadons_deathcap',
+  ]);
+
+  // Reject duplicate buy
+  assert.equal((await postShop({ action: 'buy', itemId: 'essence_reaver' })).status, 409);
+
+  // Reject buying a 4th item when all 3 active slots are full
+  const fourthBuy = await postShop({ action: 'buy', itemId: 'the_collector' });
+  assert.equal(fourthBuy.status, 400);
+  assert.equal(fourthBuy.data.error, 'slots_full');
+  assert.equal(fourthBuy.data.maxEquipped, 3);
+  // Rabadon's Deathcap grants +2 hourly cap (14 + 2 = 16)
+  assert.equal(
+    (await shopApi.onRequestGet({ request: makeReq('/api/shop', { cookie }), env })).status,
+    200
+  );
+  const shopGet = await (
+    await shopApi.onRequestGet({ request: makeReq('/api/shop', { cookie }), env })
+  ).json();
+  assert.equal(shopGet.hourlyLimit, 16, 'Expected Rabadon Deathcap +2 hourly cap');
+
+  // Verify Essence Reaver (3-reap cycle -> +1 bonus Essence) & Seraph's (7-reap cycle -> +1 bonus soul)
+  const origRandom = Math.random;
+  Math.random = () => 0.99; // prevent rare procs during deterministic cycle checks
+  try {
+    const startEssence = shopGet.shop.essence;
+    let totalEssenceGained = 0;
+    let totalSoulsGained = 0;
+    for (let i = 1; i <= 7; i++) {
+      const res = await (
+        await soulsKeyApi.onRequestPut({
+          request: makeReq(`/api/souls/shopreap${i}%23euw`, {
+            method: 'PUT',
+            cookie,
+            body: { riotId: `ShopReap${i}#EUW`, region: 'euw', lastRitual: 'lantern' },
+          }),
+          env,
+          params: { key: `shopreap${i}%23euw` },
+        })
+      ).json();
+      assert.equal(res.ok, true);
+      totalEssenceGained += res.essenceGained;
+      totalSoulsGained += res.bonusSouls;
+    }
+    // 7 base Essence + 2 Essence Reaver procs (at reap #3 and #6) = 9
+    assert.equal(totalEssenceGained, 9, 'Expected 7 base + 2 Essence Reaver bonus Essence');
+    // 7 base souls + 1 Seraph's bonus soul (at reap #7) = 8
+    assert.equal(totalSoulsGained, 8, 'Expected 7 base + 1 Seraph bonus soul');
+
+    const afterShop = JSON.parse(await kv.get('user:shoptester'));
+    assert.equal(afterShop.shop.essence, startEssence + 9);
+
+    // Sell Essence Reaver (50% of 25 = 12) to free a slot, then buy The Collector (50)
+    const sellEr = await postShop({ action: 'sell', itemId: 'essence_reaver' });
+    assert.equal(sellEr.status, 200);
+    assert.equal(sellEr.data.refund, 12);
+    assert.equal((await postShop({ action: 'buy', itemId: 'the_collector' })).status, 200);
+    const hourBucket = Math.floor(Date.now() / (60 * 60 * 1000));
+    await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '14'); // 16 - 14 = 2 remaining
+    const colRes = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/collector1%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'Collector1#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'collector1%23euw' },
+      })
+    ).json();
+    assert.equal(colRes.essenceGained, 4, 'Expected 1 base + 3 Collector bonus Essence');
+    assert.ok(colRes.itemProcs.includes('the_collector'));
+
+    // Verify spending Essence does not reduce Daily Board score
+    const dailyBefore = JSON.parse((await kv.get(`daily:${sharedApi.getHarvestDayKey(Date.now())}`)) || '{"count":0}');
+    await postShop({ action: 'sell', itemId: 'the_collector' });
+    assert.equal((await postShop({ action: 'buy', itemId: 'infinity_edge' })).status, 200);
+    const dailyAfter = JSON.parse((await kv.get(`daily:${sharedApi.getHarvestDayKey(Date.now())}`)) || '{"count":0}');
+    assert.equal(dailyAfter.count, dailyBefore.count, 'Expected buying items never subtracts from Daily Board');
+
+    // Verify Infinity Edge + Twin Harvest strictly caps at 2x (not 4x)
+    const uTwin = JSON.parse(await kv.get('user:shoptester'));
+    uTwin.achievements.twin_harvest = Date.now();
+    await kv.put('user:shoptester', JSON.stringify(uTwin));
+
+    let seqIdx = 0;
+    const seq = [0.99, 0.99, 0.001, 0.001]; // stage1 miss, kindred miss, twin hit, IE hit
+    Math.random = () => seq[seqIdx++] ?? 0.99;
+    const doubleRes = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/iecap%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'IECap#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'iecap%23euw' },
+      })
+    ).json();
+    assert.equal(doubleRes.bonusSouls, 2, 'Expected Twin Harvest + Infinity Edge to cap strictly at 2x souls');
+    assert.equal(doubleRes.essenceGained, 2, 'Expected Twin Harvest + Infinity Edge to cap strictly at 2x Essence');
+
+    // Verify Twin Harvest alone doubles souls ONLY, not Mist Essence
+    await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '0');
+    seqIdx = 0;
+    const twinOnlySeq = [0.99, 0.99, 0.001, 0.99]; // stage1 miss, kindred miss, twin hit, IE miss
+    Math.random = () => twinOnlySeq[seqIdx++] ?? 0.99;
+    const twinOnlyRes = await (
+      await soulsKeyApi.onRequestPut({
+        request: makeReq('/api/souls/twinonly%23euw', {
+          method: 'PUT',
+          cookie,
+          body: { riotId: 'TwinOnly#EUW', region: 'euw', lastRitual: 'lantern' },
+        }),
+        env,
+        params: { key: 'twinonly%23euw' },
+      })
+    ).json();
+    assert.equal(twinOnlyRes.bonusSouls, 2, 'Expected Twin Harvest to double souls to 2');
+    assert.equal(twinOnlyRes.essenceGained, 1, 'Expected Twin Harvest alone NOT to double Mist Essence');
+
+    // Verify Death's Dance 0.1% per reap & clock-hour rollover reset
+    const curHour = Math.floor(Date.now() / (60 * 60 * 1000));
+    const ddShop = sharedApi.normalizeShopState({
+      essence: 0,
+      ownedItems: ['deaths_dance'],
+      equippedItems: ['deaths_dance'],
+      itemState: { deathsDanceHourBucket: curHour, deathsDanceStacks: 5 },
+    });
+    assert.equal(sharedApi.getDeathsDanceRareBonus(ddShop, curHour * 3600000 + 1000), 0.005);
+    assert.equal(sharedApi.getDeathsDanceRareBonus(ddShop, (curHour + 1) * 3600000 + 1000), 0);
+
+    // Verify 50% sell refund removes item from owned & equipped and drops Rabadon +2 cap
+    const beforeSell = await (
+      await shopApi.onRequestGet({ request: makeReq('/api/shop', { cookie }), env })
+    ).json();
+    const sellRes = await postShop({ action: 'sell', itemId: 'rabadons_deathcap' });
+    assert.equal(sellRes.status, 200);
+    assert.equal(sellRes.data.refund, 62, 'Expected 50% refund of 125 (floor = 62)');
+    assert.equal(sellRes.data.shop.essence, beforeSell.shop.essence + 62);
+    assert.ok(!sellRes.data.shop.ownedItems.includes('rabadons_deathcap'));
+    assert.ok(!sellRes.data.shop.equippedItems.includes('rabadons_deathcap'));
+    assert.equal(sellRes.data.hourlyLimit, 14, 'Expected Rabadon +2 cap removed on sell');
+
+    // Verify selling Death's Dance, Essence Reaver & Seraph's Embrace clears all stacks/counters
+    const uResetTest = JSON.parse(await kv.get('user:shoptester'));
+    uResetTest.shop.essence = 500;
+    uResetTest.shop.ownedItems = ['deaths_dance', 'essence_reaver', 'seraphs_embrace'];
+    uResetTest.shop.equippedItems = ['deaths_dance', 'essence_reaver', 'seraphs_embrace'];
+    uResetTest.shop.itemState = {
+      deathsDanceHourBucket: curHour,
+      deathsDanceStacks: 6,
+      essenceReaverCount: 2,
+      seraphsCount: 5,
+    };
+    await kv.put('user:shoptester', JSON.stringify(uResetTest));
+
+    const sellDd = await postShop({ action: 'sell', itemId: 'deaths_dance' });
+    assert.equal(sellDd.status, 200);
+    assert.equal(sellDd.data.shop.itemState.deathsDanceStacks, 0, 'Expected Death Dance stacks reset on sell');
+    assert.equal(sellDd.data.shop.itemState.deathsDanceHourBucket, 0);
+    assert.equal(sharedApi.getDeathsDanceRareBonus(sellDd.data.shop, curHour * 3600000 + 1000), 0);
+
+    const sellEr2 = await postShop({ action: 'sell', itemId: 'essence_reaver' });
+    assert.equal(sellEr2.status, 200);
+    assert.equal(sellEr2.data.shop.itemState.essenceReaverCount, 0, 'Expected Essence Reaver counter reset on sell');
+
+    const sellSe = await postShop({ action: 'sell', itemId: 'seraphs_embrace' });
+    assert.equal(sellSe.status, 200);
+    assert.equal(sellSe.data.shop.itemState.seraphsCount, 0, 'Expected Seraph Embrace counter reset on sell');
+  } finally {
+    Math.random = origRandom;
+  }
+});
+
+await test('v2.4.0: changelog version gating & always-visible AdSense banner', () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!indexHtml.includes('id="footer-ads-toggle-btn"'), 'Expected footer ads toggle removed');
+  assert.ok(!indexHtml.includes('id="profile-ads-toggle-btn"'), 'Expected profile ads toggle removed');
+  assert.ok(indexHtml.includes('id="sanctum-ad-mount"'), 'Expected ad mount point');
+
+  const store = new Map();
+  const mockLocalStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+
+  const sandbox = {
+    window: { SoulHarvester: {} },
+    localStorage: mockLocalStorage,
+    document: {
+      head: { appendChild: () => {} },
+      getElementById: () => null,
+      createElement: (tag) => ({
+        tag,
+        id: '',
+        className: '',
+        children: [],
+        attrs: {},
+        setAttribute: function (k, v) { this.attrs[k] = v; },
+        appendChild: function (c) { this.children.push(c); },
+      }),
+    },
+    console,
+  };
+  sandbox.window.window = sandbox.window;
+  vm.createContext(sandbox);
+  for (const rel of ['js/core/utils.js', 'js/data/changelog.js', 'js/ui/changelog.js', 'js/ui/adsToggle.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
+  }
+  const ns = sandbox.window.SoulHarvester;
+
+  // Changelog auto-opens when sh_last_seen_patch !== CURRENT_PATCH_VERSION, then stays hidden after dismiss
+  const cl = new ns.ChangelogController();
+  assert.equal(cl.checkAndAutoOpen(), true, 'Expected changelog to auto-open on unseen patch');
+  cl.dismiss();
+  assert.equal(store.get('sh_last_seen_patch'), ns.CURRENT_PATCH_VERSION);
+  assert.equal(cl.checkAndAutoOpen(), false, 'Expected changelog to stay hidden after dismiss');
+
+  // Ads banner always mounts below the altar with the user publisher ID
+  const appendedHead = [];
+  const appendedMount = [];
+  sandbox.document.head.appendChild = (el) => appendedHead.push(el);
+  sandbox.document.getElementById = (id) =>
+    id === 'sanctum-ad-mount' ? { appendChild: (el) => appendedMount.push(el) } : null;
+  const ads = new ns.AdsToggleController();
+  assert.equal(ads.enabled, true, 'Expected ads banner always enabled');
+  assert.equal(appendedHead.length, 1, 'Expected AdSense script injected');
+  assert.ok(appendedHead[0].src.includes('ca-pub-9757763870096669'), 'Expected publisher ID in script');
+  assert.equal(appendedMount.length, 1, 'Expected ad banner mounted');
+  assert.equal(appendedMount[0].id, 'sh-optin-ad-banner');
+
+  // Verify soulStore & soulShield preserve shop/essenceGained/itemProcs and reapStage shows bonus labels
+  const soulStoreSrc = fs.readFileSync(path.join(ROOT, 'js/core/soulStore.js'), 'utf8');
+  assert.ok(soulStoreSrc.includes('target.essenceGained'), 'Expected soulStore to forward essenceGained');
+  assert.ok(soulStoreSrc.includes('target.itemProcs'), 'Expected soulStore to forward itemProcs');
+  assert.ok(soulStoreSrc.includes('target.shop'), 'Expected soulStore to forward shop');
+  const soulShieldSrc = fs.readFileSync(path.join(ROOT, 'js/core/soulShield.js'), 'utf8');
+  assert.ok(soulShieldSrc.includes('essenceGained:'), 'Expected soulShield to forward essenceGained');
+  const reapStageSrc = fs.readFileSync(path.join(ROOT, 'js/ui/reapStage.js'), 'utf8');
+  assert.ok(reapStageSrc.includes("Essence Reaver (+1)"), 'Expected Essence Reaver bonus label on post-reap card');
+  assert.ok(reapStageSrc.includes("The Collector (+3)"), 'Expected The Collector bonus label on post-reap card');
+  assert.ok(reapStageSrc.includes("Thornmail (+5)"), 'Expected Thornmail bonus label on post-reap card');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
