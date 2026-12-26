@@ -12,6 +12,9 @@
 /og-card.png
   Cache-Control: public, max-age=86400
 
+/api/og
+  Cache-Control: public, max-age=86400, s-maxage=86400
+
 /sitemap.xml
   Cache-Control: public, max-age=3600
 
@@ -22,6 +25,15 @@
   Cache-Control: public, max-age=3600
 
 /opensearch.xml
+  Cache-Control: public, max-age=3600
+
+/manifest.json
+  Cache-Control: public, max-age=3600
+
+/sw.js
+  Cache-Control: no-cache
+
+/ads.txt
   Cache-Control: public, max-age=3600
 
 /css/*

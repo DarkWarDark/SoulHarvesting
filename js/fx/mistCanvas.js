@@ -7,6 +7,7 @@
   var MAX_BURST_PARTICLES = 96;
   var SPRITE_SIZE = 64;
   var BURST_SPRITE_SIZE = 32;
+  var RENDER_SCALE = 0.6;
 
   function getAmbientBudget(reduced) {
     if (reduced) return MAX_AMBIENT_REDUCED;
@@ -40,11 +41,16 @@
     this.spriteMain = null;
     this.spriteTint = null;
     this.colorSprites = {};
+    this._tintCache = {};
     this.particles = [];
     this.burstParticles = [];
     this.shockwaves = [];
-    this.pendingTimers = [];
     this.animId = 0;
+    this._resizeTimer = 0;
+    this._lastDraw = 0;
+    this.viewW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    this.viewH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    this._bounds = { left: 0, top: 0, scaleX: 1, scaleY: 1 };
     this.drawFrame = null;
     this.lastFrameTime = 0;
     this.reducedMotion = ns.utils.prefersReducedMotion();
@@ -73,32 +79,69 @@
     this.tiltLevel = level;
   };
 
-  MistCanvasController.prototype.setAccent = function (accent) {
-    var rgb = ns.utils.hexToRgb(accent);
-    this.accent = accent || '#2de2b3';
-    this.accentTint = ns.utils.mixWithWhite(this.accent, 0.42);
-    this.accentFade = 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0)';
-    this.rebuildSprites();
-    for (var i = 0; i < this.particles.length; i++) {
-      this.particles[i].color = this.particles[i].isTint ? this.accentTint : this.accent;
+  MistCanvasController.prototype.syncBounds = function () {
+    if (!this.canvas) return;
+    var rect = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
+    this._bounds = {
+      left: rect ? rect.left : 0,
+      top: rect ? rect.top : 0,
+      scaleX: rect && rect.width ? this.viewW / rect.width : 1,
+      scaleY: rect && rect.height ? this.viewH / rect.height : 1,
+    };
+  };
+
+  MistCanvasController.prototype.resizeBacking = function () {
+    if (!this.canvas || !this.ctx) return;
+    this.viewW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    this.viewH = typeof window !== 'undefined' ? window.innerHeight : 720;
+    this.canvas.width = Math.max(1, Math.round(this.viewW * RENDER_SCALE));
+    this.canvas.height = Math.max(1, Math.round(this.viewH * RENDER_SCALE));
+    if (typeof this.ctx.setTransform === 'function') {
+      this.ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
+    }
+    this.syncBounds();
+  };
+
+  MistCanvasController.prototype.getWispTint = function (primary, ratio, fallback) {
+    var key = primary + '|' + ratio;
+    if (this._tintCache[key]) return this._tintCache[key];
+    var tint = ns.utils && ns.utils.mixWithWhite ? ns.utils.mixWithWhite(primary, ratio) : fallback;
+    this._tintCache[key] = tint;
+    return tint;
+  };
+
+  MistCanvasController.prototype.capBurstParticles = function () {
+    if (this.burstParticles.length > MAX_BURST_PARTICLES) {
+      this.burstParticles.splice(0, this.burstParticles.length - MAX_BURST_PARTICLES);
     }
   };
 
+  MistCanvasController.prototype.setAccent = function (accent) {
+    var nextAccent = accent || '#2de2b3';
+    if (nextAccent === this.accent && this.spriteMain && this.spriteTint) return;
+    var rgb = ns.utils.hexToRgb(nextAccent);
+    this.accent = nextAccent;
+    this.accentTint = ns.utils.mixWithWhite(this.accent, 0.42);
+    this.accentFade = 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', 0)';
+    this.rebuildSprites();
+  };
+
+  MistCanvasController.prototype.resetAmbient = function (p, randomY) {
+    var w = this.viewW;
+    var h = this.viewH;
+    p.x = Math.random() * w;
+    p.y = randomY ? Math.random() * h : h + 20;
+    p.vx = (Math.random() - 0.5) * 0.35;
+    p.vy = -(0.35 + Math.random() * 0.85);
+    p.size = 1.5 + Math.random() * 3.5;
+    p.alpha = 0.15 + Math.random() * 0.45;
+    p.phase = Math.random() * Math.PI * 2;
+    p.isTint = Math.random() <= 0.3;
+    return p;
+  };
+
   MistCanvasController.prototype.spawnAmbient = function (randomY) {
-    var w = this.canvas.width;
-    var h = this.canvas.height;
-    var isTint = Math.random() <= 0.3;
-    return {
-      x: Math.random() * w,
-      y: randomY ? Math.random() * h : h + 20,
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: -(0.35 + Math.random() * 0.85),
-      size: 1.5 + Math.random() * 3.5,
-      alpha: 0.15 + Math.random() * 0.45,
-      phase: Math.random() * Math.PI * 2,
-      isTint: isTint,
-      color: isTint ? this.accentTint : this.accent,
-    };
+    return this.resetAmbient({}, randomY);
   };
 
   MistCanvasController.prototype.emitShockwave = function (cx, cy, r0, r1, alpha, color) {
@@ -149,8 +192,8 @@
 
   MistCanvasController.prototype.emitViegoWave = function (waveIndex) {
     if (!this.canvas) return;
-    var w = this.canvas.width;
-    var h = this.canvas.height;
+    var w = this.viewW;
+    var h = this.viewH;
     var cx = w * 0.5;
     var cy = h * 0.5;
     var perWave = this.reducedMotion ? 12 : 28;
@@ -186,13 +229,19 @@
     }
   };
 
+  MistCanvasController.prototype.toCanvasCoords = function (clientX, clientY) {
+    if (!this._bounds) return { x: clientX, y: clientY };
+    return {
+      x: (clientX - this._bounds.left) * this._bounds.scaleX,
+      y: (clientY - this._bounds.top) * this._bounds.scaleY,
+    };
+  };
+
   MistCanvasController.prototype.emitWispTrail = function (clientX, clientY, vx, vy, accentColor) {
     if (!this.canvas || this.reducedMotion) return;
-    var rect = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
-    var scaleX = rect && rect.width ? this.canvas.width / rect.width : 1;
-    var scaleY = rect && rect.height ? this.canvas.height / rect.height : 1;
-    var cx = rect ? (clientX - rect.left) * scaleX : clientX;
-    var cy = rect ? (clientY - rect.top) * scaleY : clientY;
+    var pt = this.toCanvasCoords(clientX, clientY);
+    var cx = pt.x;
+    var cy = pt.y;
     var primary = accentColor || this.accent || '#2de2b3';
     var tint = ns.utils && ns.utils.mixWithWhite ? ns.utils.mixWithWhite(primary, 0.58) : '#99f6e4';
     var driftX = -(Number(vx) || 0) * 0.14;
@@ -221,11 +270,9 @@
 
   MistCanvasController.prototype.emitWispBurst = function (clientX, clientY, accentColor) {
     if (!this.canvas) return;
-    var rect = this.canvas.getBoundingClientRect ? this.canvas.getBoundingClientRect() : null;
-    var scaleX = rect && rect.width ? this.canvas.width / rect.width : 1;
-    var scaleY = rect && rect.height ? this.canvas.height / rect.height : 1;
-    var cx = rect ? (clientX - rect.left) * scaleX : clientX;
-    var cy = rect ? (clientY - rect.top) * scaleY : clientY;
+    var pt = this.toCanvasCoords(clientX, clientY);
+    var cx = pt.x;
+    var cy = pt.y;
     var primary = accentColor || this.accent || '#2de2b3';
     var tint = ns.utils && ns.utils.mixWithWhite ? ns.utils.mixWithWhite(primary, 0.55) : '#a7f3d0';
     this.emitShockwave(cx, cy, 8, 92, 0.72, primary);
@@ -253,8 +300,8 @@
 
   MistCanvasController.prototype.triggerBurst = function (ritualId) {
     if (!this.canvas) return;
-    var w = this.canvas.width;
-    var h = this.canvas.height;
+    var w = this.viewW;
+    var h = this.viewH;
     var cx = w * 0.5;
     var cy = h * 0.5;
     var maxDim = Math.max(w, h);
@@ -360,14 +407,9 @@
     } else if (ritualId === 'viego_domination') {
       var self = this;
       this.emitViegoWave(0);
-        [360, 740, 1120].forEach(function(delay, idx) {
-            var tid = setTimeout(function() {
-                var at = self.pendingTimers.indexOf(tid);
-                if (at >= 0) self.pendingTimers.splice(at, 1);
-                self.emitViegoWave(idx + 1);
-            }, delay);
-            self.pendingTimers.push(tid);
-        });
+      [360, 740, 1120].forEach(function (delay, idx) {
+        setTimeout(function () { self.emitViegoWave(idx + 1); }, delay);
+      });
     } else if (ritualId === 'viego_explosion') {
       var jetCount = 12;
       var jetAngles = [];
@@ -407,9 +449,7 @@
       this.emitShockwave(cx, cy, 220, 8, 0.85, '#38bdf8');
     }
 
-    if (this.burstParticles.length > MAX_BURST_PARTICLES) {
-      this.burstParticles.splice(0, this.burstParticles.length - MAX_BURST_PARTICLES);
-    }
+    this.capBurstParticles();
     this.resume();
   };
 
@@ -436,28 +476,32 @@
     var self = this;
     var resizeTimer = null;
     this._onResize = function () {
-      if (resizeTimer) clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(function () {
-        if (!self.canvas) return;
-        self.canvas.width = window.innerWidth;
-        self.canvas.height = window.innerHeight;
+      if (self._resizeTimer) clearTimeout(self._resizeTimer);
+      self._resizeTimer = setTimeout(function () {
+        self._resizeTimer = 0;
+        self.resizeBacking();
       }, 60);
     };
-    this.canvas.width = window.innerWidth;
-    this.canvas.height = window.innerHeight;
-    window.addEventListener('resize', this._onResize);
+    this.resizeBacking();
+    window.addEventListener('resize', this._onResize, { passive: true });
 
     var targetCount = getAmbientBudget(this.reducedMotion);
     for (var i = 0; i < targetCount; i++) this.particles.push(this.spawnAmbient(true));
 
     var draw = function (now) {
       if (document.hidden || self.isOverlayPausingAmbient()) {
-        self.animId = null;
+        self.animId = 0;
         self.lastFrameTime = 0;
         return;
       }
       var hasBurst = self.burstParticles.length > 0 || self.shockwaves.length > 0;
-      var minInterval = hasBurst ? 22 : 33;
+      var stageOpen = Boolean(document.body && document.body.classList && document.body.classList.contains('reap-stage-open'));
+      var elevated = Boolean(
+        document.body &&
+          document.body.classList &&
+          (document.body.classList.contains('kalista-intervening') || document.body.classList.contains('viego-intervening'))
+      );
+      var minInterval = hasBurst ? (stageOpen && !elevated ? 45 : 22) : 45;
       if (typeof now === 'number' && now - (self._lastDraw || 0) < minInterval) {
         self.animId = requestAnimationFrame(draw);
         return;
@@ -469,12 +513,11 @@
       }
       self.lastFrameTime = typeof now === 'number' ? now : performance.now();
 
-      var w = self.canvas.width;
-      var h = self.canvas.height;
+      var w = self.viewW;
+      var h = self.viewH;
       var ctx = self.ctx;
       ctx.clearRect(0, 0, w, h);
 
-      var stageOpen = Boolean(document.body && document.body.classList && document.body.classList.contains('reap-stage-open'));
       if (!stageOpen) {
         var speedMult = (0.45 + self.tiltLevel * 0.18) * dt;
         for (var idx = 0; idx < self.particles.length; idx++) {
@@ -483,7 +526,7 @@
           p.x += (p.vx + Math.sin(p.phase) * 0.35) * speedMult;
           p.y += p.vy * speedMult;
           if (p.y < -30 || p.x < -30 || p.x > w + 30) {
-            self.particles[idx] = self.spawnAmbient(false);
+            self.resetAmbient(p, false);
             continue;
           }
           var drawR = p.size * 4;
@@ -569,24 +612,26 @@
         if (sw.alpha <= 0.02) continue;
         var r = Math.max(2, sw.radius);
         ctx.strokeStyle = sw.color;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2);
         ctx.globalAlpha = sw.alpha * 0.28;
         ctx.lineWidth = 8;
-        ctx.beginPath(); ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.stroke();
         ctx.globalAlpha = sw.alpha;
         ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(sw.x, sw.y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.stroke();
         self.shockwaves[swWrite++] = sw;
       }
       self.shockwaves.length = swWrite;
       ctx.globalAlpha = 1;
 
-      self.animId = document.hidden || self.isOverlayPausingAmbient() ? null : requestAnimationFrame(draw);
+      self.animId = document.hidden || self.isOverlayPausingAmbient() ? 0 : requestAnimationFrame(draw);
     };
     this.drawFrame = draw;
 
     this._onVisibilityChange = function () {
       if (document.hidden) {
-        if (self.animId) { cancelAnimationFrame(self.animId); self.animId = null; }
+        if (self.animId) { cancelAnimationFrame(self.animId); self.animId = 0; }
         self.lastFrameTime = 0;
       } else {
         self.resume();

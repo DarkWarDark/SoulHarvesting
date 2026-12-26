@@ -4,6 +4,42 @@
   var CROW_COUNT_DESKTOP = 16;
   var CROW_COUNT_MOBILE = 8;
   var VORTEX_DURATION_SEC = 1.55;
+  var FIDDLE_SELF_CURSE_KEY = 'soul_harvester_fiddle_self_curse_v1';
+  var _fiddleSelfCurseMem = false;
+
+  ns.armFiddleSelfCurse = function () {
+    _fiddleSelfCurseMem = true;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.setItem) {
+        sessionStorage.setItem(FIDDLE_SELF_CURSE_KEY, '1');
+      }
+    } catch (_e) {}
+    return true;
+  };
+
+  ns.isFiddleSelfCurseArmed = function () {
+    if (_fiddleSelfCurseMem) return true;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem) {
+        if (sessionStorage.getItem(FIDDLE_SELF_CURSE_KEY) === '1') {
+          _fiddleSelfCurseMem = true;
+          return true;
+        }
+      }
+    } catch (_e) {}
+    return false;
+  };
+
+  ns.consumeFiddleSelfCurse = function () {
+    var wasArmed = ns.isFiddleSelfCurseArmed();
+    _fiddleSelfCurseMem = false;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage.removeItem) {
+        sessionStorage.removeItem(FIDDLE_SELF_CURSE_KEY);
+      }
+    } catch (_e) {}
+    return wasArmed;
+  };
 
   // Tattered demonic SVG crow model with ragged feathered wings, hooked beak & glowing crimson eyes
   var CROW_SVG_TEMPLATE =
@@ -72,6 +108,7 @@
     this.cleanupTimerId = null;
     this.tickId = null;
     this.crows = [];
+    this.featherTimers = [];
     this.crowRafId = 0;
     this.lastCrowFrame = 0;
     this.lastScatterSfxTs = 0;
@@ -81,6 +118,7 @@
     this.vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     this.vh = typeof window !== 'undefined' ? window.innerHeight : 720;
     this._onCrowResize = null;
+    this._onCrowVisibility = null;
     this.prowl = { x: 0, y: 0, tx: 0, ty: 0, facing: 1, lastFacing: 1, bobPhase: 0, waitSec: 0, lungePhase: 0, lungeActive: false };
     this.whisperDeck = ns.utils && ns.FIDDLESTICKS_EVENT
       ? ns.utils.createShuffledDeck(ns.FIDDLESTICKS_EVENT.whispers || [])
@@ -112,15 +150,19 @@
     this.skipBtn.classList.toggle('hidden', !this.canSkip());
   };
 
-  FiddlesticksController.prototype.skip = function () {
-    if (!this.canSkip()) return false;
+  FiddlesticksController.prototype.clearAmbushTimers = function (includeCleanup) {
     if (this.ambushTimerId) { clearTimeout(this.ambushTimerId); this.ambushTimerId = null; }
     if (this.emergeTimerId) { clearTimeout(this.emergeTimerId); this.emergeTimerId = null; }
     if (this.ambientCawTimerId) { clearTimeout(this.ambientCawTimerId); this.ambientCawTimerId = null; }
     if (this.voiceCycleTimerId) { clearTimeout(this.voiceCycleTimerId); this.voiceCycleTimerId = null; }
     if (this.lungeTimerId) { clearTimeout(this.lungeTimerId); this.lungeTimerId = null; }
     if (this.shakeTimerId) { clearTimeout(this.shakeTimerId); this.shakeTimerId = null; }
-    if (this.cleanupTimerId) { clearTimeout(this.cleanupTimerId); this.cleanupTimerId = null; }
+    if (includeCleanup && this.cleanupTimerId) { clearTimeout(this.cleanupTimerId); this.cleanupTimerId = null; }
+  };
+
+  FiddlesticksController.prototype.skip = function () {
+    if (!this.canSkip()) return false;
+    this.clearAmbushTimers(true);
 
     this.ambushActive = false;
     this.skipLocked = false;
@@ -242,17 +284,39 @@
     };
   };
 
+  FiddlesticksController.prototype.getNextTickDelayMs = function (nowDate) {
+    if (ns.isWitchingHour && ns.isWitchingHour(nowDate) && !this.hasTriggeredTonight(nowDate)) {
+      return 1000;
+    }
+    var next = new Date(nowDate.getTime());
+    next.setHours(3, 33, 0, 0);
+    if (next.getTime() <= nowDate.getTime()) {
+      next.setDate(next.getDate() + 1);
+    }
+    var diff = next.getTime() - nowDate.getTime();
+    return Math.max(1000, Math.min(30000, diff));
+  };
+
   FiddlesticksController.prototype.startTicker = function () {
     var self = this;
     this.stopTicker();
-    this.tickId = setInterval(function () {
-      self.tick(new Date());
-    }, 1000);
+    var schedule = function (delayMs) {
+      self.tickId = setTimeout(function () {
+        if (!self.tickId) return;
+        self.tickId = null;
+        var now = new Date();
+        var result = self.tick(now);
+        if (!result.triggered && !self.ambushActive && self.tickId === null) {
+          schedule(self.getNextTickDelayMs(now));
+        }
+      }, delayMs);
+    };
+    schedule(this.getNextTickDelayMs(new Date()));
   };
 
   FiddlesticksController.prototype.stopTicker = function () {
     if (this.tickId) {
-      clearInterval(this.tickId);
+      clearTimeout(this.tickId);
       this.tickId = null;
     }
   };
@@ -308,6 +372,9 @@
 
   FiddlesticksController.prototype.spawnFeatherBurst = function (x, y) {
     if (!this.crowsLayer || typeof document === 'undefined') return;
+    var self = this;
+    var batch = [];
+    var host = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : this.crowsLayer;
     for (var i = 0; i < 4; i++) {
       var f = document.createElement('span');
       f.className = 'fiddle-feather';
@@ -318,13 +385,19 @@
       f.style.setProperty('--fx', Math.round(Math.cos(angle) * dist) + 'px');
       f.style.setProperty('--fy', Math.round(Math.sin(angle) * dist + 22) + 'px');
       f.style.setProperty('--frot', Math.round((Math.random() - 0.5) * 340) + 'deg');
-      this.crowsLayer.appendChild(f);
-      (function (el) {
-        setTimeout(function () {
-          if (el.parentNode) el.parentNode.removeChild(el);
-        }, 760);
-      })(f);
+      host.appendChild(f);
+      batch.push(f);
     }
+    if (host !== this.crowsLayer) this.crowsLayer.appendChild(host);
+    var tid = setTimeout(function () {
+      var idx = self.featherTimers.indexOf(tid);
+      if (idx !== -1) self.featherTimers.splice(idx, 1);
+      for (var k = 0; k < batch.length; k++) {
+        var el = batch[k];
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      }
+    }, 760);
+    this.featherTimers.push(tid);
   };
 
   FiddlesticksController.prototype.scheduleAmbientCrowCaws = function () {
@@ -458,7 +531,7 @@
       self.vh = window.innerHeight;
     };
     if (typeof window !== 'undefined' && window.addEventListener) {
-      window.addEventListener('resize', this._onCrowResize);
+      window.addEventListener('resize', this._onCrowResize, { passive: true });
     }
     var count = vw < 768 ? CROW_COUNT_MOBILE : CROW_COUNT_DESKTOP;
     var cx = vw * 0.5;
@@ -486,6 +559,7 @@
         'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0) translate(-50%, -50%) scale(0.35)';
     }
 
+    var crowHost = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : this.crowsLayer;
     for (var i = 0; i < count; i++) {
       var el = document.createElement('button');
       el.type = 'button';
@@ -539,19 +613,15 @@
         });
       })(crow);
 
-      this.crowsLayer.appendChild(el);
+      crowHost.appendChild(el);
       this.crows.push(crow);
     }
+    if (crowHost !== this.crowsLayer) this.crowsLayer.appendChild(crowHost);
 
     this.lastCrowFrame = typeof performance !== 'undefined' ? performance.now() : Date.now();
     var stepFrame = function (ts) {
       if (typeof document !== 'undefined' && document.hidden) {
-        self.lastCrowFrame = ts || Date.now();
-        if (self.ambushActive || self.crows.some(function (cr) { return !cr.gone; })) {
-          self.crowRafId = requestAnimationFrame(stepFrame);
-        } else {
-          self.crowRafId = 0;
-        }
+        self.crowRafId = 0;
         return;
       }
       var nowTs = ts || Date.now();
@@ -725,12 +795,29 @@
         }
       }
 
-      if (alive > 0 && (self.ambushActive || self.crows.some(function (cr) { return !cr.gone; }))) {
+      if (alive > 0) {
         self.crowRafId = requestAnimationFrame(stepFrame);
       } else {
         self.crowRafId = 0;
       }
     };
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this._onCrowVisibility = function () {
+        if (document.hidden) {
+          if (self.crowRafId && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(self.crowRafId);
+            self.crowRafId = 0;
+          }
+          return;
+        }
+        if (!self.crowRafId && typeof requestAnimationFrame === 'function' && (self.ambushActive || self.crows.some(function (cr) { return !cr.gone; }))) {
+          self.lastCrowFrame = typeof performance !== 'undefined' ? performance.now() : Date.now();
+          self.crowRafId = requestAnimationFrame(stepFrame);
+        }
+      };
+      document.addEventListener('visibilitychange', this._onCrowVisibility);
+    }
 
     if (typeof requestAnimationFrame === 'function') {
       this.crowRafId = requestAnimationFrame(stepFrame);
@@ -738,8 +825,8 @@
   };
 
   FiddlesticksController.prototype.disperseAllCrows = function () {
-    var vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    var vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    var vw = this.vw || (typeof window !== 'undefined' ? window.innerWidth : 1280);
+    var vh = this.vh || (typeof window !== 'undefined' ? window.innerHeight : 720);
     for (var i = 0; i < this.crows.length; i++) {
       this.scatterCrow(this.crows[i], vw * 0.5, vh * 0.52, false);
     }
@@ -753,6 +840,16 @@
     if (this._onCrowResize && typeof window !== 'undefined' && window.removeEventListener) {
       window.removeEventListener('resize', this._onCrowResize);
       this._onCrowResize = null;
+    }
+    if (this._onCrowVisibility && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', this._onCrowVisibility);
+      this._onCrowVisibility = null;
+    }
+    if (this.featherTimers && this.featherTimers.length) {
+      for (var fi = 0; fi < this.featherTimers.length; fi++) {
+        clearTimeout(this.featherTimers[fi]);
+      }
+      this.featherTimers.length = 0;
     }
     this.crows = [];
     if (this.crowsLayer) this.crowsLayer.innerHTML = '';
@@ -792,13 +889,7 @@
     var self = this;
     var cfg = ns.FIDDLESTICKS_EVENT || { durationMs: 25000, clicksToBanish: 3 };
 
-    if (this.ambushTimerId) { clearTimeout(this.ambushTimerId); this.ambushTimerId = null; }
-    if (this.emergeTimerId) { clearTimeout(this.emergeTimerId); this.emergeTimerId = null; }
-    if (this.ambientCawTimerId) { clearTimeout(this.ambientCawTimerId); this.ambientCawTimerId = null; }
-    if (this.voiceCycleTimerId) { clearTimeout(this.voiceCycleTimerId); this.voiceCycleTimerId = null; }
-    if (this.lungeTimerId) { clearTimeout(this.lungeTimerId); this.lungeTimerId = null; }
-    if (this.shakeTimerId) { clearTimeout(this.shakeTimerId); this.shakeTimerId = null; }
-    if (this.cleanupTimerId) { clearTimeout(this.cleanupTimerId); this.cleanupTimerId = null; }
+    this.clearAmbushTimers(true);
 
     // Bidirectional Kindred's Gaze rule: Fiddlesticks immediately banishes Kindred's Gaze on emerge
     if (this.eventsHud && typeof this.eventsHud.clearKindredGaze === 'function') {
@@ -899,19 +990,18 @@
     return true;
   };
 
-  FiddlesticksController.prototype.endAmbush = function () {
+  FiddlesticksController.prototype.endAmbush = function (reason) {
     var self = this;
-    if (this.ambushTimerId) { clearTimeout(this.ambushTimerId); this.ambushTimerId = null; }
-    if (this.emergeTimerId) { clearTimeout(this.emergeTimerId); this.emergeTimerId = null; }
-    if (this.ambientCawTimerId) { clearTimeout(this.ambientCawTimerId); this.ambientCawTimerId = null; }
-    if (this.voiceCycleTimerId) { clearTimeout(this.voiceCycleTimerId); this.voiceCycleTimerId = null; }
-    if (this.lungeTimerId) { clearTimeout(this.lungeTimerId); this.lungeTimerId = null; }
-    if (this.shakeTimerId) { clearTimeout(this.shakeTimerId); this.shakeTimerId = null; }
+    this.clearAmbushTimers(false);
     if (!this.ambushActive) return;
 
     this.ambushActive = false;
     this.skipLocked = false;
     this.syncSkipButton();
+
+    if (reason === 'banished' && typeof ns.armFiddleSelfCurse === 'function') {
+      ns.armFiddleSelfCurse();
+    }
 
     // Fade out looping ambient music + play a second, different voiceline + crow scatter
     if (ns.audio && typeof ns.audio.stopFiddlesticksMusic === 'function') {
@@ -935,6 +1025,41 @@
         self.clearCrows();
       }
     }, 1150);
+  };
+
+  FiddlesticksController.prototype.triggerCurseStorm = function () {
+    if (this.cleanupTimerId) {
+      clearTimeout(this.cleanupTimerId);
+      this.cleanupTimerId = null;
+    }
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.add('fiddle-vortex-active', 'fiddle-curse-storm');
+      document.body.classList.remove('fiddle-emerged');
+    }
+    if (this.stageEl && this.stageEl.classList) {
+      this.stageEl.classList.remove('hidden');
+    }
+    if (typeof this.spawnCrowVortexAndProwl === 'function') {
+      this.spawnCrowVortexAndProwl();
+    }
+    if (ns.audio && typeof ns.audio.playCrowMurderChorus === 'function') {
+      ns.audio.playCrowMurderChorus();
+    }
+    if (this.mistCanvas && typeof this.mistCanvas.triggerBurst === 'function') {
+      this.mistCanvas.triggerBurst('shatter');
+    }
+  };
+
+  FiddlesticksController.prototype.stopCurseStorm = function () {
+    if (typeof this.clearCrows === 'function') {
+      this.clearCrows();
+    }
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.remove('fiddle-vortex-active', 'fiddle-curse-storm', 'fiddle-emerged');
+    }
+    if (this.stageEl && this.stageEl.classList && !this.ambushActive) {
+      this.stageEl.classList.add('hidden');
+    }
   };
 
   ns.FiddlesticksController = FiddlesticksController;

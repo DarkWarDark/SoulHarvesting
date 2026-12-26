@@ -328,6 +328,31 @@
       backdrop.addEventListener('click', function (e) {
         if (e.target === backdrop) close();
       });
+      backdrop.addEventListener('keydown', function (e) {
+        if (e.key !== 'Tab' || !isOpen()) return;
+        var nodes = backdrop.querySelectorAll(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        var focusable = [];
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          if (el && (el.offsetParent !== null || (typeof el.getClientRects === 'function' && el.getClientRects().length > 0))) {
+            focusable.push(el);
+          }
+        }
+        if (!focusable.length) return;
+        var first = focusable[0];
+        var last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first || !backdrop.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last || !backdrop.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
     }
 
     return { open: open, close: close, isOpen: isOpen };

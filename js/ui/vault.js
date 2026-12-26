@@ -36,6 +36,10 @@
     this.registrySearchSeq = 0;
     this.focusTimerId = null;
     this.dailyRefreshing = false;
+    this._lastDailyCountStr = null;
+    this._lastDailyTitle = null;
+    this._lastVaultCountStr = null;
+    this._lastVaultResetStr = null;
 
     this.dailyState = {
       dayKey: ns.getHarvestDayKey ? ns.getHarvestDayKey() : '',
@@ -108,6 +112,7 @@
         self.closeBtn.focus();
       }
     });
+    this.renderDailyCounter();
     this.setTab(targetTab);
   };
 
@@ -117,29 +122,46 @@
 
   VaultController.prototype.renderDailyCounter = function () {
     var countNum = Number(this.dailyState.count) || 0;
-    var countStr = countNum.toLocaleString();
+    var countChanged = countNum !== this.lastRenderedDailyCount;
+    var countStr = countChanged ? countNum.toLocaleString() : (this._lastDailyCountStr || '0');
     var isGlobal = this.dailyState.scope === 'global';
     var remaining = Math.max(0, this.dailyState.nextResetAt - Date.now());
     var resetStr = ns.formatCountdown ? ns.formatCountdown(remaining) : '';
 
-    if (this.dailyCounterText) {
-      this.dailyCounterText.textContent = countStr;
-      if (
-        typeof this.lastRenderedDailyCount === 'number' &&
-        countNum > this.lastRenderedDailyCount &&
-        ns.utils &&
-        ns.utils.restartCssAnimation
-      ) {
-        ns.utils.restartCssAnimation(this.dailyCounterText, 'counter-bump', 420);
+    if (countChanged) {
+      this._lastDailyCountStr = countStr;
+      if (this.dailyCounterText) {
+        this.dailyCounterText.textContent = countStr;
+        if (
+          typeof this.lastRenderedDailyCount === 'number' &&
+          countNum > this.lastRenderedDailyCount &&
+          ns.utils &&
+          ns.utils.restartCssAnimation
+        ) {
+          ns.utils.restartCssAnimation(this.dailyCounterText, 'counter-bump', 420);
+        }
+      }
+      this.lastRenderedDailyCount = countNum;
+    }
+    if (this.dailyCounterPill) {
+      var nextTitle =
+        (isGlobal ? 'Global daily harvest' : 'Local daily harvest') + ' \u00B7 resets at 00:00 UTC (in ' + resetStr + ')';
+      if (nextTitle !== this._lastDailyTitle) {
+        this._lastDailyTitle = nextTitle;
+        this.dailyCounterPill.title = nextTitle;
       }
     }
-    this.lastRenderedDailyCount = countNum;
-    if (this.dailyCounterPill) {
-      this.dailyCounterPill.title =
-        (isGlobal ? 'Global daily harvest' : 'Local daily harvest') + ' \u00B7 resets at 00:00 UTC (in ' + resetStr + ')';
+    if (this.isOpen()) {
+      if (this.vaultDailyCount && countStr !== this._lastVaultCountStr) {
+        this._lastVaultCountStr = countStr;
+        this.vaultDailyCount.textContent = countStr;
+      }
+      var nextReset = 'in ' + resetStr;
+      if (this.vaultDailyReset && nextReset !== this._lastVaultResetStr) {
+        this._lastVaultResetStr = nextReset;
+        this.vaultDailyReset.textContent = nextReset;
+      }
     }
-    if (this.vaultDailyCount) this.vaultDailyCount.textContent = countStr;
-    if (this.vaultDailyReset) this.vaultDailyReset.textContent = 'in ' + resetStr;
   };
 
   VaultController.prototype.applyDailyPayload = function (data) {
@@ -184,6 +206,7 @@
         });
       }
     }
+    if (!this.isOpen()) return;
 
     var activeProfile = this.profile ? this.profile.getProfile() : null;
     var myWarden = activeProfile ? String(activeProfile.username || '').slice(0, 18).toLowerCase() : '';
@@ -275,6 +298,7 @@
     if (isBoard) {
       this.registrySearchSeq += 1;
       this.stopRegistryTick();
+      this.renderLeaderboard();
       this.refreshLeaderboard();
     } else if (isWeekly) {
       this.registrySearchSeq += 1;
@@ -391,18 +415,19 @@
 
         if (shielded) {
           var shieldUntil = rec.shieldUntil;
+          var countdownEl = self.registryResultEl.querySelector('[data-registry-countdown]');
           self.registryTickId = setInterval(function () {
             if (!self.isOpen() || self.activeTab !== 'ward') {
               self.stopRegistryTick();
               return;
             }
             var rem = Math.max(0, shieldUntil - Date.now());
-            var el = self.registryResultEl.querySelector('[data-registry-countdown]');
             if (rem <= 0) {
               self.renderRegistryResult(query, { skipRateLimit: true });
               return;
             }
-            if (el && ns.formatCountdown) el.textContent = ns.formatCountdown(rem);
+            if (typeof document !== 'undefined' && document.hidden) return;
+            if (countdownEl && ns.formatCountdown) countdownEl.textContent = ns.formatCountdown(rem);
           }, 1000);
         }
       })

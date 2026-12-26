@@ -95,6 +95,7 @@
           : {},
       bonuses: bonuses,
       shop: ns.normalizeShopState ? ns.normalizeShopState(raw.shop) : raw.shop || null,
+      dailyContract: raw.dailyContract || null,
       key: raw.boundKey || null,
       riotId: raw.boundRiotId || null,
       region: raw.boundRegion || null,
@@ -207,6 +208,12 @@
           }
           return;
         }
+        var shopLink = e.target.closest ? e.target.closest('[data-open-shop]') : null;
+        if (shopLink) {
+          self.close();
+          if (ns.shop && typeof ns.shop.open === 'function') ns.shop.open();
+          return;
+        }
         var reapBtn = e.target.closest ? e.target.closest('[data-reap-again]') : null;
         if (reapBtn) {
           self.triggerBindTarget(reapBtn.getAttribute('data-reap-again'), reapBtn.getAttribute('data-region'));
@@ -230,12 +237,12 @@
     });
   }
 
-  ProfileController.prototype.saveProfile = function (user) {
+  ProfileController.prototype.saveProfile = function (user, meta) {
     this.profile = normalizeUser(user);
     if (this.profile) ns.utils.storage.setJson(SESSION_STORAGE_KEY, this.profile);
     else ns.utils.storage.remove(SESSION_STORAGE_KEY);
     this.syncNavButton();
-    if (this.callbacks.onProfileChange) this.callbacks.onProfileChange(this.profile);
+    if (this.callbacks.onProfileChange) this.callbacks.onProfileChange(this.profile, meta || null);
   };
 
   ProfileController.prototype.restoreSession = function () {
@@ -258,10 +265,13 @@
         self.discordEnabled = Boolean(data && data.discordEnabled);
         self.riotEnabled = Boolean(data && data.riotEnabled);
         if (data && data.authenticated && data.user) {
-          self.saveProfile(data.user);
+          self.saveProfile(data.user, {
+            retroactiveEssenceGained: Number(data.retroactiveEssenceGained) || 0,
+            fromRestoreSession: true,
+          });
           self.refreshHistory();
         } else if (self.authScope === 'global') {
-          self.saveProfile(null);
+          self.saveProfile(null, { fromRestoreSession: true });
         }
         if (self.isOpen()) self.render();
         return self.profile;
@@ -527,6 +537,7 @@
   };
 
   ProfileController.prototype.backfillLocalAchievementEssence = function () {
+    if (ns.utils && typeof ns.utils.canUseRemoteHttp === 'function' && ns.utils.canUseRemoteHttp()) return 0;
     if (!this.profile || !ns.getAchievementEssenceReward || !ns.shop || typeof ns.shop.giveEssence !== 'function') return 0;
     var achMap = this.profile.achievements && typeof this.profile.achievements === 'object' ? this.profile.achievements : {};
     var rewarded = Array.isArray(this.profile.rewardedAchievements) ? this.profile.rewardedAchievements.slice() : [];
@@ -966,7 +977,7 @@
         activePerks.push(Math.round((0.1 + bonuses.viegoEchoBonus) * 100) + '% Ruined Echo');
       }
       if (bonuses.twinHarvestChance > 0) {
-        activePerks.push(Math.round(bonuses.twinHarvestChance * 100) + '% Twin Harvest');
+        activePerks.push(Math.round(bonuses.twinHarvestChance * 100) + '% Crit (Twin Harvest)');
       }
       if (bonuses.ironCladReceipt) {
         activePerks.push('Iron-Clad Receipt');
@@ -1006,6 +1017,17 @@
           var regCount = Array.isArray(stats.regionsHarvested) ? stats.regionsHarvested.length : 0;
           var totalRegs = Array.isArray(ns.REGIONS) ? ns.REGIONS.length : 11;
           progressNote = ' <span class="achievement-progress-pill">' + Math.min(totalRegs, regCount) + '/' + totalRegs + ' regions</span>';
+        } else if (!isUnlocked && ach.id === 'thrice_arsenal' && ns.shop && typeof ns.shop.getState === 'function') {
+          var shopState = ns.shop.getState();
+          var eqLen = shopState && Array.isArray(shopState.equippedItems) ? shopState.equippedItems.length : 0;
+          progressNote = ' <span class="achievement-progress-pill">' + Math.min(3, eqLen) + '/3 slots</span>';
+        }
+        var reqHtml = ns.escapeHtml(displayReq);
+        if (!isHiddenSecret) {
+          reqHtml = reqHtml.replace(
+            /\bthe shop\b/i,
+            '<button type="button" class="achievement-shop-link" data-open-shop="1">$&</button>'
+          );
         }
         return (
           '<div class="achievement-card tier-' + ns.escapeHtml(ach.tier) + (isUnlocked ? ' is-unlocked' : ' is-locked') + '">' +
@@ -1017,7 +1039,7 @@
           '    </div>' +
           '    <span class="status-chip ' + (isUnlocked ? 'vulnerable' : 'soon') + '">' + (isUnlocked ? 'Unlocked' : 'Locked') + '</span>' +
           '  </div>' +
-          '  <p class="achievement-req">' + ns.escapeHtml(displayReq) + progressNote + '</p>' +
+          '  <p class="achievement-req">' + reqHtml + progressNote + '</p>' +
           (displayReward
             ? '  <div class="achievement-reward"><strong>Reward:</strong> ' + ns.escapeHtml(displayReward) + '</div>'
             : '') +
@@ -1056,6 +1078,10 @@
         : '';
 
       return perksHtml + badgesShowcaseHtml + '<div class="achievement-list">' + cardsHtml + '</div>';
+    }
+
+    if (this.activeTab === 'stats') {
+      return this.renderStatsTab();
     }
 
     if (this.activeTab === 'security') {
@@ -1297,10 +1323,130 @@
       '<div class="profile-tabs" role="tablist">' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'alerts' ? ' active' : '') + '" data-tab="alerts" aria-selected="' + (this.activeTab === 'alerts') + '"><span>Alerts</span><span class="tab-count">' + incomingCount + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'outgoing' ? ' active' : '') + '" data-tab="outgoing" aria-selected="' + (this.activeTab === 'outgoing') + '"><span>Harvests</span><span class="tab-count">' + totalHarvestedSouls + '</span></button>' +
+      '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'stats' ? ' active' : '') + '" data-tab="stats" aria-selected="' + (this.activeTab === 'stats') + '"><span>Stats</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'achievements' ? ' active' : '') + '" data-tab="achievements" aria-selected="' + (this.activeTab === 'achievements') + '"><span>Achievements</span><span class="tab-count">' + unlockedCount + '/' + totalAch + '</span></button>' +
       '  <button type="button" role="tab" class="profile-tab' + (this.activeTab === 'security' ? ' active' : '') + '" data-tab="security" aria-selected="' + (this.activeTab === 'security') + '"><span>Options</span></button>' +
       '</div>' +
       '<div class="profile-tab-panel">' + this.renderTabContent() + '</div>';
+  };
+
+  ProfileController.prototype.refreshStatsTab = function () {
+    if (!this.isOpen() || this.activeTab !== 'stats' || !this.body) return;
+    var panel = this.body.querySelector('.profile-tab-panel');
+    if (panel) panel.innerHTML = this.renderStatsTab();
+  };
+
+  ProfileController.prototype.renderStatsTab = function () {
+    var p = this.profile;
+    var unlockedMap = this.getMergedAchievements();
+    var stats = p && p.stats ? p.stats : {};
+    var shopState = (ns.shop && typeof ns.shop.getState === 'function') ? ns.shop.getState() : (p && p.shop);
+    var combined = ns.computeCombinedPlayerStats
+      ? ns.computeCombinedPlayerStats(unlockedMap, stats, shopState, Date.now())
+      : null;
+    if (!combined) {
+      return '<div class="profile-empty"><p>Unable to compute Sanctum stats right now.</p></div>';
+    }
+
+    var SOURCE_LABELS = {
+      base: 'Base',
+      achievement: 'Achievement',
+      upgrade: 'Upgrade',
+      item: 'Item',
+      relic: 'Relic',
+      secret: 'Secret',
+    };
+
+    function renderRows(rows) {
+      return rows.map(function (r) {
+        var src = r.source || 'base';
+        return (
+          '<div class="profile-stat-row">' +
+          '  <span class="stat-row-left">' +
+          '    <span class="stat-source-tag src-' + ns.escapeHtml(src) + '">' + ns.escapeHtml(SOURCE_LABELS[src] || src) + '</span>' +
+          '    <span class="stat-row-label">' + ns.escapeHtml(r.label) + '</span>' +
+          '  </span>' +
+          '  <strong class="profile-stat-val">' + ns.escapeHtml(r.value !== undefined ? r.value : r.detail) + '</strong>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    var rareSub = combined.rareChance.sunderedOpenerReady
+      ? 'Next reap: ' + (combined.rareChance.nextReapTotal * 100).toFixed(1) + '% (2\u00D7 Opener)'
+      : (combined.rareChance.isSurge ? 'Surge active' : 'Base 2.0%') + ' (+' + (combined.rareChance.bonus * 100).toFixed(1) + '%)';
+
+    var critSub = combined.critChance.sunderedOpenerReady
+      ? '1st hourly reap: Guaranteed Crit'
+      : 'Twin Harvest \u00B7 2\u00D7 cap';
+
+    var wispBaseRows = [
+      { label: 'Spawn Interval', value: combined.wisps.respawnRangeLabel, source: 'base' },
+      { label: 'Flight Time', value: combined.wisps.lifetimeRangeLabel, source: 'base' },
+      { label: 'Wisps per Spawn', value: String(combined.wisps.wispsPerSpawn || 1), source: 'base' },
+      { label: 'Catches per Trial', value: String(combined.wisps.requiredCatches), source: 'base' },
+    ];
+
+    var html =
+      '<div class="profile-stats-panel">' +
+      '  <div class="profile-buffs-summary">' +
+      '    <div class="profile-buff-tile">' +
+      '      <span class="buff-tile-label">Hourly Reap Cap</span>' +
+      '      <strong class="buff-tile-value">' + combined.hourlyLimit.total + '/hr</strong>' +
+      '      <span class="buff-tile-sub">Base ' + combined.hourlyLimit.base + ' (+' + combined.hourlyLimit.bonus + ')</span>' +
+      '    </div>' +
+      '    <div class="profile-buff-tile">' +
+      '      <span class="buff-tile-label">Rare Chance</span>' +
+      '      <strong class="buff-tile-value">' + (combined.rareChance.total * 100).toFixed(1) + '%</strong>' +
+      '      <span class="buff-tile-sub">' + ns.escapeHtml(rareSub) + '</span>' +
+      '    </div>' +
+      '    <div class="profile-buff-tile">' +
+      '      <span class="buff-tile-label">Crit Chance</span>' +
+      '      <strong class="buff-tile-value">' + (combined.critChance.total * 100).toFixed(1) + '%</strong>' +
+      '      <span class="buff-tile-sub">' + ns.escapeHtml(critSub) + '</span>' +
+      '    </div>' +
+      '    <div class="profile-buff-tile">' +
+      '      <span class="buff-tile-label">Soul Shield</span>' +
+      '      <strong class="buff-tile-value">' + combined.soulShield.totalMin + 'm</strong>' +
+      '      <span class="buff-tile-sub">' + (combined.soulShield.reductionMin > 0 ? 'Base 60m (-' + combined.soulShield.reductionMin + 'm)' : 'Base duration') + '</span>' +
+      '    </div>' +
+      '  </div>' +
+      '  <section class="profile-stats-section">' +
+      '    <div class="profile-stats-section-head"><span>Rare Encounter Chance</span><strong>' + (combined.rareChance.total * 100).toFixed(1) + '%</strong></div>' +
+      '    <p class="profile-stats-section-sub">Odds of triggering a rare Shadow Isles champion encounter on each valid harvest.</p>' +
+      '    <div class="profile-stat-rows">' + renderRows(combined.rareChance.sources) + '</div>' +
+      '  </section>' +
+      '  <section class="profile-stats-section">' +
+      '    <div class="profile-stats-section-head"><span>Crit (Twin Harvest)</span><strong>' + (combined.critChance.total * 100).toFixed(1) + '%</strong></div>' +
+      '    <p class="profile-stats-section-sub">Chance to double both souls and Mist Essence earned on a harvest (strictly capped at 2\u00D7).</p>' +
+      '    <div class="profile-stat-rows">' +
+      (combined.critChance.sources.length
+        ? renderRows(combined.critChance.sources)
+        : '<div class="profile-stat-row is-muted"><span class="stat-row-label">No Crit bonuses active yet.</span></div>') +
+      '    </div>' +
+      '  </section>' +
+      '  <section class="profile-stats-section">' +
+      '    <div class="profile-stats-section-head"><span>Hourly Quota &amp; Soul Shield</span><strong>' + combined.hourlyLimit.total + '/hr \u00B7 ' + combined.soulShield.totalMin + 'm</strong></div>' +
+      '    <p class="profile-stats-section-sub">How many souls you can harvest per clock hour, and how long a target stays shielded.</p>' +
+      '    <div class="profile-stat-rows">' + renderRows(combined.hourlyLimit.sources.concat(combined.soulShield.sources)) + '</div>' +
+      '  </section>' +
+      '  <section class="profile-stats-section">' +
+      '    <div class="profile-stats-section-head"><span>Wisp Trials</span><strong>' + ns.escapeHtml(combined.wisps.respawnRangeLabel) + ' \u00B7 ' + (combined.wisps.wispsPerSpawn || 1) + ' Wisp' + ((combined.wisps.wispsPerSpawn || 1) > 1 ? 's' : '') + '</strong></div>' +
+      '    <p class="profile-stats-section-sub">Drifting Wisps appear periodically. Catch them to earn bonus souls, Mist Essence, and buffs.</p>' +
+      '    <div class="profile-stat-rows">' + renderRows(wispBaseRows.concat(combined.wisps.sources)) + '</div>' +
+      '  </section>' +
+      '  <section class="profile-stats-section">' +
+      '    <div class="profile-stats-section-head"><span>Active Item &amp; Account Passives</span><strong>' + combined.activePassives.length + '</strong></div>' +
+      '    <p class="profile-stats-section-sub">Stack counters, timers, and special perks currently active on your build.</p>' +
+      '    <div class="profile-stat-rows">' +
+      (combined.activePassives.length
+        ? renderRows(combined.activePassives)
+        : '<div class="profile-stat-row is-muted"><span class="stat-row-label">No equipped passives yet.</span> <button type="button" class="achievement-shop-link" data-open-shop="1">Open Shop</button></div>') +
+      '    </div>' +
+      '  </section>' +
+      '</div>';
+
+    return html;
   };
 
   ProfileController.prototype.setShopState = function (shopState) {
@@ -1309,6 +1455,7 @@
     if (ns.utils && ns.utils.storage && typeof ns.utils.storage.setJson === 'function') {
       ns.utils.storage.setJson(SESSION_STORAGE_KEY, this.profile);
     }
+    this.refreshStatsTab();
   };
 
   ProfileController.prototype.renderCompendiumModal = function () {

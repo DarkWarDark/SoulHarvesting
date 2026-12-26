@@ -12,6 +12,7 @@ import {
   sanitizeText,
   normalizeSoulKey,
   parseIntClamped,
+  kvGetMany,
 } from './_shared.js';
 import { getAuthenticatedUserRecord } from './auth.js';
 
@@ -50,10 +51,20 @@ export async function onRequestGet({ request, env }) {
   const boundKey = normalizeSoulKey(user.boundKey);
   const accountKey = normalizeSoulKey(user.usernameKey);
 
-  const [rawIncoming, outgoing] = await Promise.all([
-    boundKey ? readList(kv, `reaps:in:${boundKey}`) : Promise.resolve([]),
-    accountKey ? readList(kv, `reaps:out:acct:${accountKey}`) : Promise.resolve([]),
+  const parseListJson = (raw) => {
+    try {
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_err) {
+      return [];
+    }
+  };
+  const [rawInJson, rawOutJson] = await kvGetMany(kv, [
+    boundKey ? `reaps:in:${boundKey}` : '',
+    accountKey ? `reaps:out:acct:${accountKey}` : '',
   ]);
+  const rawIncoming = boundKey ? parseListJson(rawInJson) : [];
+  const outgoing = accountKey ? parseListJson(rawOutJson) : [];
 
   // Privacy: never reveal who reaped a player's soul in incoming alerts
   const incoming = rawIncoming.map((ev) => ({

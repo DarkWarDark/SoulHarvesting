@@ -8,6 +8,11 @@ const KEY_LOCATION = `https://${HOST}/${KEY}.txt`;
 const URL_LIST = [
   `https://${HOST}/`,
   `https://${HOST}/guide`,
+  `https://${HOST}/armory`,
+  `https://${HOST}/champions`,
+  `https://${HOST}/discord-bot`,
+  `https://${HOST}/privacy`,
+  `https://${HOST}/terms`,
 ];
 
 const res = await fetch('https://api.indexnow.org/indexnow', {

@@ -40,7 +40,8 @@
     this.gem = document.getElementById('lantern-gem');
     this.whisperEl = document.getElementById('lantern-whisper');
     this.santaHatGroup = document.getElementById('lantern-santa-hat-group');
-    this.santaHatImg = document.getElementById('lantern-santa-hat');
+    this._stopNodes = [this.coreStopMid, this.coreStopOuter, this.edgeStopTop, this.edgeStopBottom];
+    this._strokeNodes = [this.chainAccent, this.crownLine, this.glass, this.ribGlow, this.bottomSpike];
 
     this.syncSeasonalHat();
 
@@ -50,6 +51,10 @@
     this.pokeAnimTimerId = null;
     this.whisperTimerId = null;
     this.renderedWispCount = 0;
+    this.lastColorKey = null;
+    this.lastPulseDuration = null;
+    this.lastSoulCount = null;
+    this.lastWispTint = null;
 
     var self = this;
     if (this.svg) {
@@ -168,49 +173,62 @@
     var accent = viegoActive
       ? (ns.VIEGO_EVENT && ns.VIEGO_EVENT.accent) || '#0d6b54'
       : o.accent || '#2de2b3';
-    var brightTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.52 : 0.72);
-    var wispTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.34 : 0.45);
-    var darkGlass = mixWithDark(accent, viegoActive ? 0.94 : 0.88);
     var colorKey = accent + '|' + (viegoActive ? 1 : 0);
     var colorChanged = this.lastColorKey !== colorKey;
-    this.lastColorKey = colorKey;
+    var soulChanged = this.lastSoulCount !== soulCount;
+    var pulseDuration = Math.max(0.85, 3.2 - tiltLevel * 0.22).toFixed(2) + 's';
+    var brightTint;
+    var darkGlass;
+    if (colorChanged) {
+      this.lastColorKey = colorKey;
+      brightTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.52 : 0.72);
+      this.lastWispTint = ns.utils.mixWithWhite(accent, viegoActive ? 0.34 : 0.45);
+      darkGlass = mixWithDark(accent, viegoActive ? 0.94 : 0.88);
+    }
 
     if (this.wrap) {
-      this.wrap.style.setProperty('--lantern-accent', accent);
-      this.wrap.style.setProperty('--pulse-duration', Math.max(0.85, 3.2 - tiltLevel * 0.22).toFixed(2) + 's');
+      if (colorChanged) this.wrap.style.setProperty('--lantern-accent', accent);
+      if (pulseDuration !== this.lastPulseDuration) {
+        this.lastPulseDuration = pulseDuration;
+        this.wrap.style.setProperty('--pulse-duration', pulseDuration);
+      }
       this.wrap.classList.toggle('lantern-reaping', Boolean(o.isReaping));
       this.wrap.classList.toggle('viego-possessed', viegoActive);
     }
 
-    if (this.svg) {
+    if (this.svg && soulChanged) {
       this.svg.setAttribute('aria-label', 'Shadow Isles Soul Lantern holding ' + soulCount + ' harvested souls');
     }
 
-      if (colorChanged) {
-          var stops = [this.coreStopMid, this.coreStopOuter, this.edgeStopTop, this.edgeStopBottom];
-          for (var i = 0; i < stops.length; i++) if (stops[i]) stops[i].setAttribute('stop-color', accent);
-          if (this.coreStopInner) this.coreStopInner.setAttribute('stop-color', brightTint);
-          if (this.innerOrb) this.innerOrb.setAttribute('fill', brightTint);
-
-          var strokes = [this.chainAccent, this.crownLine, this.glass, this.ribGlow, this.bottomSpike];
-          for (var j = 0; j < strokes.length; j++) if (strokes[j]) strokes[j].setAttribute('stroke', accent);
-          if (this.glass) this.glass.setAttribute('fill', darkGlass);
-          if (this.gem) this.gem.setAttribute('fill', accent);
+    if (colorChanged) {
+      for (var i = 0; i < this._stopNodes.length; i++) {
+        if (this._stopNodes[i]) this._stopNodes[i].setAttribute('stop-color', accent);
       }
+      if (this.coreStopInner) this.coreStopInner.setAttribute('stop-color', brightTint);
+      if (this.innerOrb) this.innerOrb.setAttribute('fill', brightTint);
 
-      if (this.counterText) {
-          this.counterText.textContent = String(soulCount);
-          if (typeof this.lastSoulCount === 'number' && soulCount > this.lastSoulCount && ns.utils && ns.utils.restartCssAnimation) {
-              ns.utils.restartCssAnimation(this.counterText, 'counter-bump', 420);
-          }
-          this.lastSoulCount = soulCount;
+      for (var j = 0; j < this._strokeNodes.length; j++) {
+        if (this._strokeNodes[j]) this._strokeNodes[j].setAttribute('stroke', accent);
       }
+      if (this.glass) this.glass.setAttribute('fill', darkGlass);
+      if (this.gem) this.gem.setAttribute('fill', accent);
+    }
+
+    if (this.counterText && soulChanged) {
+      this.counterText.textContent = String(soulCount);
+      if (typeof this.lastSoulCount === 'number' && soulCount > this.lastSoulCount && ns.utils && ns.utils.restartCssAnimation) {
+        ns.utils.restartCssAnimation(this.counterText, 'counter-bump', 420);
+      }
+    }
+    this.lastSoulCount = soulCount;
 
     // Update wisps in place unless wisp count changed so slider drags never jitter orbit animations
     if (this.wispsGroup) {
       var targetWisps = Math.min(8, Math.max(1, soulCount));
-      if (this.renderedWispCount !== targetWisps) {
+      var wispsRebuilt = this.renderedWispCount !== targetWisps;
+      if (wispsRebuilt) {
         this.wispsGroup.innerHTML = '';
+        var frag = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : this.wispsGroup;
         for (var idx = 0; idx < targetWisps; idx++) {
           var angle = (Math.PI * 2 * idx) / targetWisps;
           var circle = document.createElementNS(SVG_NS, 'circle');
@@ -219,13 +237,17 @@
           circle.setAttribute('r', idx % 2 === 0 ? '3.5' : '2.6');
           circle.setAttribute('class', 'trapped-wisp');
           circle.style.animationDelay = idx * 0.25 + 's';
-          this.wispsGroup.appendChild(circle);
+          frag.appendChild(circle);
         }
+        if (frag !== this.wispsGroup) this.wispsGroup.appendChild(frag);
         this.renderedWispCount = targetWisps;
       }
-      var children = this.wispsGroup.children;
-      for (var k = 0; k < children.length; k++) {
-        children[k].setAttribute('fill', k % 2 === 0 ? wispTint : accent);
+      if (colorChanged || wispsRebuilt) {
+        var children = this.wispsGroup.children;
+        var wispTint = this.lastWispTint || accent;
+        for (var k = 0; k < children.length; k++) {
+          children[k].setAttribute('fill', k % 2 === 0 ? wispTint : accent);
+        }
       }
     }
   };

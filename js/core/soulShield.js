@@ -419,7 +419,11 @@
 
     if (activeViego.active && !forceKalista && !forceKarthus) {
       if (!isForcedTest && typeof ns.rollKindredIntervention === 'function') {
-        var viegoKindred = ns.rollKindredIntervention({ encounter: null, viegoActive: true });
+        var viegoKindred = ns.rollKindredIntervention({
+          encounter: null,
+          viegoActive: true,
+          extraChance: (ns.shop && typeof ns.shop.getHubrisKindredBonus === 'function') ? ns.shop.getHubrisKindredBonus() : 0,
+        });
         if (viegoKindred && viegoKindred.triggered) {
           return {
             kalista: false,
@@ -459,6 +463,10 @@
       return res;
     }
 
+    if (ns.shop && typeof ns.shop.ensureHexplateResolved === 'function') {
+      ns.shop.ensureHexplateResolved(now);
+    }
+
     var encounter = forceKalista
       ? 'kalista'
       : forceKarthus
@@ -477,15 +485,27 @@
                   allowSenna: Boolean(ns.shop && typeof ns.shop.isSennaUnlocked === 'function' && ns.shop.isSennaUnlocked()),
                   rareChanceBonus:
                     ((this.bonuses && this.bonuses.rareChanceBonus) || 0) +
+                    (ns.shop && typeof ns.shop.getUpgradeRareBonus === 'function' ? ns.shop.getUpgradeRareBonus() : 0) +
                     (ns.shop && typeof ns.shop.getDeathsDanceRareBonus === 'function'
                       ? ns.shop.getDeathsDanceRareBonus(now)
-                      : 0),
+                      : 0) +
+                    (ns.shop && typeof ns.shop.hasFrozenHeartBuff === 'function' && ns.shop.hasFrozenHeartBuff() ? 0.015 : 0) +
+                    (ns.shop && typeof ns.shop.getHexplateMode === 'function' && ns.shop.getHexplateMode(now) === 'omen_pulse' ? 0.03 : 0) +
+                    (ns.shop && typeof ns.shop.hasEquipped === 'function' && ns.shop.hasEquipped('sundered_sky') ? 0.01 : 0) +
+                    (ns.shop && typeof ns.shop.isMuramanaTransformed === 'function' && ns.shop.isMuramanaTransformed() ? 0.01 : 0),
+                  stage1Multiplier:
+                    ns.shop && typeof ns.shop.isSunderedSkyOpener === 'function' && ns.shop.isSunderedSkyOpener(hourly.used, now) ? 2 : 1,
+                  skipStage1: Boolean(ns.shop && typeof ns.shop.hasGoldenChampBuff === 'function' && ns.shop.hasGoldenChampBuff()),
                 })
               : null;
 
     // Separate, independent Kindred wildcard roll (bypasses Viego lock & never dilutes Kalista/Karthus/Viego odds)
     if (!isForcedTest && typeof ns.rollKindredIntervention === 'function') {
-      var kindredRoll = ns.rollKindredIntervention({ encounter: encounter, viegoActive: false });
+      var kindredRoll = ns.rollKindredIntervention({
+        encounter: encounter,
+        viegoActive: false,
+        extraChance: (ns.shop && typeof ns.shop.getHubrisKindredBonus === 'function') ? ns.shop.getHubrisKindredBonus() : 0,
+      });
       if (kindredRoll && kindredRoll.triggered) {
         return {
           kalista: false,
@@ -564,23 +584,67 @@
       };
     }
 
+    if (ns.shop && typeof ns.shop.ensureHexplateResolved === 'function') {
+      ns.shop.ensureHexplateResolved(now);
+    }
     var bonusSouls = roll && roll.karthus ? karthusCfg.bonusSouls || 3 : roll && roll.viegoDouble ? 2 : 1;
     if (roll && roll.senna) bonusSouls += 1;
     var twinChance = (this.bonuses && this.bonuses.twinHarvestChance) || 0;
+    var upgradeTwin = (ns.shop && typeof ns.shop.getUpgradeTwinChance === 'function') ? ns.shop.getUpgradeTwinChance() : 0;
     var hasIE = Boolean(ns.shop && typeof ns.shop.hasEquipped === 'function' && ns.shop.hasEquipped('infinity_edge'));
-    var ieChance = hasIE ? 0.06 : 0;
-    var combinedDouble = twinChance + ieChance;
+    var hasCollector = Boolean(ns.shop && typeof ns.shop.hasEquipped === 'function' && ns.shop.hasEquipped('the_collector'));
+    var hasSf = Boolean(ns.shop && typeof ns.shop.hasEquipped === 'function' && ns.shop.hasEquipped('shadowflame'));
+    var altMode = (ns.shop && typeof ns.shop.getHexplateMode === 'function') ? ns.shop.getHexplateMode(now) : '';
+    var hasAltTwin = altMode === 'twin_flux';
+    var isSunderedOpener = Boolean(ns.shop && typeof ns.shop.isSunderedSkyOpener === 'function' && ns.shop.isSunderedSkyOpener(opts.priorUsedThisHour || 0, now));
+    var hasMuramanaTwin = Boolean(ns.shop && typeof ns.shop.isMuramanaTransformed === 'function' && ns.shop.isMuramanaTransformed());
+    var hubrisChance = (ns.shop && typeof ns.shop.getHubrisCritChance === 'function') ? ns.shop.getHubrisCritChance() : 0;
+    var ieChance = hasIE ? 0.07 : 0;
+    var collectorChance = hasCollector ? 0.01 : 0;
+    var sfChance = hasSf ? 0.03 : 0;
+    var altTwinChance = hasAltTwin ? 0.04 : 0;
+    var muramanaTwinChance = hasMuramanaTwin ? 0.01 : 0;
+    var combinedDouble = twinChance + upgradeTwin + ieChance + collectorChance + sfChance + altTwinChance + muramanaTwinChance + hubrisChance;
     var twinHarvest = false;
     var infinityEdgeCrit = false;
-    if (combinedDouble > 0) {
+    var sunderedSkyProc = false;
+    var doubleSource = null;
+    if (isSunderedOpener) {
+      sunderedSkyProc = true;
+      twinHarvest = true;
+      doubleSource = 'sundered_sky';
+      bonusSouls *= 2;
+    } else if (combinedDouble > 0) {
       var doubleRoll = Math.random();
-      if (doubleRoll < twinChance) {
-        twinHarvest = true;
-      } else if (doubleRoll < combinedDouble) {
-        infinityEdgeCrit = true;
+      if (doubleRoll < combinedDouble) {
+        if (doubleRoll < twinChance) {
+          twinHarvest = true;
+          doubleSource = 'twin_harvest';
+        } else if (doubleRoll < twinChance + upgradeTwin) {
+          twinHarvest = true;
+          doubleSource = 'twin_echo';
+        } else if (doubleRoll < twinChance + upgradeTwin + ieChance) {
+          infinityEdgeCrit = true;
+          doubleSource = 'infinity_edge';
+        } else if (doubleRoll < twinChance + upgradeTwin + ieChance + collectorChance) {
+          twinHarvest = true;
+          doubleSource = 'the_collector_crit';
+        } else if (doubleRoll < twinChance + upgradeTwin + ieChance + collectorChance + sfChance) {
+          twinHarvest = true;
+          doubleSource = 'shadowflame';
+        } else if (doubleRoll < twinChance + upgradeTwin + ieChance + collectorChance + sfChance + altTwinChance) {
+          twinHarvest = true;
+          doubleSource = 'hexplate_twin';
+        } else if (doubleRoll < twinChance + upgradeTwin + ieChance + collectorChance + sfChance + altTwinChance + muramanaTwinChance) {
+          twinHarvest = true;
+          doubleSource = 'muramana_twin';
+        } else {
+          twinHarvest = true;
+          doubleSource = 'hubris_crit';
+        }
+        bonusSouls *= 2;
       }
     }
-    if (twinHarvest || infinityEdgeCrit) bonusSouls *= 2;
     var wispEmpoweredConsumed = Boolean(opts.consumeWispBuff);
     if (wispEmpoweredConsumed) bonusSouls += 1;
     var resolvedRitual =
@@ -609,6 +673,8 @@
       sennaAbsolution: Boolean(roll && roll.senna),
       twinHarvest: twinHarvest,
       infinityEdgeCrit: infinityEdgeCrit,
+      sunderedSkyProc: sunderedSkyProc,
+      doubleSource: doubleSource,
       wispEmpoweredConsumed: wispEmpoweredConsumed,
       viego: (roll && roll.nextViego) || null,
       bonusSouls: bonusSouls,
@@ -690,7 +756,7 @@
         var isOfflineMode = self.getStoreMode() !== 'remote';
         var roll = isOfflineMode ? self.rollOfflineEncounter(now, freshHourly, id) : null;
         var consumeWispBuff = isOfflineMode && self.isWispEmpowered();
-        var payload = self.buildReapPayload(Object.assign({ now: now, existing: existing, roll: roll, consumeWispBuff: consumeWispBuff }, safeOpts));
+        var payload = self.buildReapPayload(Object.assign({ now: now, existing: existing, roll: roll, consumeWispBuff: consumeWispBuff, priorUsedThisHour: freshHourly.used }, safeOpts));
 
         return self.store.upsertSoulRecord(id.key, payload).then(
           function (saved) {
@@ -788,10 +854,14 @@
               sennaAbsolution: Boolean(saved && saved.sennaAbsolution),
               twinHarvest: isTwinHarvest,
               infinityEdgeCrit: Boolean(saved && saved.infinityEdgeCrit),
+              sunderedSkyProc: Boolean(saved && saved.sunderedSkyProc),
+              doubleSource: (saved && saved.doubleSource) || null,
+              zhonyaProtected: Boolean(saved && saved.zhonyaProtected),
               wispEmpoweredConsumed: wispConsumed,
               shop: (saved && saved.shop) || null,
               essenceGained: saved && typeof saved.essenceGained === 'number' ? saved.essenceGained : 0,
               itemProcs: saved && Array.isArray(saved.itemProcs) ? saved.itemProcs : [],
+              dailyContract: (saved && saved.dailyContract) || null,
               viego: currentViego,
               bonusSouls: finalBonus,
               newlyUnlocked: saved && Array.isArray(saved.newlyUnlocked) ? saved.newlyUnlocked : [],

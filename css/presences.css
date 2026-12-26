@@ -11,6 +11,7 @@
   z-index: var(--z-presence);
   opacity: 0;
   overflow: hidden;
+  contain: layout style paint;
   transition: opacity 1.1s ease;
 }
 
@@ -39,6 +40,7 @@
   pointer-events: none;
   opacity: 0;
   transform-origin: 50% 88%;
+  contain: layout style;
   transition: opacity 1.3s ease;
 }
 
@@ -78,7 +80,7 @@ body:not(.morde-event-active):not(.viego-active):not(.kindred-gaze-active):not(.
 }
 
 /* ================================================================
- * Mordekaiser Timed Event (20:00–00:00 UTC) — Iron Revenant Presence
+ * Mordekaiser Timed Event (18:00–00:00 UTC) — Iron Revenant Presence
  * ================================================================ */
 .morde-bg-glimpse {
   --morde-h: clamp(660px, 92vh, 920px);
@@ -92,6 +94,7 @@ body:not(.morde-event-active):not(.viego-active):not(.kindred-gaze-active):not(.
   pointer-events: none;
   opacity: 0;
   transform-origin: 49% 85%;
+  contain: layout style;
   transition: opacity 1.3s ease;
 }
 
@@ -419,8 +422,8 @@ body.viego-active .viego-sanctum-mist {
 }
 
 @keyframes threshPresenceBreathe {
-  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
-  50% { transform: translate3d(0px, -6px, 0) scale(1.018); }
+  0%, 100% { transform: translate3d(0px, 0px, 0); }
+  50% { transform: translate3d(0px, -6px, 0); }
 }
 
 @keyframes mordePresenceHover {
@@ -468,6 +471,7 @@ body.viego-active .viego-sanctum-mist {
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
+  contain: layout style;
   transition: opacity 2.2s ease, visibility 0s linear 2.2s;
 }
 
@@ -496,7 +500,6 @@ body.kindred-gaze-active .kindred-gaze-motion {
   object-fit: cover;
   opacity: 0.92;
   mix-blend-mode: lighten;
-  filter: brightness(1.06) contrast(1.18) saturate(1.14);
   -webkit-mask-image: radial-gradient(ellipse 64% 66% at 52% 46%, #000 0%, #000 34%, rgba(0, 0, 0, 0.5) 56%, transparent 78%);
   mask-image: radial-gradient(ellipse 64% 66% at 52% 46%, #000 0%, #000 34%, rgba(0, 0, 0, 0.5) 56%, transparent 78%);
 }
@@ -512,10 +515,10 @@ body.kindred-gaze-active .kindred-gaze-motion {
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, rgba(186, 230, 253, 0.56) 0%, rgba(56, 189, 248, 0.24) 44%, transparent 74%);
   opacity: 0;
-  will-change: opacity;
 }
 
 body.kindred-gaze-active .kindred-gaze-bloom {
+  will-change: opacity;
   animation: kindredEyesPulse 4.8s ease-in-out infinite;
 }
 
@@ -556,7 +559,7 @@ body.kindred-gaze-active .mist-feed-card {
   background: rgba(7, 15, 28, 0.84);
   border-color: rgba(147, 197, 253, 0.34);
   box-shadow: 0 12px 34px rgba(2, 8, 20, 0.68), inset 0 1px 0 rgba(224, 242, 254, 0.1);
-  transition: background 2.2s ease, border-color 2.2s ease, box-shadow 2.2s ease;
+  transition: background 2.2s ease, border-color 2.2s ease;
 }
 
 body.kindred-gaze-active .reap-cta-btn {
@@ -1048,7 +1051,7 @@ body.fiddle-ambush-active .tilt-meter-card,
 body.fiddle-ambush-active .mist-feed-card {
   border-color: rgba(220, 38, 38, 0.42);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(248, 113, 113, 0.12);
-  transition: border-color 0.6s ease, box-shadow 0.6s ease;
+  transition: border-color 0.6s ease;
 }
 
 .mist-feed-item.is-fiddle {

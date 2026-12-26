@@ -80,22 +80,22 @@
     './audio/senna/senna-voice-every-shot.mp3',
   ];
 
-  var VIEGO_ENCOUNTER_VOICE = './audio/viego/viego-encounter-laugh.ogg';
+  var VIEGO_ENCOUNTER_VOICE = './audio/viego/viego-encounter-laugh.mp3';
   var VIEGO_VOICES = [
-    './audio/viego/viego-voice-brought-ruin.ogg',
-    './audio/viego/viego-voice-carnage.ogg',
-    './audio/viego/viego-voice-consume.ogg',
-    './audio/viego/viego-voice-demand.ogg',
-    './audio/viego/viego-voice-deny.ogg',
-    './audio/viego/viego-voice-desire.ogg',
-    './audio/viego/viego-voice-face-king.ogg',
-    './audio/viego/viego-voice-forward-mist.ogg',
-    './audio/viego/viego-voice-laugh-short.ogg',
-    './audio/viego/viego-voice-not-hero.ogg',
-    './audio/viego/viego-voice-pain.ogg',
-    './audio/viego/viego-voice-ruin-all.ogg',
-    './audio/viego/viego-voice-ruination.ogg',
-    './audio/viego/viego-voice-stop-me.ogg',
+    './audio/viego/viego-voice-brought-ruin.mp3',
+    './audio/viego/viego-voice-carnage.mp3',
+    './audio/viego/viego-voice-consume.mp3',
+    './audio/viego/viego-voice-demand.mp3',
+    './audio/viego/viego-voice-deny.mp3',
+    './audio/viego/viego-voice-desire.mp3',
+    './audio/viego/viego-voice-face-king.mp3',
+    './audio/viego/viego-voice-forward-mist.mp3',
+    './audio/viego/viego-voice-laugh-short.mp3',
+    './audio/viego/viego-voice-not-hero.mp3',
+    './audio/viego/viego-voice-pain.mp3',
+    './audio/viego/viego-voice-ruin-all.mp3',
+    './audio/viego/viego-voice-ruination.mp3',
+    './audio/viego/viego-voice-stop-me.mp3',
   ];
 
   var KINDRED_CHAMPION_VOICES = {
@@ -153,6 +153,28 @@
       { kind: 'tone', type: 'triangle', f0: 1174.66, f1: 880, dur: 0.2, gain: 0.11, at: 0 },
       { kind: 'tone', type: 'sine', f0: 1760, f1: 1318.5, dur: 0.38, gain: 0.07, at: 0.03 },
       { kind: 'tone', type: 'sine', f0: 293.66, f1: 220, dur: 0.55, gain: 0.09, at: 0.05 },
+    ],
+    demonKingPowerFail: [
+      { kind: 'tone', type: 'sawtooth', f0: 55, f1: 38, dur: 0.9, gain: 0.16, at: 0 },
+      { kind: 'tone', type: 'sawtooth', f0: 58.27, f1: 41, dur: 0.85, gain: 0.12, at: 0.04 },
+      { kind: 'noise', at: 0.02, dur: 0.2, f0: 2600, f1: 340, q: 2.2, gain: 0.15 },
+      { kind: 'tone', type: 'sawtooth', f0: 112, f1: 40, dur: 0.34, gain: 0.15, at: 0.38 },
+      { kind: 'noise', at: 0.4, dur: 0.18, f0: 1900, f1: 260, q: 2.4, gain: 0.14 },
+      { kind: 'noise', at: 0.82, dur: 0.26, f0: 3400, f1: 220, q: 1.9, gain: 0.16 },
+      { kind: 'tone', type: 'sine', f0: 77.78, f1: 26, dur: 1.15, gain: 0.28, at: 0.88 },
+      { kind: 'noise', at: 1.32, dur: 0.42, f0: 1100, f1: 140, q: 1.8, gain: 0.17 },
+    ],
+    demonKingLanternFlicker: [
+      { kind: 'tone', type: 'sine', f0: 55, f1: 58.27, dur: 2.9, gain: 0.14, at: 0 },
+      { kind: 'tone', type: 'triangle', f0: 77.78, f1: 73.42, dur: 2.6, gain: 0.075, at: 0.06 },
+      { kind: 'noise', at: 0.14, dur: 0.11, f0: 2800, f1: 780, q: 4.0, gain: 0.12 },
+      { kind: 'tone', type: 'sawtooth', f0: 164, f1: 110, dur: 0.12, gain: 0.075, at: 0.14 },
+      { kind: 'noise', at: 0.52, dur: 0.09, f0: 3200, f1: 920, q: 4.5, gain: 0.1 },
+      { kind: 'noise', at: 1.08, dur: 0.15, f0: 2300, f1: 620, q: 3.4, gain: 0.14 },
+      { kind: 'tone', type: 'sawtooth', f0: 155.56, f1: 98, dur: 0.16, gain: 0.08, at: 1.08 },
+      { kind: 'noise', at: 1.68, dur: 0.11, f0: 2900, f1: 760, q: 4.2, gain: 0.12 },
+      { kind: 'noise', at: 2.18, dur: 0.2, f0: 2500, f1: 520, q: 3.0, gain: 0.15 },
+      { kind: 'tone', type: 'triangle', f0: 196, f1: 138, dur: 0.52, gain: 0.09, at: 2.2 },
     ],
     achievementBronze: [
       { kind: 'tone', type: 'triangle', f0: 329.63, f1: 329.63, dur: 0.48, gain: 0.09, at: 0 },
@@ -317,7 +339,7 @@
     this.ctx = null;
     this.masterGain = null;
     this.muted = false;
-    this.volume = 0.85;
+    this.volume = 0.88;
     this.decodedBuffers = {};
     this.audioElements = {};
     this.preloadPromises = {};
@@ -354,6 +376,7 @@
     this.fiddleMusicFadeLevel = 0;
     this.viegoDeckHour = -1;
     this.viegoDeck = null;
+    this._goldenWarnNodes = [];
   }
 
   SoulAudioEngine.prototype.ensureContext = function () {
@@ -932,16 +955,17 @@
     }
   };
 
-  SoulAudioEngine.prototype.playRecipe = function (recipeKey) {
+  SoulAudioEngine.prototype.playRecipe = function (recipeKey, gainScale) {
     var steps = SFX_RECIPES[recipeKey];
     var ctx = steps ? this.ensureContext() : null;
     if (!ctx) return;
+    var scale = typeof gainScale === 'number' && gainScale > 0 ? gainScale : 1;
     for (var i = 0; i < steps.length; i++) {
       var s = steps[i];
       if (s.kind === 'tone') {
-        this.playTone(ctx, { type: s.type, freqStart: s.f0, freqEnd: s.f1, duration: s.dur, gain: s.gain, startOffset: s.at });
+        this.playTone(ctx, { type: s.type, freqStart: s.f0, freqEnd: s.f1, duration: s.dur, gain: s.gain * scale, startOffset: s.at });
       } else if (s.kind === 'noise') {
-        this.playNoiseSweep({ startOffset: s.at, duration: s.dur, filterStart: s.f0, filterEnd: s.f1, q: s.q, gain: s.gain });
+        this.playNoiseSweep({ startOffset: s.at, duration: s.dur, filterStart: s.f0, filterEnd: s.f1, q: s.q, gain: s.gain * scale });
       } else if (s.kind === 'rattle') {
         this.playChainRattle(s.at, s.count);
       } else if (s.kind === 'chord') {
@@ -952,7 +976,7 @@
             freqStart: freq,
             freqEnd: freq * (s.bend || 1),
             duration: s.dur,
-            gain: s.gains ? s.gains[j] : s.gain,
+            gain: (s.gains ? s.gains[j] : s.gain) * scale,
             startOffset: (s.at || 0) + j * (s.step || 0),
           });
         }
@@ -964,6 +988,8 @@
 
   SoulAudioEngine.prototype.playShieldBlock = function () { this.playRecipe('shieldBlock'); };
   SoulAudioEngine.prototype.playSelfReapBlock = function () { this.playRecipe('selfReapBlock'); };
+  SoulAudioEngine.prototype.playDemonKingPowerFail = function () { this.playRecipe('demonKingPowerFail'); };
+  SoulAudioEngine.prototype.playDemonKingFlicker = function () { this.playRecipe('demonKingLanternFlicker'); };
   SoulAudioEngine.prototype.playKalistaBlock = function () { this.playRecipe('kalistaBlock'); };
   SoulAudioEngine.prototype.playCalmExhale = function () { this.playRecipe('calmExhale'); };
   SoulAudioEngine.prototype.playStandardSkipAudio = function () {
@@ -1341,7 +1367,7 @@
     if (ritualId === 'realm_of_death') {
       this.playRealmOfDeath();
     } else {
-      this.playRecipe(RITUAL_TO_RECIPE[ritualId] || 'lanternCapture');
+      this.playRecipe(RITUAL_TO_RECIPE[ritualId] || 'lanternCapture', 1.03);
     }
 
     if (options.viegoDouble) this.playViegoEchoChime(0.75);
@@ -1364,6 +1390,132 @@
     if (this.muted || this.volume <= 0) return;
     var key = ACHIEVEMENT_TIER_TO_RECIPE[String(tier || 'bronze').toLowerCase()] || 'achievementBronze';
     this.playRecipe(key);
+  };
+
+  SoulAudioEngine.prototype.stopGoldenLanternWarning = function () {
+    var nodes = this._goldenWarnNodes;
+    if (!nodes || !nodes.length) return;
+    this._goldenWarnNodes = [];
+    for (var i = 0; i < nodes.length; i++) {
+      try {
+        nodes[i].stop();
+      } catch (_e) {}
+      try {
+        nodes[i].disconnect();
+      } catch (_e2) {}
+    }
+  };
+
+  SoulAudioEngine.prototype.playGoldenLanternWarning = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    // Never queue timer-triggered audio onto a suspended AudioContext (would dump late on next click)
+    if (!ctx || ctx.state !== 'running') return;
+    this.stopGoldenLanternWarning();
+    var nodes = [];
+    this._goldenWarnNodes = nodes;
+    var t = ctx.currentTime + 0.01;
+    // Low eerie resonant swell + rising metallic sputter across ~3.2s
+    var hum = ctx.createOscillator();
+    var humGain = ctx.createGain();
+    hum.type = 'triangle';
+    hum.frequency.setValueAtTime(110, t);
+    hum.frequency.exponentialRampToValueAtTime(220, t + 3.2);
+    humGain.gain.setValueAtTime(0.0001, t);
+    humGain.gain.exponentialRampToValueAtTime(0.065 * this.volume, t + 0.35);
+    humGain.gain.exponentialRampToValueAtTime(0.095 * this.volume, t + 2.9);
+    humGain.gain.exponentialRampToValueAtTime(0.0001, t + 3.35);
+    hum.connect(humGain);
+    humGain.connect(ctx.destination);
+    hum.start(t);
+    hum.stop(t + 3.4);
+    nodes.push(hum);
+
+    var tickTimes = [0.15, 0.55, 0.9, 1.35, 1.65, 1.95, 2.25, 2.5, 2.72, 2.92, 3.1, 3.22];
+    for (var i = 0; i < tickTimes.length; i++) {
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+      var baseFreq = 320 + i * 38;
+      osc.frequency.setValueAtTime(baseFreq, t + tickTimes[i]);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, t + tickTimes[i] + 0.14);
+      g.gain.setValueAtTime(0.0001, t + tickTimes[i]);
+      g.gain.exponentialRampToValueAtTime((0.032 + i * 0.003) * this.volume, t + tickTimes[i] + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + tickTimes[i] + 0.18);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t + tickTimes[i]);
+      osc.stop(t + tickTimes[i] + 0.2);
+      nodes.push(osc);
+    }
+  };
+
+  SoulAudioEngine.prototype.playGoldenLanternShatter = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.stopGoldenLanternWarning();
+    var ctx = this.ensureContext();
+    // Never queue timer-triggered shatter audio onto a suspended AudioContext
+    if (!ctx || ctx.state !== 'running') return;
+    var t = ctx.currentTime + 0.01;
+    // Crisp glass crack noise burst
+    var len = Math.floor(ctx.sampleRate * 0.35);
+    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var n = 0; n < len; n++) {
+      data[n] = (Math.random() * 2 - 1) * Math.pow(1 - n / len, 2.2);
+    }
+    var noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    var filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2400, t);
+    filter.frequency.exponentialRampToValueAtTime(620, t + 0.32);
+    filter.Q.value = 1.4;
+    var ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.18 * this.volume, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+    noise.connect(filter);
+    filter.connect(ng);
+    ng.connect(ctx.destination);
+    noise.start(t);
+
+    // Shimmering golden release bell
+    var chord = [293.66, 440, 587.33, 880, 1174.66];
+    for (var i = 0; i < chord.length; i++) {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = i === 0 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(chord[i], t + i * 0.03);
+      g.gain.setValueAtTime(0.0001, t + i * 0.03);
+      g.gain.exponentialRampToValueAtTime(0.075 * this.volume, t + i * 0.03 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.03 + 0.95);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t + i * 0.03);
+      o.stop(t + i * 0.03 + 1.0);
+    }
+  };
+
+  SoulAudioEngine.prototype.playGoldenSoulClaim = function () {
+    if (this.muted || this.volume <= 0) return;
+    this.stopGoldenLanternWarning();
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    var t = ctx.currentTime + 0.01;
+    var notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    for (var i = 0; i < notes.length; i++) {
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(notes[i], t + i * 0.055);
+      g.gain.setValueAtTime(0.0001, t + i * 0.055);
+      g.gain.exponentialRampToValueAtTime(0.095 * this.volume, t + i * 0.055 + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.055 + 0.65);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t + i * 0.055);
+      osc.stop(t + i * 0.055 + 0.7);
+    }
   };
 
   SoulAudioEngine.prototype.pickFiddleVoice = function (excludeSrc) {
@@ -1629,6 +1781,96 @@
     if (!ctx) return;
     this.playTone(ctx, { type: 'triangle', freqStart: 783.99, freqEnd: 523.25, duration: 0.18, gain: 0.13, startOffset: 0, untracked: true });
     this.playTone(ctx, { type: 'sine', freqStart: 587.33, freqEnd: 440, duration: 0.22, gain: 0.11, startOffset: 0.08, untracked: true });
+  };
+
+  SoulAudioEngine.prototype.playMuramanaTransform = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(function () {});
+      }
+    } catch (_err) {}
+    // Crystalline ascending azure-to-gold forge arpeggio + airy shimmer sweep
+    this.playNoiseSweep({ startOffset: 0, duration: 0.45, freqStart: 900, freqEnd: 3400, q: 2.2, gain: 0.05 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 523.25, freqEnd: 523.25, duration: 0.22, gain: 0.13, startOffset: 0, untracked: true });
+    this.playTone(ctx, { type: 'triangle', freqStart: 659.25, freqEnd: 659.25, duration: 0.24, gain: 0.13, startOffset: 0.08, untracked: true });
+    this.playTone(ctx, { type: 'triangle', freqStart: 783.99, freqEnd: 783.99, duration: 0.28, gain: 0.14, startOffset: 0.16, untracked: true });
+    this.playTone(ctx, { type: 'sine', freqStart: 1046.5, freqEnd: 1046.5, duration: 0.56, gain: 0.18, startOffset: 0.24, untracked: true });
+    this.playTone(ctx, { type: 'sine', freqStart: 1567.98, freqEnd: 2093, duration: 0.52, gain: 0.11, startOffset: 0.28, untracked: true });
+  };
+
+  SoulAudioEngine.prototype.playChangelogPop = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(function () {});
+      }
+    } catch (_err) {}
+    // Tactile glassy Shadow Isles pop transient + soft ghostly lantern shimmer
+    this.playTone(ctx, { type: 'sine', freqStart: 280, freqEnd: 720, duration: 0.055, gain: 0.16, startOffset: 0, untracked: true });
+    this.playTone(ctx, { type: 'triangle', freqStart: 540, freqEnd: 980, duration: 0.045, gain: 0.075, startOffset: 0.004, untracked: true });
+    this.playNoiseSweep({ startOffset: 0.008, duration: 0.16, freqStart: 1400, freqEnd: 2600, q: 2.8, gain: 0.035 });
+    this.playTone(ctx, { type: 'sine', freqStart: 1174.66, freqEnd: 1318.51, duration: 0.22, gain: 0.05, startOffset: 0.025, untracked: true });
+  };
+
+  SoulAudioEngine.prototype.playContractComplete = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(function () {});
+      }
+    } catch (_err) {}
+    // Punchier, louder Shadow Isles pop + crisp completion harmonic
+    this.playTone(ctx, { type: 'sine', freqStart: 300, freqEnd: 820, duration: 0.065, gain: 0.24, startOffset: 0, untracked: true });
+    this.playTone(ctx, { type: 'triangle', freqStart: 580, freqEnd: 1120, duration: 0.055, gain: 0.12, startOffset: 0.004, untracked: true });
+    this.playNoiseSweep({ startOffset: 0.008, duration: 0.18, freqStart: 1500, freqEnd: 3000, q: 2.6, gain: 0.055 });
+    this.playTone(ctx, { type: 'sine', freqStart: 1174.66, freqEnd: 1567.98, duration: 0.26, gain: 0.10, startOffset: 0.024, untracked: true });
+  };
+
+  SoulAudioEngine.prototype.playFiddlesticksSelfCurse = function () {
+    if (this.muted || this.volume <= 0) return;
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(function () {});
+      }
+    } catch (_e) {}
+    this.playTone(ctx, { type: 'sawtooth', freqStart: 58, freqEnd: 41, duration: 1.9, gain: 0.14, startOffset: 0 });
+    this.playTone(ctx, { type: 'triangle', freqStart: 92, freqEnd: 64, duration: 1.7, gain: 0.11, startOffset: 0.05 });
+    this.playNoiseSweep({ startOffset: 0.08, duration: 1.35, freqStart: 420, freqEnd: 1650, q: 2.2, gain: 0.1 });
+    this.playCrowCaw({ startOffset: 0.18, pitch: 420, duration: 0.42, gain: 0.16 });
+  };
+
+  SoulAudioEngine.prototype.playFiddlesticksDemonicLaugh = function () {
+    if (this.muted || this.volume <= 0) return;
+    var src = this.pickFiddleVoice(null);
+    if (src) this.playVoiceClip(src, 0.92, null, null, 'fiddlesticks');
+    var ctx = this.ensureContext();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(function () {});
+      }
+    } catch (_e) {}
+    // Chaotic descending raspy demonic cackle bursts
+    var laughOffsets = [0.08, 0.34, 0.58, 0.84, 1.12, 1.44, 1.82];
+    var laughPitches = [390, 355, 328, 292, 260, 224, 180];
+    for (var i = 0; i < laughOffsets.length; i++) {
+      var off = laughOffsets[i];
+      var p = laughPitches[i];
+      this.playTone(ctx, { type: 'sawtooth', freqStart: p * 1.15, freqEnd: p * 0.62, duration: 0.21, gain: 0.11 + i * 0.008, startOffset: off });
+      this.playCrowCaw({ startOffset: off + 0.02, pitch: p * 1.42, duration: 0.18, gain: 0.095 });
+    }
+    // Signal-tear static crash right before blackout
+    this.playNoiseSweep({ startOffset: 2.6, duration: 0.58, freqStart: 3200, freqEnd: 180, q: 0.9, gain: 0.24 });
+    this.playTone(ctx, { type: 'square', freqStart: 120, freqEnd: 38, duration: 0.62, gain: 0.16, startOffset: 2.62 });
   };
 
   ns.audio = new SoulAudioEngine();

@@ -1,19 +1,24 @@
 /**
  * Cloudflare Pages Function: /api/shop
- * 9-Item League-Style Shop powered by Mist Essence.
+ * 20-Item League-Style Shop + Dedicated Relic Slot + Permanent Upgrades tab.
  * Stores all state inside the existing user record (`user:<usernameKey>`)
- * with zero extra KV keys per item. Enforces strict 3-slot equipped cap
- * server-side (Slots 4-6 are reserved as "COMING SOON").
+ * with zero extra KV keys per item or upgrade. Enforces 3 active slots
+ * (4th unlocked at 50 lifetime account reaps; Slots 5–6 reserved as Coming Soon).
  */
 
 import {
   SHOP_ITEMS,
   SHOP_ITEM_MAP,
-  SHOP_MAX_EQUIPPED,
+  SHOP_UPGRADES,
+  SHOP_UPGRADE_MAP,
   SHOP_COMING_SOON_SLOTS,
   SENNA_SECRET_ID,
   SENNA_UNLOCK_COST,
   HOUR_MS,
+  SUNFIRE_INTERVAL_MS,
+  SUNFIRE_MIN_SERVER_GAP_MS,
+  SUNFIRE_MAX_CLAIMS_PER_HOUR,
+  ZHONYA_MAX_CHARGES,
   jsonResponse,
   kvUnavailableResponse,
   parseJsonBody,
@@ -21,7 +26,11 @@ import {
   enforceSameOrigin,
   acquireActorLock,
   getHarvestDayKey,
+  ensureDailyContract,
   normalizeShopState,
+  normalizeUserStats,
+  getShopMaxEquipped,
+  resolveHexplateState,
   isSennaUnlocked,
   hasEquippedItem,
   getShopHourlyBonus,
@@ -35,23 +44,31 @@ import {
 import { getAuthenticatedUserRecord } from './auth.js';
 
 const HOURLY_REAP_LIMIT = 14;
-const THORNMAIL_CHAMPION_ESSENCE = 5;
+const THORNMAIL_CHAMPION_ESSENCE = 8;
 
 function buildShopPayload(shop, userRecord) {
   const unlockedSenna = isSennaUnlocked(userRecord) || isSennaUnlocked(shop);
-  const normalizedShop = normalizeShopState({ ...(shop || {}), unlockedSenna });
+  const normalizedShop = normalizeShopState(
+    { ...(shop || {}), unlockedSenna },
+    userRecord && userRecord.upgrades
+  );
+  const stats = normalizeUserStats(userRecord && userRecord.stats);
   const bonuses = computeAchievementBonuses(
     userRecord && userRecord.achievements,
-    userRecord && userRecord.stats,
+    stats,
     { unlockedSenna }
   );
+  const maxEquipped = getShopMaxEquipped(stats);
   const shopHourlyBonus = getShopHourlyBonus(normalizedShop);
   return {
     ok: true,
     shop: normalizedShop,
+    upgrades: normalizedShop.upgrades,
+    dailyContract: userRecord && userRecord.dailyContract ? userRecord.dailyContract : null,
     unlockedSenna,
-    maxEquipped: SHOP_MAX_EQUIPPED,
+    maxEquipped,
     comingSoonSlots: SHOP_COMING_SOON_SLOTS,
+    lifetimeSouls: stats.lifetimeSouls,
     shopHourlyBonus,
     hourlyLimit: HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus + shopHourlyBonus,
     scope: 'global',
@@ -68,9 +85,10 @@ export async function onRequestGet({ request, env }) {
       {
         error: 'unauthorized',
         message: 'Sign in with Discord to sync your Sanctum Shop.',
-        maxEquipped: SHOP_MAX_EQUIPPED,
+        maxEquipped: 3,
         comingSoonSlots: SHOP_COMING_SOON_SLOTS,
         items: SHOP_ITEMS,
+        upgradesCatalog: SHOP_UPGRADES,
         scope: 'local',
       },
       401
@@ -78,15 +96,58 @@ export async function onRequestGet({ request, env }) {
   }
 
   let activeUser = user;
+  let dirty = false;
   const sync = syncRetroactiveEssenceRewards(activeUser);
   if (sync.changed) {
     activeUser = sync.user;
+    dirty = true;
+  }
+
+  const now = Date.now();
+  let shop = normalizeShopState(activeUser.shop, activeUser.upgrades);
+  if (hasEquippedItem(shop, 'experimental_hexplate')) {
+    const alt = resolveHexplateState(shop.itemState, now);
+    if (alt.changed) {
+      shop = normalizeShopState({ ...shop, itemState: alt.itemState }, shop.upgrades);
+      activeUser = { ...activeUser, shop, upgrades: shop.upgrades };
+      dirty = true;
+    }
+  }
+  if (
+    hasEquippedItem(shop, 'zhonyas_hourglass') &&
+    shop.itemState.zhonyaRechargeAt > 0 &&
+    now >= shop.itemState.zhonyaRechargeAt
+  ) {
+    shop = normalizeShopState(
+      {
+        ...shop,
+        itemState: {
+          ...shop.itemState,
+          zhonyaCharges: ZHONYA_MAX_CHARGES,
+          zhonyaRechargeAt: 0,
+          zhonyaConsecutiveDays: 0,
+        },
+      },
+      shop.upgrades
+    );
+    activeUser = { ...activeUser, shop, upgrades: shop.upgrades };
+    dirty = true;
+  }
+
+  const contractRes = ensureDailyContract(activeUser.dailyContract, now);
+  if (contractRes.changed) {
+    activeUser = { ...activeUser, dailyContract: contractRes.contract };
+    dirty = true;
+  }
+
+  if (dirty) {
     await kv.put(`user:${activeUser.usernameKey}`, JSON.stringify(activeUser));
   }
-  const shop = normalizeShopState(activeUser.shop);
+
   return jsonResponse({
     ...buildShopPayload(shop, activeUser),
     items: SHOP_ITEMS,
+    upgradesCatalog: SHOP_UPGRADES,
   });
 }
 
@@ -120,7 +181,9 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  const shop = normalizeShopState(user.shop);
+  const now = Date.now();
+  const shop = normalizeShopState(user.shop, user.upgrades);
+  const maxEquipped = getShopMaxEquipped(user);
 
   if (action === 'buy') {
     const item = SHOP_ITEM_MAP.get(itemId);
@@ -142,58 +205,124 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    if (body.slotIndex !== undefined && body.slotIndex !== null && body.slotIndex !== '') {
-      const parsedSlot = parseInt(body.slotIndex, 10);
-      if (!Number.isFinite(parsedSlot) || parsedSlot < 0) {
-        return jsonResponse({ error: 'invalid_slot', message: 'Invalid loadout slot.' }, 400);
+    const nextItemState = { ...shop.itemState };
+    const nextEquipped = [...shop.equippedItems];
+    let autoEquipped = false;
+
+    if (item.isRelic) {
+      // Dedicated Relic slot (Zhonya's Hourglass) — does NOT consume an active farming slot
+      if (itemId === 'zhonyas_hourglass') {
+        if (nextItemState.zhonyaRechargeAt > 0 && now >= nextItemState.zhonyaRechargeAt) {
+          nextItemState.zhonyaCharges = ZHONYA_MAX_CHARGES;
+          nextItemState.zhonyaRechargeAt = 0;
+          nextItemState.zhonyaConsecutiveDays = 0;
+        } else if (nextItemState.zhonyaCharges === 0 && nextItemState.zhonyaRechargeAt === 0) {
+          nextItemState.zhonyaCharges = ZHONYA_MAX_CHARGES;
+        }
       }
-      if (parsedSlot >= SHOP_MAX_EQUIPPED) {
+    } else {
+      if (body.slotIndex !== undefined && body.slotIndex !== null && body.slotIndex !== '') {
+        const parsedSlot = parseInt(body.slotIndex, 10);
+        if (!Number.isFinite(parsedSlot) || parsedSlot < 0) {
+          return jsonResponse({ error: 'invalid_slot', message: 'Invalid loadout slot.' }, 400);
+        }
+        if (parsedSlot >= maxEquipped) {
+          return jsonResponse(
+            {
+              error: 'slot_locked',
+              message:
+                parsedSlot === 3
+                  ? 'Slot 4 unlocks after 50 lifetime account reaps.'
+                  : 'Slots 5\u20136 are locked \u2014 future Sanctum expansion coming soon.',
+              maxEquipped,
+            },
+            400
+          );
+        }
+      }
+
+      if (shop.equippedItems.length >= maxEquipped) {
         return jsonResponse(
           {
-            error: 'slot_locked',
-            message: 'Slots 4–6 are locked — future Sanctum expansion coming soon.',
-            maxEquipped: SHOP_MAX_EQUIPPED,
+            error: 'slots_full',
+            message:
+              maxEquipped < 4
+                ? 'All 3 active slots are full. Sell an item or reach 50 account reaps to unlock Slot 4.'
+                : 'All 4 active slots are full. Sell an item first to make room.',
+            maxEquipped,
           },
           400
         );
       }
+
+      nextEquipped.push(itemId);
+      autoEquipped = true;
+      const curBucket = Math.floor(now / HOUR_MS);
+      if (itemId === 'deaths_dance') {
+        if (nextItemState.deathsDanceHourBucket !== curBucket) {
+          nextItemState.deathsDanceHourBucket = curBucket;
+          nextItemState.deathsDanceStacks = 0;
+        }
+      } else if (itemId === 'sunfire_cape') {
+        if (nextItemState.sunfireHourBucket !== curBucket) {
+          nextItemState.sunfireHourBucket = curBucket;
+          nextItemState.sunfireClaimsThisHour = 0;
+          nextItemState.sunfireAccumMs = 0;
+        }
+        nextItemState.sunfireLastClaimAt = now;
+      } else if (itemId === 'experimental_hexplate') {
+        const alt = resolveHexplateState(nextItemState, now);
+        nextItemState.hexplateHour = alt.hourBucket;
+        nextItemState.hexplateMode = alt.mode;
+        nextItemState.hexplateChargesUsed = alt.chargesUsed;
+      }
+      // Note: cullClaimed / cullCount are intentionally NOT reset on buy.
     }
 
-    if (shop.equippedItems.length >= SHOP_MAX_EQUIPPED) {
-      return jsonResponse(
-        {
-          error: 'slots_full',
-          message: 'All 3 active slots are full. Sell an item first to make room.',
-          maxEquipped: SHOP_MAX_EQUIPPED,
-        },
-        400
-      );
-    }
-
-    const nextEquipped = [...shop.equippedItems, itemId];
-    const nextItemState = { ...shop.itemState };
-    if (itemId === 'deaths_dance') {
-      const curBucket = Math.floor(Date.now() / HOUR_MS);
-      if (nextItemState.deathsDanceHourBucket !== curBucket) {
-        nextItemState.deathsDanceHourBucket = curBucket;
-        nextItemState.deathsDanceStacks = 0;
+    let nextAchievements = normalizeAchievements(user.achievements);
+    let rewardedSet = new Set(normalizeRewardedAchievements(user.rewardedAchievements));
+    const unlockedAchievements = [];
+    let achEssence = 0;
+    if (
+      !item.isRelic &&
+      nextEquipped.length >= 3 &&
+      !nextAchievements[ACHIEVEMENT_IDS.THRICE_ARSENAL]
+    ) {
+      nextAchievements = { ...nextAchievements, [ACHIEVEMENT_IDS.THRICE_ARSENAL]: now };
+      unlockedAchievements.push(ACHIEVEMENT_IDS.THRICE_ARSENAL);
+      if (!rewardedSet.has(ACHIEVEMENT_IDS.THRICE_ARSENAL)) {
+        rewardedSet.add(ACHIEVEMENT_IDS.THRICE_ARSENAL);
+        achEssence = getAchievementEssenceReward(ACHIEVEMENT_IDS.THRICE_ARSENAL);
       }
     }
 
-    const nextShop = normalizeShopState({
-      ...shop,
-      essence: shop.essence - item.cost,
-      ownedItems: [...shop.ownedItems, itemId],
-      equippedItems: nextEquipped,
-      itemState: nextItemState,
-    });
-    const updatedUser = { ...user, shop: nextShop };
+    const nextShop = normalizeShopState(
+      {
+        ...shop,
+        essence: shop.essence - item.cost + achEssence,
+        ownedItems: [...shop.ownedItems, itemId],
+        equippedItems: nextEquipped,
+        itemState: nextItemState,
+      },
+      shop.upgrades
+    );
+    const updatedUser = unlockedAchievements.length
+      ? {
+          ...user,
+          achievements: nextAchievements,
+          rewardedAchievements: Array.from(rewardedSet),
+          shop: nextShop,
+          upgrades: nextShop.upgrades,
+        }
+      : { ...user, shop: nextShop, upgrades: nextShop.upgrades };
     await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
     return jsonResponse({
       ...buildShopPayload(nextShop, updatedUser),
       action: 'buy',
       itemId,
-      autoEquipped: true,
+      autoEquipped,
+      isRelic: Boolean(item.isRelic),
+      unlockedAchievements,
     });
   }
 
@@ -207,6 +336,7 @@ export async function onRequestPost({ request, env }) {
     }
     const refund = Math.floor(item.cost * 0.5);
     const nextItemState = { ...shop.itemState };
+    let nextStats = null;
     if (itemId === 'deaths_dance') {
       nextItemState.deathsDanceStacks = 0;
       nextItemState.deathsDanceHourBucket = 0;
@@ -214,15 +344,51 @@ export async function onRequestPost({ request, env }) {
       nextItemState.essenceReaverCount = 0;
     } else if (itemId === 'seraphs_embrace') {
       nextItemState.seraphsCount = 0;
+    } else if (itemId === 'trinity_force') {
+      nextItemState.trinityHistory = [];
+    } else if (itemId === 'hubris') {
+      nextItemState.hubrisStacks = 0;
+    } else if (itemId === 'frozen_heart') {
+      nextItemState.frozenHeartRareBuff = false;
+      const curStats = normalizeUserStats(user.stats);
+      if (curStats.wispCount >= 3) {
+        nextStats = { ...curStats, wispCount: 2 };
+      }
+    } else if (itemId === 'sunfire_cape') {
+      const curBucket = Math.floor(now / HOUR_MS);
+      if (nextItemState.sunfireHourBucket === curBucket && nextItemState.sunfireLastClaimAt > 0) {
+        const serverMaxMs = Math.min(
+          SUNFIRE_INTERVAL_MS,
+          (nextItemState.sunfireAccumMs || 0) + Math.max(0, now - nextItemState.sunfireLastClaimAt)
+        );
+        const rawSec = Number(body.sunfireElapsedSec);
+        if (body.sunfireElapsedSec !== undefined && Number.isFinite(rawSec) && rawSec >= 0) {
+          nextItemState.sunfireAccumMs = Math.min(serverMaxMs, Math.floor(rawSec * 1000));
+        } else {
+          nextItemState.sunfireAccumMs = serverMaxMs;
+        }
+        nextItemState.sunfireLastClaimAt = 0;
+      } else if (nextItemState.sunfireHourBucket !== curBucket) {
+        nextItemState.sunfireAccumMs = 0;
+        nextItemState.sunfireLastClaimAt = 0;
+      }
     }
-    const nextShop = normalizeShopState({
-      ...shop,
-      essence: shop.essence + refund,
-      ownedItems: shop.ownedItems.filter((id) => id !== itemId),
-      equippedItems: shop.equippedItems.filter((id) => id !== itemId),
-      itemState: nextItemState,
-    });
-    const updatedUser = { ...user, shop: nextShop };
+    // Intentionally preserve: cullClaimed/cullCount, sunfire hourly claims/bucket,
+    // hexplate locked hour/mode/charges, sunderedSkyLastHour, zhonya charges/recharge,
+    // muramanaStacks & muramanaParity.
+    const nextShop = normalizeShopState(
+      {
+        ...shop,
+        essence: shop.essence + refund,
+        ownedItems: shop.ownedItems.filter((id) => id !== itemId),
+        equippedItems: shop.equippedItems.filter((id) => id !== itemId),
+        itemState: nextItemState,
+      },
+      shop.upgrades
+    );
+    const updatedUser = nextStats
+      ? { ...user, stats: nextStats, shop: nextShop, upgrades: nextShop.upgrades }
+      : { ...user, shop: nextShop, upgrades: nextShop.upgrades };
     await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
     return jsonResponse({
       ...buildShopPayload(nextShop, updatedUser),
@@ -232,8 +398,139 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
+  if (action === 'sunfire_claim') {
+    if (!hasEquippedItem(shop, 'sunfire_cape')) {
+      return jsonResponse(
+        { error: 'not_equipped', message: 'Equip Sunfire Aegis to claim passive Mist Essence.' },
+        400
+      );
+    }
+    const curBucket = Math.floor(now / HOUR_MS);
+    const sameHour = shop.itemState.sunfireHourBucket === curBucket;
+    const claimsThisHour = sameHour ? shop.itemState.sunfireClaimsThisHour : 0;
+    if (claimsThisHour >= SUNFIRE_MAX_CLAIMS_PER_HOUR) {
+      return jsonResponse(
+        {
+          error: 'sunfire_hourly_cap',
+          message: 'Sunfire Aegis hourly cap reached (10/10).',
+          claimsThisHour: SUNFIRE_MAX_CLAIMS_PER_HOUR,
+        },
+        429
+      );
+    }
+    const accumMs = sameHour ? (shop.itemState.sunfireAccumMs || 0) : 0;
+    const sinceResumeMs = shop.itemState.sunfireLastClaimAt > 0 ? Math.max(0, now - shop.itemState.sunfireLastClaimAt) : 0;
+    const effectiveElapsedMs = accumMs + sinceResumeMs;
+    if (shop.itemState.sunfireLastClaimAt > 0 && effectiveElapsedMs < SUNFIRE_MIN_SERVER_GAP_MS) {
+      return jsonResponse(
+        {
+          error: 'sunfire_too_early',
+          message: 'Sunfire Aegis is still charging.',
+          retryAfterMs: Math.max(1000, SUNFIRE_MIN_SERVER_GAP_MS - effectiveElapsedMs),
+        },
+        429
+      );
+    }
+    const nextItemState = {
+      ...shop.itemState,
+      sunfireHourBucket: curBucket,
+      sunfireClaimsThisHour: claimsThisHour + 1,
+      sunfireLastClaimAt: now,
+      sunfireAccumMs: 0,
+    };
+    const nextShop = normalizeShopState(
+      {
+        ...shop,
+        essence: shop.essence + 1,
+        itemState: nextItemState,
+      },
+      shop.upgrades
+    );
+    const updatedUser = { ...user, shop: nextShop, upgrades: nextShop.upgrades };
+    await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
+    return jsonResponse({
+      ...buildShopPayload(nextShop, updatedUser),
+      action: 'sunfire_claim',
+      essenceGained: 1,
+      claimsThisHour: nextItemState.sunfireClaimsThisHour,
+    });
+  }
+
+  if (action === 'upgrade') {
+    const upgradeId = String(body.upgradeId || '').trim();
+    const upgrade = SHOP_UPGRADE_MAP.get(upgradeId);
+    if (!upgrade) {
+      return jsonResponse({ error: 'invalid_upgrade', message: 'Unknown permanent upgrade.' }, 400);
+    }
+    const curTier = Math.max(0, Math.floor(Number(shop.upgrades[upgradeId]) || 0));
+    if (curTier >= upgrade.tiers.length) {
+      return jsonResponse(
+        { error: 'upgrade_maxed', message: `${upgrade.name} is already maxed out.` },
+        409
+      );
+    }
+    const cost = upgrade.tiers[curTier];
+    if (shop.essence < cost) {
+      return jsonResponse(
+        {
+          error: 'insufficient_essence',
+          message: `Need ${cost} Mist Essence (you have ${shop.essence}).`,
+          essence: shop.essence,
+          cost,
+        },
+        400
+      );
+    }
+    const nextUpgrades = {
+      ...shop.upgrades,
+      [upgradeId]: curTier + 1,
+    };
+    if (upgradeId === 'sanctum_cosmetics' && Array.isArray(upgrade.borderIds)) {
+      nextUpgrades.activeCosmeticBorder = upgrade.borderIds[curTier] || nextUpgrades.activeCosmeticBorder;
+    }
+    const nextShop = normalizeShopState(
+      {
+        ...shop,
+        essence: shop.essence - cost,
+        upgrades: nextUpgrades,
+      },
+      nextUpgrades
+    );
+    const updatedUser = { ...user, shop: nextShop, upgrades: nextShop.upgrades };
+    await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
+    return jsonResponse({
+      ...buildShopPayload(nextShop, updatedUser),
+      action: 'upgrade',
+      upgradeId,
+      tier: curTier + 1,
+      cost,
+    });
+  }
+
+  if (action === 'select_cosmetic') {
+    const borderId = String(body.borderId || 'none').trim();
+    const cosmeticTier = shop.upgrades.sanctum_cosmetics || 0;
+    const borderIds = ['obsidian_mist', 'shadow_sovereign', 'crimson_ward'];
+    const unlocked = new Set(['none', ...borderIds.slice(0, cosmeticTier)]);
+    if (!unlocked.has(borderId)) {
+      return jsonResponse(
+        { error: 'cosmetic_locked', message: 'Unlock that cosmetic border in Upgrades first.' },
+        403
+      );
+    }
+    const nextUpgrades = { ...shop.upgrades, activeCosmeticBorder: borderId };
+    const nextShop = normalizeShopState({ ...shop, upgrades: nextUpgrades }, nextUpgrades);
+    const updatedUser = { ...user, shop: nextShop, upgrades: nextShop.upgrades };
+    await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
+    return jsonResponse({
+      ...buildShopPayload(nextShop, updatedUser),
+      action: 'select_cosmetic',
+      borderId,
+    });
+  }
+
   if (action === 'fiddle_encounter') {
-    const todayKey = getHarvestDayKey(Date.now());
+    const todayKey = getHarvestDayKey(now);
     if (!hasEquippedItem(shop, 'thornmail')) {
       return jsonResponse({
         ...buildShopPayload(shop, user),
@@ -249,15 +546,18 @@ export async function onRequestPost({ request, env }) {
         alreadyClaimed: true,
       });
     }
-    const nextShop = normalizeShopState({
-      ...shop,
-      essence: shop.essence + THORNMAIL_CHAMPION_ESSENCE,
-      itemState: {
-        ...shop.itemState,
-        lastFiddleThornmailDay: todayKey,
+    const nextShop = normalizeShopState(
+      {
+        ...shop,
+        essence: shop.essence + THORNMAIL_CHAMPION_ESSENCE,
+        itemState: {
+          ...shop.itemState,
+          lastFiddleThornmailDay: todayKey,
+        },
       },
-    });
-    const updatedUser = { ...user, shop: nextShop };
+      shop.upgrades
+    );
+    const updatedUser = { ...user, shop: nextShop, upgrades: nextShop.upgrades };
     await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
     return jsonResponse({
       ...buildShopPayload(nextShop, updatedUser),
@@ -288,18 +588,21 @@ export async function onRequestPost({ request, env }) {
         400
       );
     }
-    const nextShop = normalizeShopState({
-      ...shop,
-      essence: shop.essence - SENNA_UNLOCK_COST,
-      unlockedSenna: true,
-    });
+    const nextShop = normalizeShopState(
+      {
+        ...shop,
+        essence: shop.essence - SENNA_UNLOCK_COST,
+        unlockedSenna: true,
+      },
+      shop.upgrades
+    );
     const prevAchievements = normalizeAchievements(user.achievements);
     const newlyUnlocked = [];
     const nextAchievements = { ...prevAchievements };
     const rewardedSet = new Set(normalizeRewardedAchievements(user.rewardedAchievements));
     let achEssence = 0;
     if (!nextAchievements[ACHIEVEMENT_IDS.SENTINEL_REDEEMER]) {
-      nextAchievements[ACHIEVEMENT_IDS.SENTINEL_REDEEMER] = Date.now();
+      nextAchievements[ACHIEVEMENT_IDS.SENTINEL_REDEEMER] = now;
       newlyUnlocked.push(ACHIEVEMENT_IDS.SENTINEL_REDEEMER);
       if (!rewardedSet.has(ACHIEVEMENT_IDS.SENTINEL_REDEEMER)) {
         rewardedSet.add(ACHIEVEMENT_IDS.SENTINEL_REDEEMER);
@@ -307,12 +610,13 @@ export async function onRequestPost({ request, env }) {
       }
     }
     const finalShop = achEssence > 0
-      ? normalizeShopState({ ...nextShop, essence: nextShop.essence + achEssence })
+      ? normalizeShopState({ ...nextShop, essence: nextShop.essence + achEssence }, nextShop.upgrades)
       : nextShop;
     const updatedUser = {
       ...user,
       unlockedSenna: true,
       shop: finalShop,
+      upgrades: finalShop.upgrades,
       achievements: nextAchievements,
       rewardedAchievements: Array.from(rewardedSet),
     };
@@ -324,6 +628,41 @@ export async function onRequestPost({ request, env }) {
       unlockedSenna: true,
       unlockedAchievements: newlyUnlocked,
       achievementEssenceGained: achEssence,
+    });
+  }
+
+  if (action === 'claim_contract') {
+    const ensured = ensureDailyContract(user.dailyContract, now);
+    const contract = ensured.contract;
+    if (!contract.completed) {
+      return jsonResponse(
+        { error: 'contract_not_completed', message: 'Complete your Daily Contract before claiming.' },
+        400
+      );
+    }
+    if (contract.claimed) {
+      return jsonResponse(
+        { error: 'contract_already_claimed', message: 'Daily Contract reward already claimed today.' },
+        400
+      );
+    }
+    const reward = Math.max(5, Math.min(10, Math.floor(Number(contract.reward) || 5)));
+    const nextContract = { ...contract, claimed: true };
+    const nextShop = normalizeShopState(
+      { ...shop, essence: shop.essence + reward },
+      shop.upgrades
+    );
+    const updatedUser = {
+      ...user,
+      dailyContract: nextContract,
+      shop: nextShop,
+      upgrades: nextShop.upgrades,
+    };
+    await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
+    return jsonResponse({
+      ...buildShopPayload(nextShop, updatedUser),
+      action: 'claim_contract',
+      reward,
     });
   }
 

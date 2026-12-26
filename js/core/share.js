@@ -153,6 +153,54 @@
     return Promise.resolve(legacyCopy(text));
   }
 
+  function isCoarsePointer() {
+    try {
+      return Boolean(
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches
+      );
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function shareOrCopyLink(opts) {
+    var d = opts || {};
+    var url = String(d.url || '');
+    if (!url) return Promise.resolve({ ok: false, method: 'copy' });
+
+    if (
+      isCoarsePointer() &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    ) {
+      return navigator
+        .share({
+          title: d.title ? String(d.title) : 'Soul Harvester',
+          text: d.text ? String(d.text) : '',
+          url: url,
+        })
+        .then(
+          function () {
+            return { ok: true, method: 'share' };
+          },
+          function (err) {
+            if (err && err.name === 'AbortError') {
+              return { ok: false, cancelled: true };
+            }
+            return copyText(url).then(function (ok) {
+              return { ok: ok, method: 'copy' };
+            });
+          }
+        );
+    }
+
+    return copyText(url).then(function (ok) {
+      return { ok: ok, method: 'copy' };
+    });
+  }
+
   function guessRegionFromTag(tag) {
     var raw = String(tag || '').trim().toLowerCase();
     if (!raw) return null;
@@ -189,6 +237,7 @@
   ns.opggButtonHtml = opggButtonHtml;
   ns.buildHarvestReceipt = buildHarvestReceipt;
   ns.copyText = copyText;
+  ns.shareOrCopyLink = shareOrCopyLink;
   ns.guessRegionFromTag = guessRegionFromTag;
   ns.buildReapLink = buildReapLink;
   ns.buildProfileCheckLink = buildProfileCheckLink;

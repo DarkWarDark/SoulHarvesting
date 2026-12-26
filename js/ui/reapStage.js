@@ -993,6 +993,7 @@
       tilt: (data && data.tilt) || (ns.getTiltMeta ? ns.getTiltMeta(5) : { level: 5, label: 'Tilted', tier: 'mid' }),
       region: regionId,
       reaperRiotId: (data && data.reaperRiotId) || null,
+      cosmeticBorder: (data && data.cosmeticBorder) || 'none',
       bonusSouls: 0,
       timestamp: (data && data.timestamp) || Date.now(),
       receiptText:
@@ -1143,6 +1144,7 @@
           calmQuote: data.quip,
           tilt: data.tilt || (ns.getTiltMeta ? ns.getTiltMeta(data.tiltLevel || 5) : { level: 5, label: 'Tilted', tier: 'mid' }),
           region: rec.region || null,
+          cosmeticBorder: (data && data.cosmeticBorder) || 'none',
           timestamp: rec.protectedAt || Date.now(),
           receiptText: 'Kalista intervened with Fate\u2019s Call and saved ' + rec.riotId + kalTag + ' (12h Oathsworn Ward) \u2014 ' + (ns.SITE_URL || 'https://soulharvester.org'),
         };
@@ -1656,6 +1658,19 @@
           crime: cleanCrime || '',
           ritual: reap.ritual && reap.ritual.id ? reap.ritual.id : '',
         });
+        if (typeof ns.shareOrCopyLink === 'function') {
+          return ns.shareOrCopyLink({
+            title: 'Soul Harvester Bounty: ' + reap.targetName,
+            text: cleanCrime ? 'Crime: ' + cleanCrime : 'Seal their soul in the Shadow Isles lantern.',
+            url: link,
+          }).then(function (res) {
+            if (res && res.cancelled) return { ok: true, text: 'Copy Bounty Link' };
+            if (res && res.ok) {
+              return { ok: true, text: res.method === 'share' ? 'Bounty Shared!' : 'Bounty Link Copied!' };
+            }
+            return { ok: false, text: 'Copy Failed' };
+          });
+        }
         return (ns.copyText ? ns.copyText(link) : Promise.resolve(false)).then(function (ok) {
           return { ok: ok, text: ok ? 'Bounty Copied!' : 'Copy Failed' };
         });
@@ -1678,11 +1693,40 @@
   /* ---- Ritual & Calm Phase Renderer ---- */
 
   var ESSENCE_PROC_LABELS = {
+    cull: 'Cull (+1)',
+    cull_cashout: 'Cull Cashout (+10)',
     essence_reaver: 'Essence Reaver (+1)',
     the_collector: 'The Collector (+3)',
-    thornmail: 'Thornmail (+5)',
-    infinity_edge: 'Infinity Edge (2x)',
-    twin_harvest: 'Twin Harvest (2x)',
+    the_collector_crit: 'Twin Harvest (Crit)',
+    thornmail: 'Thornmail (+8)',
+    frozen_heart: 'Frozen Heart (+1.5% Rare)',
+    frozen_heart_rare: 'Frozen Heart (+1.5% Rare)',
+    shadowflame: 'Twin Harvest (Crit)',
+    shadowflame_surge: 'Shadowflame Surge (+2)',
+    sunfire_cape: 'Sunfire Aegis (+1)',
+    trinity_force: 'Trinity Force (+4)',
+    hexplate_essence: 'Hexplate: Surge (+3)',
+    hexplate_soul: 'Hexplate: Conduit (+1 Soul)',
+    hexplate_twin: 'Twin Harvest (Crit)',
+    hexplate_omen: 'Hexplate: Omen (+3% Rare)',
+    sundered_sky: 'Twin Harvest (Crit)',
+    sundered_sky_crit: 'Sundered Sky (+1)',
+    rabadons_deathcap: "Rabadon's (+2 Cap)",
+    rabadons_deathcap_ess: "Rabadon's (+1)",
+    hubris_payout: 'Hubris',
+    hubris_crit: 'Twin Harvest (Crit)',
+    golden_frenzy: 'Golden Frenzy (2x)',
+    golden_essence_x3: 'Gilded Harvest (3x Ess)',
+    golden_champ: "Sovereign's Call",
+    zhonyas_hourglass: "Zhonya's Streak Freeze",
+    zhonyas_recharged: "Zhonya's Recharged",
+    muramana_transform: 'Manamune \u2192 Muramana!',
+    muramana_essence: 'Muramana (+1)',
+    muramana_twin: 'Twin Harvest (Crit)',
+    muramana_encounter: 'Muramana (+1% Rare)',
+    twin_echo: 'Twin Harvest (Crit)',
+    infinity_edge: 'Twin Harvest (Crit)',
+    twin_harvest: 'Twin Harvest (Crit)',
     seraphs_embrace: "Seraph's Embrace (+1 Soul)",
     ludens_echo: "Luden's Echo (+2)",
     senna_absolution: 'Senna Absolution (+1)',
@@ -1857,6 +1901,386 @@
         });
       }
     }
+  };
+
+  /* ---- Fiddlesticks Banished Self-Harvest Horror Sequence ---- */
+
+  var FIDDLE_EYES_SVG_INNER =
+    '<defs>' +
+    '  <radialGradient id="fiddleFogL" cx="50%" cy="50%" r="50%">' +
+    '    <stop offset="0%" stop-color="#ff1a1a" stop-opacity="0.72"/>' +
+    '    <stop offset="38%" stop-color="#7f1d1d" stop-opacity="0.32"/>' +
+    '    <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>' +
+    '  </radialGradient>' +
+    '  <radialGradient id="fiddleCoreL" cx="50%" cy="50%" r="50%">' +
+    '    <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>' +
+    '    <stop offset="18%" stop-color="#ff2e2e" stop-opacity="0.98"/>' +
+    '    <stop offset="52%" stop-color="#b91c1c" stop-opacity="0.62"/>' +
+    '    <stop offset="100%" stop-color="#b91c1c" stop-opacity="0"/>' +
+    '  </radialGradient>' +
+    '  <radialGradient id="fiddleFogR" cx="50%" cy="50%" r="50%">' +
+    '    <stop offset="0%" stop-color="#ff1a1a" stop-opacity="0.68"/>' +
+    '    <stop offset="38%" stop-color="#7f1d1d" stop-opacity="0.3"/>' +
+    '    <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>' +
+    '  </radialGradient>' +
+    '  <radialGradient id="fiddleCoreR" cx="50%" cy="50%" r="50%">' +
+    '    <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>' +
+    '    <stop offset="18%" stop-color="#ff2e2e" stop-opacity="0.96"/>' +
+    '    <stop offset="52%" stop-color="#b91c1c" stop-opacity="0.58"/>' +
+    '    <stop offset="100%" stop-color="#b91c1c" stop-opacity="0"/>' +
+    '  </radialGradient>' +
+    '</defs>' +
+    '<g class="fiddle-svg-eye-l">' +
+    '  <ellipse cx="96" cy="64" rx="92" ry="58" fill="url(#fiddleFogL)"/>' +
+    '  <ellipse cx="98" cy="65" rx="58" ry="18" transform="rotate(7 98 65)" fill="url(#fiddleCoreL)"/>' +
+    '  <ellipse class="fiddle-svg-pupil" cx="101" cy="65" rx="6" ry="5" fill="#ffffff"/>' +
+    '</g>' +
+    '<g class="fiddle-svg-eye-r">' +
+    '  <ellipse cx="304" cy="72" rx="84" ry="52" fill="url(#fiddleFogR)"/>' +
+    '  <ellipse cx="302" cy="71" rx="50" ry="14" transform="rotate(-11 302 71)" fill="url(#fiddleCoreR)"/>' +
+    '  <ellipse class="fiddle-svg-pupil" cx="298" cy="71" rx="5.2" ry="4.4" fill="#ffffff"/>' +
+    '</g>';
+
+  ReapStageController.prototype.stopFiddleEyeTweens = function () {
+    var list = this.fiddleEyeTweens;
+    if (list && list.length) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && typeof list[i].kill === 'function') {
+          list[i].kill();
+        }
+      }
+    }
+    this.fiddleEyeTweens = [];
+  };
+
+  ReapStageController.prototype.animateFiddleEyes = function (rootEl) {
+    if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+    var g = typeof window !== 'undefined' && window.gsap ? window.gsap : null;
+    if (!g || typeof g.to !== 'function') return;
+    if (!this.fiddleEyeTweens) this.fiddleEyeTweens = [];
+    var eyeL = rootEl.querySelector('.fiddle-svg-eye-l');
+    var eyeR = rootEl.querySelector('.fiddle-svg-eye-r');
+    var pupils = rootEl.querySelectorAll('.fiddle-svg-pupil');
+    if (eyeL) {
+      this.fiddleEyeTweens.push(
+        g.to(eyeL, {
+          scaleX: 1.09,
+          scaleY: 1.18,
+          opacity: 0.72,
+          duration: 1.15,
+          yoyo: true,
+          repeat: -1,
+          ease: 'sine.inOut',
+          svgOrigin: '98 65',
+        })
+      );
+    }
+    if (eyeR) {
+      this.fiddleEyeTweens.push(
+        g.to(eyeR, {
+          scaleX: 1.07,
+          scaleY: 1.16,
+          opacity: 0.68,
+          duration: 1.4,
+          yoyo: true,
+          repeat: -1,
+          ease: 'sine.inOut',
+          svgOrigin: '302 71',
+        })
+      );
+    }
+    for (var pi = 0; pi < pupils.length; pi++) {
+      this.fiddleEyeTweens.push(
+        g.to(pupils[pi], {
+          opacity: 0.65,
+          duration: 0.55 + pi * 0.14,
+          yoyo: true,
+          repeat: -1,
+          ease: 'sine.inOut',
+        })
+      );
+    }
+    if (typeof g.timeline === 'function') {
+      var miniPairs = rootEl.querySelectorAll('.fiddle-mini-pair');
+      for (var mi = 0; mi < miniPairs.length; mi++) {
+        var pairEyes = miniPairs[mi].querySelectorAll('.fiddle-mini-eye');
+        if (!pairEyes || !pairEyes.length) continue;
+        g.set(pairEyes, { scaleY: 1, opacity: 0.96, transformOrigin: '50% 50%' });
+        var blinkTl = g.timeline({
+          repeat: -1,
+          repeatDelay: 0.7 + Math.random() * 1.9,
+          delay: Math.random() * 1.2,
+        });
+        blinkTl.to(pairEyes, { scaleY: 0.03, opacity: 0, duration: 0.08, ease: 'power2.in' });
+        blinkTl.to(pairEyes, { scaleY: 1, opacity: 0.96, duration: 0.1, ease: 'power2.out' }, '+=0.09');
+        if (mi % 2 === 0) {
+          blinkTl.to(pairEyes, { scaleY: 0.03, opacity: 0, duration: 0.08, ease: 'power2.in' }, '+=0.14');
+          blinkTl.to(pairEyes, { scaleY: 1, opacity: 0.96, duration: 0.1, ease: 'power2.out' }, '+=0.07');
+        }
+        this.fiddleEyeTweens.push(blinkTl);
+      }
+    }
+  };
+
+  ReapStageController.prototype.stopFiddleWorldChaos = function () {
+    this.stopFiddleEyeTweens();
+    var tweens = this.fiddleChaosTweens;
+    if (tweens && tweens.length) {
+      for (var i = 0; i < tweens.length; i++) {
+        if (tweens[i] && typeof tweens[i].kill === 'function') {
+          tweens[i].kill();
+        }
+      }
+    }
+    this.fiddleChaosTweens = [];
+    if (ns.fiddlesticks && typeof ns.fiddlesticks.stopCurseStorm === 'function') {
+      ns.fiddlesticks.stopCurseStorm();
+    }
+    var targets = document.querySelectorAll('.altar-card, .lantern-wrap, .top-bar, .tilt-card, .mist-feed-section');
+    var g = typeof window !== 'undefined' && window.gsap ? window.gsap : null;
+    for (var j = 0; j < targets.length; j++) {
+      if (g && typeof g.set === 'function') {
+        g.set(targets[j], { clearProps: 'transform' });
+      } else if (targets[j].style) {
+        targets[j].style.transform = '';
+      }
+    }
+  };
+
+  ReapStageController.prototype.triggerFiddleWorldChaos = function () {
+    var fEyes = document.getElementById('fiddle-altar-eyes');
+    var fVig = document.getElementById('fiddle-curse-vignette');
+    if (fEyes && fEyes.classList) fEyes.classList.remove('hidden');
+    if (fVig && fVig.classList) fVig.classList.remove('hidden');
+    if (document.body && document.body.classList) {
+      document.body.classList.add('fiddle-self-curse-active');
+    }
+
+    this.stopFiddleWorldChaos();
+    // Reuse the real Fiddlesticks crowstorm vortex strobe + tattered crows (without scarecrow cutout)
+    if (ns.fiddlesticks && typeof ns.fiddlesticks.triggerCurseStorm === 'function') {
+      ns.fiddlesticks.triggerCurseStorm();
+    }
+
+    var g = typeof window !== 'undefined' && window.gsap ? window.gsap : null;
+    if (!g || typeof g.to !== 'function') return;
+
+    var specs = [
+      { sel: '.altar-card', x: 18, y: 12, rot: 2.8, dur: 0.09 },
+      { sel: '.lantern-wrap', x: 24, y: 10, rot: 14, dur: 0.11 },
+      { sel: '.top-bar', x: 12, y: 6, rot: 1.2, dur: 0.1 },
+      { sel: '.tilt-card', x: 16, y: 14, rot: 3.6, dur: 0.095 },
+      { sel: '.mist-feed-section', x: 14, y: 8, rot: 1.5, dur: 0.12 },
+    ];
+    this.fiddleChaosTweens = [];
+    for (var i = 0; i < specs.length; i++) {
+      var sp = specs[i];
+      var el = document.querySelector(sp.sel);
+      if (!el) continue;
+      this.fiddleChaosTweens.push(
+        g.to(el, {
+          x: function () { return (Math.random() - 0.5) * 2 * sp.x; },
+          y: function () { return (Math.random() - 0.5) * 2 * sp.y; },
+          rotation: function () { return (Math.random() - 0.5) * 2 * sp.rot; },
+          duration: sp.dur,
+          repeat: -1,
+          repeatRefresh: true,
+          ease: 'none',
+          force3D: true,
+        })
+      );
+    }
+    if (fEyes) {
+      this.fiddleChaosTweens.push(
+        g.fromTo(
+          fEyes,
+          { scale: 0.72, opacity: 0 },
+          { scale: 1.15, opacity: 1, duration: 1.1, ease: 'power3.out' }
+        )
+      );
+    }
+  };
+
+  ReapStageController.prototype.startFiddleSelfReap = function (payload) {
+    if (!this.overlay || !this.card) return;
+    var p = payload || {};
+    this.captureFocusIfOpening();
+    this.clearAllTimers();
+    this.currentReap = p;
+    this.phase = 'fiddle_self_reap';
+    this.skipLocked = true;
+    this.pendingSkipCommit = null;
+    this.isKindredHijackActive = false;
+    this.clearScreenFx();
+    this.syncDoubleCrown(false);
+
+    var target = ns.utils.escapeHtml(p.targetName || 'YOU');
+    var bonusSouls = Number(p.bonusSouls) || 1;
+    var ess = Number(p.essenceGained) || 0;
+    var rewardLine = '+' + bonusSouls + ' SOUL' + (bonusSouls === 1 ? '' : 'S') + (ess > 0 ? ' \u00B7 +' + ess + ' ESSENCE' : '');
+    var copyText = String(
+      p.receiptText ||
+      ('03:33 // ' + (p.targetName || 'YOU') + ' \u2014 SELF-HARVESTED (' + rewardLine + ')')
+    );
+
+    this.overlay.className = 'reap-overlay ritual-fiddle_self_reap';
+    this.card.className = 'reap-stage-card is-fiddle-self-reap';
+    this.card.innerHTML =
+      '<div class="fiddle-card-eyes-only" aria-hidden="true">' +
+      '  <svg class="fiddle-eyes-svg" viewBox="0 0 400 140">' + FIDDLE_EYES_SVG_INNER + '</svg>' +
+      '</div>' +
+      '<div class="fiddle-self-card-body">' +
+      '  <span class="fiddle-self-stamp">03:33</span>' +
+      '  <h2 class="fiddle-self-title">' + target + '</h2>' +
+      '  <div class="fiddle-self-rewards">' + ns.utils.escapeHtml(rewardLine) + '</div>' +
+      '  <button type="button" id="fiddle-quick-copy-btn" class="fiddle-quick-copy-btn">' +
+      '    <span>COPY</span>' +
+      '    <span class="fiddle-quick-copy-bar" aria-hidden="true"></span>' +
+      '  </button>' +
+      '</div>';
+
+    var copyBtn = document.getElementById('fiddle-quick-copy-btn');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        var label = copyBtn.querySelector ? copyBtn.querySelector('span') : null;
+        var markCopied = function () {
+          copyBtn.classList.add('is-copied');
+          if (label) label.textContent = 'COPIED';
+        };
+        if (ns.utils && typeof ns.utils.copyText === 'function') {
+          Promise.resolve(ns.utils.copyText(copyText)).then(markCopied).catch(markCopied);
+        } else if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(copyText).then(markCopied).catch(markCopied);
+        } else {
+          markCopied();
+        }
+      });
+    }
+
+    if (this.skipBtn) this.skipBtn.classList.add('hidden');
+    if (this.overlay.classList) this.overlay.classList.remove('hidden');
+    this.syncBodyStageClasses();
+    this.stopFiddleEyeTweens();
+    this.animateFiddleEyes(this.card);
+
+    if (ns.audio && typeof ns.audio.playFiddlesticksDemonicLaugh === 'function') {
+      ns.audio.playFiddlesticksDemonicLaugh();
+    }
+
+    var self = this;
+    var triggerCrash = function () {
+      if (document.body && document.body.classList) {
+        document.body.classList.add('fiddle-crash-glitch');
+      }
+      var crashTimer = setTimeout(function () {
+        self.stopFiddleWorldChaos();
+        var eyesEl = document.getElementById('fiddle-altar-eyes');
+        var vigEl = document.getElementById('fiddle-curse-vignette');
+        var crashEl = document.getElementById('fiddle-crash-screen');
+        var returnBtn = document.getElementById('fiddle-crash-return-btn');
+        if (eyesEl && eyesEl.classList) eyesEl.classList.add('hidden');
+        if (vigEl && vigEl.classList) vigEl.classList.add('hidden');
+        if (document.body && document.body.classList) {
+          document.body.classList.remove('fiddle-self-curse-active', 'fiddle-crash-glitch');
+        }
+        self.close();
+        if (crashEl && crashEl.classList) {
+          crashEl.classList.remove('hidden', 'is-fading-out');
+          self.animateFiddleEyes(crashEl);
+        }
+        if (returnBtn && !returnBtn._fiddleBound) {
+          returnBtn._fiddleBound = true;
+          returnBtn.addEventListener('click', function () {
+            if (crashEl && crashEl._fiddleReturning) return;
+            if (crashEl) crashEl._fiddleReturning = true;
+            if (ns.audio && typeof ns.audio.playFiddlesticksSpeak === 'function') {
+              ns.audio.playFiddlesticksSpeak();
+            }
+            if (ns.audio && typeof ns.audio.playCrowScatter === 'function') {
+              ns.audio.playCrowScatter();
+            }
+            var g = typeof window !== 'undefined' && window.gsap ? window.gsap : null;
+            var cardEl = crashEl ? crashEl.querySelector('.fiddle-destroyed-card') : null;
+            var swarmEl = crashEl ? crashEl.querySelector('.fiddle-swarm-eyes') : null;
+            var miniEyes = crashEl ? crashEl.querySelectorAll('.fiddle-mini-eye') : [];
+            var flickerEl = crashEl ? crashEl.querySelector('.fiddle-crash-flicker') : null;
+            var bgEyesEl = crashEl ? crashEl.querySelector('.fiddle-crash-bg-eyes') : null;
+            var bgEyeL = crashEl ? crashEl.querySelector('.fiddle-svg-eye-l') : null;
+            var bgEyeR = crashEl ? crashEl.querySelector('.fiddle-svg-eye-r') : null;
+            var altarCardEl = document.querySelector('.altar-card');
+            var bgSvgParts = crashEl
+              ? crashEl.querySelectorAll('.fiddle-svg-eye-l, .fiddle-svg-eye-r, .fiddle-svg-pupil, .fiddle-mini-eye')
+              : [];
+            self.stopFiddleEyeTweens();
+            var finishReturn = function () {
+              self.stopFiddleEyeTweens();
+              if (crashEl) {
+                crashEl._fiddleReturning = false;
+                if (crashEl.classList) {
+                  crashEl.classList.add('hidden');
+                  crashEl.classList.remove('is-fading-out');
+                }
+                if (g && typeof g.set === 'function') {
+                  g.set([crashEl, cardEl, swarmEl, flickerEl, bgEyesEl, altarCardEl].filter(Boolean), { clearProps: 'opacity,transform' });
+                  if (bgSvgParts && bgSvgParts.length) {
+                    g.set(bgSvgParts, { clearProps: 'opacity,transform' });
+                  }
+                }
+              }
+            };
+            if (g && crashEl && typeof g.timeline === 'function') {
+              var outTl = g.timeline({ onComplete: finishReturn });
+              // Beat 1 (0.00s): Destroyed card snaps down & watching eye swarm ripple-blinks shut
+              if (cardEl) {
+                outTl.to(cardEl, { y: 18, scale: 0.86, opacity: 0, duration: 0.28, ease: 'power3.in' }, 0);
+              }
+              if (miniEyes && miniEyes.length) {
+                outTl.to(
+                  miniEyes,
+                  { scaleY: 0.02, opacity: 0, duration: 0.16, stagger: { each: 0.035, from: 'random' }, ease: 'power2.in' },
+                  0
+                );
+              }
+              // Beat 2 (0.14s): Final predatory surge closer with crimson dread flash
+              if (flickerEl) {
+                outTl.fromTo(flickerEl, { opacity: 0.85 }, { opacity: 0, duration: 0.65, ease: 'power2.out' }, 0.14);
+              }
+              if (bgEyesEl) {
+                g.set(bgEyesEl, { xPercent: -50, yPercent: -50, x: 0, y: 0 });
+                outTl.to(bgEyesEl, { scale: 1.32, opacity: 1, duration: 0.52, ease: 'power2.out' }, 0.14);
+              }
+              // Beat 3 (0.62s): Main eyes narrow into razor-thin glowing slits & dissolve
+              if (bgEyeL) {
+                outTl.to(bgEyeL, { scaleY: 0.05, scaleX: 1.25, duration: 0.55, ease: 'power3.in', svgOrigin: '98 65' }, 0.62);
+              }
+              if (bgEyeR) {
+                outTl.to(bgEyeR, { scaleY: 0.05, scaleX: 1.25, duration: 0.55, ease: 'power3.in', svgOrigin: '302 71' }, 0.62);
+              }
+              if (bgEyesEl) {
+                outTl.to(bgEyesEl, { opacity: 0, duration: 0.72, ease: 'power2.inOut' }, 0.62);
+              }
+              // Beat 4 (0.78s -> 1.95s): Pitch-black void dissolves & Sanctum exhales back
+              outTl.to(crashEl, { opacity: 0, duration: 1.15, ease: 'power2.inOut' }, 0.78);
+              if (altarCardEl) {
+                outTl.fromTo(
+                  altarCardEl,
+                  { scale: 0.985, opacity: 0.7 },
+                  { scale: 1, opacity: 1, duration: 0.9, ease: 'power2.out' },
+                  0.95
+                );
+              }
+            } else if (crashEl && crashEl.classList) {
+              crashEl.classList.add('is-fading-out');
+              setTimeout(finishReturn, 1480);
+            }
+          });
+        }
+      }, 460);
+      self.timers.push(crashTimer);
+    };
+
+    var t = setTimeout(triggerCrash, 3600);
+    this.timers.push(t);
   };
 
   ns.ReapStageController = ReapStageController;
