@@ -377,6 +377,8 @@
     this.viegoDeckHour = -1;
     this.viegoDeck = null;
     this._goldenWarnNodes = [];
+    this._goldenShatterNodes = [];
+    this._goldenCrackBuf = null;
   }
 
   SoulAudioEngine.prototype.ensureContext = function () {
@@ -1393,16 +1395,20 @@
   };
 
   SoulAudioEngine.prototype.stopGoldenLanternWarning = function () {
-    var nodes = this._goldenWarnNodes;
-    if (!nodes || !nodes.length) return;
+    var lists = [this._goldenWarnNodes, this._goldenShatterNodes];
     this._goldenWarnNodes = [];
-    for (var i = 0; i < nodes.length; i++) {
-      try {
-        nodes[i].stop();
-      } catch (_e) {}
-      try {
-        nodes[i].disconnect();
-      } catch (_e2) {}
+    this._goldenShatterNodes = [];
+    for (var l = 0; l < lists.length; l++) {
+      var nodes = lists[l];
+      if (!nodes || !nodes.length) continue;
+      for (var i = 0; i < nodes.length; i++) {
+        try {
+          nodes[i].stop();
+        } catch (_e) {}
+        try {
+          nodes[i].disconnect();
+        } catch (_e2) {}
+      }
     }
   };
 
@@ -1456,16 +1462,21 @@
     var ctx = this.ensureContext();
     // Never queue timer-triggered shatter audio onto a suspended AudioContext
     if (!ctx || ctx.state !== 'running') return;
-    var t = ctx.currentTime + 0.01;
-    // Crisp glass crack noise burst
-    var len = Math.floor(ctx.sampleRate * 0.35);
-    var buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    var data = buf.getChannelData(0);
-    for (var n = 0; n < len; n++) {
-      data[n] = (Math.random() * 2 - 1) * Math.pow(1 - n / len, 2.2);
+    var sNodes = [];
+    this._goldenShatterNodes = sNodes;
+    var t = ctx.currentTime + 0.002;
+    // Reuse pre-cached glass crack noise buffer to avoid synchronous CPU hitch on shatter
+    if (!this._goldenCrackBuf || this._goldenCrackBuf.sampleRate !== ctx.sampleRate) {
+      var len = Math.floor(ctx.sampleRate * 0.35);
+      var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var n = 0; n < len; n++) {
+        data[n] = (Math.random() * 2 - 1) * Math.pow(1 - n / len, 2.2);
+      }
+      this._goldenCrackBuf = buf;
     }
     var noise = ctx.createBufferSource();
-    noise.buffer = buf;
+    noise.buffer = this._goldenCrackBuf;
     var filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(2400, t);
@@ -1478,21 +1489,23 @@
     filter.connect(ng);
     ng.connect(ctx.destination);
     noise.start(t);
+    sNodes.push(noise);
 
-    // Shimmering golden release bell
+    // Punchy shimmering golden release bell (0.65s tail)
     var chord = [293.66, 440, 587.33, 880, 1174.66];
     for (var i = 0; i < chord.length; i++) {
       var o = ctx.createOscillator();
       var g = ctx.createGain();
       o.type = i === 0 ? 'triangle' : 'sine';
-      o.frequency.setValueAtTime(chord[i], t + i * 0.03);
-      g.gain.setValueAtTime(0.0001, t + i * 0.03);
-      g.gain.exponentialRampToValueAtTime(0.075 * this.volume, t + i * 0.03 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.03 + 0.95);
+      o.frequency.setValueAtTime(chord[i], t + i * 0.025);
+      g.gain.setValueAtTime(0.0001, t + i * 0.025);
+      g.gain.exponentialRampToValueAtTime(0.075 * this.volume, t + i * 0.025 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.025 + 0.62);
       o.connect(g);
       g.connect(ctx.destination);
-      o.start(t + i * 0.03);
-      o.stop(t + i * 0.03 + 1.0);
+      o.start(t + i * 0.025);
+      o.stop(t + i * 0.025 + 0.65);
+      sNodes.push(o);
     }
   };
 

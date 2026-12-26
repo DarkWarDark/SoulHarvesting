@@ -1053,10 +1053,19 @@
 
       // Lock immediately BEFORE async network call to prevent double-submit race conditions
       state.isReaping = true;
+      var submitBtn = document.getElementById('reap-submit-btn');
+      var setReapBtnBusy = function (busy) {
+        if (!submitBtn) return;
+        if (submitBtn.classList) submitBtn.classList.toggle('is-sealing', Boolean(busy));
+        if (busy) submitBtn.setAttribute('aria-busy', 'true');
+        else submitBtn.removeAttribute('aria-busy');
+      };
+      setReapBtnBusy(true);
 
       shield
         .tryReap(cleanName, ritualObj.id, cleanOffense, region, activeProfile)
         .then(function (attempt) {
+          setReapBtnBusy(false);
           eventsHud.renderHourlyQuota();
           if (!attempt.ok) {
             if (attempt.reason === 'kindred_denied') {
@@ -1429,6 +1438,7 @@
           } else reapStage.start(stagePayload);
         })
         .catch(function () {
+          setReapBtnBusy(false);
           state.isReaping = false;
           showReapFeedback('The Black Mist flickered \u2014 try claiming that soul again.', 'error');
         });
@@ -1847,6 +1857,31 @@
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js').catch(function () {});
       });
+    }
+
+    // Idle-warm lazy champion cutouts so encounters & animations never pop in late
+    var warmChampionImages = function () {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData) return;
+        var nodes = document.querySelectorAll('[data-src^="./img/"]');
+        var seen = Object.create(null);
+        for (var wi = 0; wi < nodes.length; wi++) {
+          var src = nodes[wi].getAttribute('data-src');
+          if (!src || seen[src]) continue;
+          seen[src] = true;
+          var pre = new Image();
+          pre.decoding = 'async';
+          pre.src = src;
+          if (typeof pre.decode === 'function') {
+            pre.decode().catch(function () {});
+          }
+        }
+      } catch (_err) {}
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(warmChampionImages, { timeout: 3000 });
+    } else if (typeof setTimeout === 'function') {
+      setTimeout(warmChampionImages, 2400);
     }
   });
 })((window.SoulHarvester = window.SoulHarvester || {}));

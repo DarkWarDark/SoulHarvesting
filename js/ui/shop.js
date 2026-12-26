@@ -2137,6 +2137,7 @@
       if (this.profile && this.profile.profile) {
         this.profile.profile.dailyContract = this.dailyContract;
       }
+      this.renderDailyContract();
     }
     this.maybeAnimateContractProgress(prev, this.dailyContract);
   };

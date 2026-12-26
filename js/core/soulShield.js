@@ -741,19 +741,24 @@
     };
 
     var self = this;
+    var isRemote = this.getStoreMode() === 'remote';
     this.inFlight[id.key] = true;
 
-    return this.store
-      .getSoulRecord(id.key)
+    // Skip redundant pre-flight GET in remote mode; server PUT checks shields atomically (returns 409)
+    var existingPromise = isRemote ? Promise.resolve(null) : this.store.getSoulRecord(id.key);
+
+    return existingPromise
       .then(function (existing) {
-        var currentStatus = self.buildStatus(id, existing);
-        if (currentStatus.status === 'shielded') {
-          return { ok: false, reason: 'shielded', status: currentStatus };
+        if (!isRemote) {
+          var currentStatus = self.buildStatus(id, existing);
+          if (currentStatus.status === 'shielded') {
+            return { ok: false, reason: 'shielded', status: currentStatus };
+          }
         }
 
         var now = Date.now();
         var freshHourly = self.getHourlyQuotaStatus(now);
-        var isOfflineMode = self.getStoreMode() !== 'remote';
+        var isOfflineMode = !isRemote;
         var roll = isOfflineMode ? self.rollOfflineEncounter(now, freshHourly, id) : null;
         var consumeWispBuff = isOfflineMode && self.isWispEmpowered();
         var payload = self.buildReapPayload(Object.assign({ now: now, existing: existing, roll: roll, consumeWispBuff: consumeWispBuff, priorUsedThisHour: freshHourly.used }, safeOpts));

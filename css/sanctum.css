@@ -1416,6 +1416,12 @@ body.reap-stage-open .lantern-poke-hint {
   transform: translateY(0);
 }
 
+.reap-cta-btn.is-sealing {
+  opacity: 0.78;
+  transform: scale(0.985);
+  pointer-events: none;
+}
+
 .reap-cta-btn.cta-ready-pulse {
   animation: ctaReadyPulse 0.85s ease-out;
 }
