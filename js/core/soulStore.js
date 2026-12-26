@@ -78,6 +78,7 @@
     if (src.wispEmpoweredConsumed) target.wispEmpoweredConsumed = true;
     if (typeof src.wispEmpowered === 'boolean') target.wispEmpowered = src.wispEmpowered;
     if (src.shop && typeof src.shop === 'object') target.shop = Object.assign({}, src.shop);
+    if (src.dailyContract && typeof src.dailyContract === 'object') target.dailyContract = Object.assign({}, src.dailyContract);
     if (typeof src.essenceGained === 'number' && src.essenceGained >= 0) target.essenceGained = src.essenceGained;
     if (Array.isArray(src.itemProcs)) target.itemProcs = src.itemProcs.slice();
     if (src.infinityEdgeCrit) target.infinityEdgeCrit = true;

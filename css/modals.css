@@ -2788,7 +2788,7 @@ body.modal-open .shop-nav-essence.can-afford {
   right: -6px;
   top: 48%;
   height: 3px;
-  background: linear-gradient(90deg, #ef4444, var(--ritual-accent, #2de2b3), #ffffff);
+  background: linear-gradient(90deg, var(--ritual-accent, #2de2b3), #ffffff);
   transform-origin: left center;
   transform: scaleX(0) skewX(-18deg) rotate(-1.5deg);
   pointer-events: none;

@@ -1076,12 +1076,16 @@
         self.auraEl.classList.add('is-shatter-flash');
       }
 
-      // Beat 1 (t = 0ms): Golden Soul escapes immediately & shatter audio fires on-beat
+      // Beat 1 (t = 0ms): Escape, shatter, shards/sparks & shatter audio all fire together on one exact frame
+      if (self.lanternBtn && self.lanternBtn.classList) {
+        self.lanternBtn.classList.add('is-golden-shattered');
+      }
       if (ns.audio && typeof ns.audio.playGoldenLanternShatter === 'function') {
         ns.audio.playGoldenLanternShatter();
       }
       self.emitFlash(breakPt.x, breakPt.y + 10, 200, 320);
       self.emitRing(breakPt.x, breakPt.y + 10, 175, 480);
+      self.emitRing(breakPt.x, breakPt.y + 18, 260, 680);
       self.emitParticles(breakPt.x, breakPt.y + 10, 10, {
         type: 'orb',
         speedMin: 1.2,
@@ -1095,47 +1099,37 @@
         spread: 24,
         whiteChance: 0.45,
       });
+      self.emitParticles(breakPt.x, breakPt.y + 18, 10, {
+        type: 'shard',
+        speedMin: 2.4,
+        speedMax: 8.2,
+        sizeMin: 7,
+        sizeMax: 13,
+        lifeMin: 640,
+        lifeMax: 1100,
+        gravity: 0.16,
+        drag: 0.988,
+        upBias: 2.2,
+        spread: 24,
+        whiteChance: 0.42,
+      });
+      self.emitParticles(breakPt.x, breakPt.y + 18, 14, {
+        type: 'spark',
+        speedMin: 3.0,
+        speedMax: 10.5,
+        sizeMin: 6,
+        sizeMax: 12,
+        lifeMin: 320,
+        lifeMax: 680,
+        gravity: 0.06,
+        drag: 0.955,
+        upBias: 1.4,
+        spread: 20,
+        whiteChance: 0.55,
+      });
       self.spawnOrb(breakPt.x, breakPt.y + 10);
 
-      // Beat 2 (t = +240ms): Lantern gets destroyed in a shower of shards & sparks
-      self.destroyTimerId = setTimeout(function () {
-        self.destroyTimerId = null;
-        if (!self.active) return;
-        if (self.lanternBtn && self.lanternBtn.classList) {
-          self.lanternBtn.classList.add('is-golden-shattered');
-        }
-        self.emitRing(breakPt.x, breakPt.y + 18, 260, 680);
-        self.emitParticles(breakPt.x, breakPt.y + 18, 10, {
-          type: 'shard',
-          speedMin: 2.4,
-          speedMax: 8.2,
-          sizeMin: 7,
-          sizeMax: 13,
-          lifeMin: 640,
-          lifeMax: 1100,
-          gravity: 0.16,
-          drag: 0.988,
-          upBias: 2.2,
-          spread: 24,
-          whiteChance: 0.42,
-        });
-        self.emitParticles(breakPt.x, breakPt.y + 18, 14, {
-          type: 'spark',
-          speedMin: 3.0,
-          speedMax: 10.5,
-          sizeMin: 6,
-          sizeMax: 12,
-          lifeMin: 320,
-          lifeMax: 680,
-          gravity: 0.06,
-          drag: 0.955,
-          upBias: 1.4,
-          spread: 20,
-          whiteChance: 0.55,
-        });
-      }, 240);
-
-      // Beat 3 (t = +520ms): Destroyed lantern falls down to the bottom of the screen
+      // Beat 2 (t = +220ms): Destroyed lantern falls down to the bottom of the screen
       self.fallTimerId = setTimeout(function () {
         self.fallTimerId = null;
         if (!self.active) return;
@@ -1159,7 +1153,7 @@
         if (self.lanternBtn && self.lanternBtn.classList) {
           self.lanternBtn.classList.add('is-golden-broken');
         }
-      }, 520);
+      }, 220);
     }, FLICKER_DURATION_MS);
   };
 

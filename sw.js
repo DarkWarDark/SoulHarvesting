@@ -60,7 +60,7 @@ self.addEventListener('fetch', (event) => {
   const isCacheableStatic =
     url.pathname.startsWith('/css/') ||
     url.pathname.startsWith('/js/') ||
-    url.pathname.startsWith('/img/icon') ||
+    url.pathname.startsWith('/img/') ||
     url.pathname === '/manifest.json';
 
   if (!isCacheableStatic) return;
