@@ -24,6 +24,7 @@
     this.toggleLabel = document.getElementById('mist-feed-toggle-label');
     this.collapsed = ns.utils.storage.get(FEED_COLLAPSED_KEY, '1') === '1';
     this.pollId = null;
+    this._activityBound = false;
     this.lastItems = [];
     this.localWhispers = [];
 
@@ -33,7 +34,10 @@
         self.collapsed = !self.collapsed;
         ns.utils.storage.set(FEED_COLLAPSED_KEY, self.collapsed ? '1' : '0');
         self.syncCollapsed();
-        if (!self.collapsed) self.refresh();
+        if (!self.collapsed) {
+          self.render({ items: self.lastItems });
+          self.refresh();
+        }
       });
     }
     this.syncCollapsed();
@@ -50,6 +54,7 @@
     if (!this.list) return;
     var remoteItems = payload && Array.isArray(payload.items) ? payload.items : [];
     this.lastItems = remoteItems.slice();
+    if (this.collapsed) return;
     var items = this.localWhispers.concat(remoteItems).slice(0, 12);
     if (!items.length) {
       this.list.innerHTML =
@@ -118,11 +123,14 @@
   MistFeedController.prototype.startPolling = function () {
     var self = this;
     if (this.pollId) clearInterval(this.pollId);
-      this.lastActivity = Date.now();
-      var bump = function() { self.lastActivity = Date.now(); };
-      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function(e) {
-          window.addEventListener(e, bump, { passive: true });
+    this.lastActivity = Date.now();
+    if (!this._activityBound) {
+      this._activityBound = true;
+      var bump = function () { self.lastActivity = Date.now(); };
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (e) {
+        window.addEventListener(e, bump, { passive: true });
       });
+    }
       this.pollId = setInterval(function() {
           if (self.collapsed || document.hidden) return;
           if (Date.now() - self.lastActivity > 5 * 60 * 1000) return; // idle: stop polling

@@ -283,9 +283,11 @@ await test('data.js: ritual metadata, icons, tilt tiers & midnight-crossing UTC 
 
   const morde = ns.getRitualMeta('realm_of_death');
   assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 21, 30, 0)).unlocked, true);
-  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 19, 59, 0)).unlocked, false);
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 18, 0, 0)).unlocked, true);
+  assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 10, 17, 59, 0)).unlocked, false);
   assert.equal(ns.getRitualWindowState(morde, Date.UTC(2026, 5, 11, 0, 0, 0)).unlocked, false);
-  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 20, 0, 0)), true);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 17, 59, 0)), false);
+  assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 18, 0, 0)), true);
   assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 10, 23, 59, 0)), true);
   assert.equal(ns.isBlackMistSurgeActive(Date.UTC(2026, 5, 11, 0, 0, 0)), false);
   assert.equal(ns.DAILY_HARVEST.resetHourUtc, 0, 'Expected daily reset at 00:00 UTC');
@@ -544,7 +546,7 @@ await test('fiddlesticks.js: Witching Hour window, piecewise & post-unlock curve
   assert.equal(hud.triggerKindredGaze(5000), false, "Kindred's Gaze must not manifest during active harvest");
   reaping = false;
 
-  // Pin wall-clock Date.now inside sandbox outside Mordekaiser's 20:00-00:00 UTC window so test is time-independent
+  // Pin wall-clock Date.now inside sandbox outside Mordekaiser's 18:00-00:00 UTC window so test is time-independent
   const pinnedNow = Date.UTC(2026, 11, 13, 14, 0, 0);
   const origDateNow = Date.now;
   Date.now = () => pinnedNow;
@@ -1487,6 +1489,9 @@ await test('_middleware.js: dynamic Discord Bounty Link embeds sanitize input & 
   assert.ok(meta.description.startsWith('Crime: 0/10 Powerspike · '));
   assert.equal(meta.themeColor, '#c86d3b');
   assert.equal(meta.siteName, 'Soul Harvester · Shadow Isles Bounty');
+  assert.ok(meta.imageUrl.startsWith('https://soulharvester.org/api/og?'), 'Expected dynamic /api/og URL');
+  assert.equal(meta.imageWidth, '600');
+  assert.equal(meta.imageHeight, '315');
 
   // Non-preset custom crime text is omitted from public Discord embeds
   const customCrimeMeta = middlewareApi.buildEmbedMeta(
@@ -1494,7 +1499,56 @@ await test('_middleware.js: dynamic Discord Bounty Link embeds sanitize input & 
   );
   assert.equal(customCrimeMeta.title, 'Soul Bounty: Teemo#NA1 [NA]');
   assert.equal(customCrimeMeta.description.includes('Custom'), false);
+  assert.equal(customCrimeMeta.imageUrl.includes('Custom'), false);
   assert.equal(customCrimeMeta.themeColor, '#2de2b3');
+
+  // Profile check keeps static OG card
+  const profileMeta = middlewareApi.buildEmbedMeta(new URL('https://soulharvester.org/?check=profile'));
+  assert.equal(profileMeta.imageUrl, 'https://soulharvester.org/og-card.png?v=2');
+  assert.equal(profileMeta.imageWidth, '1200');
+  assert.equal(profileMeta.imageHeight, '630');
+});
+
+await test('Dynamic OG endpoint (/api/og), sitemap.xml, and guest pending stash banner (zero DB calls)', async () => {
+  const ogApi = await importFn('functions/api/og.js');
+  const ogRes = await ogApi.onRequestGet({
+    request: new Request('https://soulharvester.org/api/og?target=Yasuo%23EUW&region=euw&ritual=iron_curse&crime=0%2F10+Powerspike'),
+    env: {}, // zero DB/KV bindings required
+  });
+  assert.equal(ogRes.status, 200);
+  assert.equal(ogRes.headers.get('content-type'), 'image/png');
+  assert.ok((ogRes.headers.get('cache-control') || '').includes('s-maxage=86400'));
+  const bytes = new Uint8Array(await ogRes.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'Expected valid PNG signature');
+  assert.ok(bytes.length > 500, 'Expected non-trivial PNG output');
+
+  const sitemapXml = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+  const indexNowSrc = fs.readFileSync(path.join(ROOT, 'scripts/ping-indexnow.mjs'), 'utf8');
+  for (const slug of ['', 'guide', 'armory', 'champions', 'discord-bot', 'privacy', 'terms']) {
+    const loc = `https://soulharvester.org/${slug}`;
+    assert.ok(sitemapXml.includes(`<loc>${loc}</loc>`), `Missing sitemap loc: ${loc}`);
+    assert.ok(indexNowSrc.includes(`/${slug}\``), `Missing IndexNow URL: ${loc}`);
+  }
+  for (const page of ['armory.html', 'champions.html', 'discord-bot.html']) {
+    const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    assert.ok(html.includes('rel="canonical"'), `Missing canonical link in ${page}`);
+    assert.ok(html.includes('application/ld+json'), `Missing JSON-LD in ${page}`);
+  }
+  const inviteApi = await importFn('functions/api/discord/invite.js');
+  const configuredInvite = inviteApi.onRequestGet({ env: { DISCORD_CLIENT_ID: '123456789012345678' } });
+  assert.equal(configuredInvite.status, 302);
+  assert.ok((configuredInvite.headers.get('location') || '').startsWith('https://discord.com/oauth2/authorize?client_id=123456789012345678'));
+  const robotsTxt = fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8');
+  assert.ok(robotsTxt.includes('Allow: /api/og'), 'robots.txt must allow /api/og for social crawlers');
+  const fallbackInvite = inviteApi.onRequestGet({ env: {} });
+  assert.equal(fallbackInvite.status, 302);
+  assert.equal(fallbackInvite.headers.get('location'), 'https://discord.gg/VjSj9zz3Kx');
+  assert.equal(fallbackInvite.headers.get('cache-control'), 'no-store');
+
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('id="shop-guest-banner"'), 'Expected guest stash banner element in index.html');
+  const shopSrc = fs.readFileSync(path.join(ROOT, 'js/ui/shop.js'), 'utf8');
+  assert.ok(shopSrc.includes('renderGuestBanner'), 'Expected renderGuestBanner in shop.js');
 });
 
 await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m), Encore, Dark Sovereign, Relentless & Twin Harvest (2x)', async () => {
@@ -1504,7 +1558,7 @@ await test('Advanced achievements: Sovereign (7 Viego reaps), Twice Bound (50m),
 
   const origRandom = Math.random;
   const origNow = Date.now;
-  // Pin timestamp inside 20:00–00:00 UTC Black Mist Surge (21:30 UTC), advancing past 550ms reap gap
+  // Pin timestamp inside 18:00–00:00 UTC Black Mist Surge (21:30 UTC), advancing past 550ms reap gap
   let surgeNow = Date.UTC(2026, 11, 13, 21, 30, 0);
   Date.now = () => (surgeNow += 700);
 
@@ -1740,6 +1794,15 @@ await test('D1 adapter (SOUL_DB): zero KV writes, TTL expiry & seamless legacy S
               if (sql.startsWith('SELECT')) {
                 return rows.get(params[0]) || null;
               }
+              if (sql.startsWith('INSERT') && sql.includes('RETURNING value')) {
+                const [k, v, exp, cap] = params;
+                const existing = rows.get(k);
+                const cur = existing ? Math.max(0, parseInt(existing.value || '0', 10) || 0) : 0;
+                if (existing && cur >= cap) return null;
+                const nextVal = String(existing ? cur + 1 : parseInt(v || '1', 10) || 1);
+                rows.set(k, { key: k, value: nextVal, expires_at: exp !== undefined ? exp : null });
+                return { value: nextVal };
+              }
               return null;
             },
             async run() {
@@ -1841,13 +1904,13 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
   // Verify bumped item costs (all +5 except Essence Reaver at 25)
   const expectedCosts = {
     essence_reaver: 25,
-    the_collector: 55,
-    ludens_echo: 40,
-    thornmail: 55,
-    phantom_dancer: 35,
+    the_collector: 50,
+    ludens_echo: 30,
+    thornmail: 50,
+    phantom_dancer: 25,
     infinity_edge: 130,
     rabadons_deathcap: 130,
-    deaths_dance: 75,
+    deaths_dance: 70,
     seraphs_embrace: 90,
   };
   for (const [id, cost] of Object.entries(expectedCosts)) {
@@ -1869,8 +1932,8 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
   assert.equal(bought[0].autoEquipped, true);
   assert.equal(bought[1].autoEquipped, true);
   assert.equal(bought[2].autoEquipped, true);
-  // 500 - (25 + 90 + 130) = 255 Essence remaining
-  assert.equal(bought[2].shop.essence, 255, 'Expected clean Essence subtraction on purchases');
+  // 500 - (25 + 90 + 130) + 1 (Thrice Arsenal Bronze) = 256 Essence remaining
+  assert.equal(bought[2].shop.essence, 256, 'Expected clean Essence subtraction + 1 Bronze from Thrice Arsenal');
   assert.deepEqual(bought[2].shop.equippedItems, [
     'essence_reaver',
     'seraphs_embrace',
@@ -1928,7 +1991,7 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     // 7 base + 2 Essence Reaver + 1 Bronze achievement (first_sin_sealed) = 10
     assert.equal(afterShop.shop.essence, startEssence + 10);
 
-    // Sell Essence Reaver (50% of 25 = 12) to free a slot, then buy The Collector (50)
+    // Sell Essence Reaver (50% of 25 = 12) to free a slot, then buy The Collector (55)
     const sellEr = await postShop({ action: 'sell', itemId: 'essence_reaver' });
     assert.equal(sellEr.status, 200);
     assert.equal(sellEr.data.refund, 12);
@@ -1957,14 +2020,15 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     const dailyAfter = JSON.parse((await kv.get(`daily:${sharedApi.getHarvestDayKey(Date.now())}`)) || '{"count":0}');
     assert.equal(dailyAfter.count, dailyBefore.count, 'Expected buying items never subtracts from Daily Board');
 
-    // Verify Infinity Edge (6%) + Twin Harvest (1%) stack additively to 7% (strictly 2x, never 4x)
+    // Verify Infinity Edge (7%) + Twin Harvest (1%) stack additively to 8% (strictly 2x, never 4x)
     const uTwin = JSON.parse(await kv.get('user:shoptester'));
     uTwin.achievements.twin_harvest = Date.now();
     await kv.put('user:shoptester', JSON.stringify(uTwin));
 
-    // Roll 0.065 (>= 0.06 and < 0.07) -> hits the combined 7% band via Infinity Edge, capped at 2x
+    // Roll 0.075 (>= 0.01 and < 0.08) -> hits the combined 8% band via Infinity Edge, capped at 2x
+    await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '0');
     let seqIdx = 0;
-    const seq = [0.99, 0.99, 0.065]; // stage1 miss, kindred miss, single additive double roll
+    const seq = [0.99, 0.99, 0.075]; // stage1 miss, kindred miss, single additive double roll
     Math.random = () => seq[seqIdx++] ?? 0.99;
     if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
     const ieBandRes = await (
@@ -1978,8 +2042,8 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
         params: { key: 'iecap%23euw' },
       })
     ).json();
-    assert.equal(ieBandRes.infinityEdgeCrit, true, 'Expected roll 0.065 (< 0.07 combined) to proc Infinity Edge');
-    assert.equal(ieBandRes.twinHarvest, false, 'Expected roll 0.065 (>= 0.01) not to report Twin Harvest');
+    assert.equal(ieBandRes.infinityEdgeCrit, true, 'Expected roll 0.075 (< 0.08 combined) to proc Infinity Edge');
+    assert.equal(ieBandRes.twinHarvest, false, 'Expected roll 0.075 (>= 0.01) not to report Twin Harvest');
     assert.equal(ieBandRes.bonusSouls, 2, 'Expected strictly 2x souls (never 4x)');
     assert.equal(ieBandRes.essenceGained, 2, 'Expected strictly 2x Essence (never 4x)');
 
@@ -2005,10 +2069,10 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
     assert.equal(twinOnlyRes.bonusSouls, 2, 'Expected Twin Harvest to double souls to 2');
     assert.equal(twinOnlyRes.essenceGained, 2, 'Expected Twin Harvest to double Mist Essence to 2');
 
-    // Roll 0.075 (>= 0.07) -> misses both
+    // Roll 0.085 (>= 0.08) -> misses both
     await kv.put(`rate:hour:${hourBucket}:acct:shoptester`, '0');
     seqIdx = 0;
-    const missSeq = [0.99, 0.99, 0.075]; // stage1 miss, kindred miss, single additive double roll
+    const missSeq = [0.99, 0.99, 0.085]; // stage1 miss, kindred miss, single additive double roll
     Math.random = () => missSeq[seqIdx++] ?? 0.99;
     if (kv._locks) kv._locks.delete('gap:reap:acct:shoptester');
     const missRes = await (
@@ -2022,12 +2086,12 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
         params: { key: 'iesix%23euw' },
       })
     ).json();
-    assert.equal(missRes.twinHarvest, false, 'Expected roll 0.075 (>= 0.07) to miss Twin Harvest');
-    assert.equal(missRes.infinityEdgeCrit, false, 'Expected roll 0.075 (>= 0.07) to miss Infinity Edge');
+    assert.equal(missRes.twinHarvest, false, 'Expected roll 0.085 (>= 0.08) to miss Twin Harvest');
+    assert.equal(missRes.infinityEdgeCrit, false, 'Expected roll 0.085 (>= 0.08) to miss Infinity Edge');
     assert.equal(missRes.bonusSouls, 1, 'Expected normal 1 soul on miss');
     assert.equal(missRes.essenceGained, 1, 'Expected normal 1 Essence on miss');
 
-    // Verify Death's Dance 0.1% per reap & clock-hour rollover reset
+    // Verify Death's Dance 0.15% per reap & clock-hour rollover reset
     const curHour = Math.floor(Date.now() / (60 * 60 * 1000));
     const ddShop = sharedApi.normalizeShopState({
       essence: 0,
@@ -2035,7 +2099,7 @@ await test('v2.4.0: /api/shop 3-slot cap, Mist Essence isolation & all 9 item ef
       equippedItems: ['deaths_dance'],
       itemState: { deathsDanceHourBucket: curHour, deathsDanceStacks: 5 },
     });
-    assert.equal(sharedApi.getDeathsDanceRareBonus(ddShop, curHour * 3600000 + 1000), 0.005);
+    assert.equal(sharedApi.getDeathsDanceRareBonus(ddShop, curHour * 3600000 + 1000), 0.0075);
     assert.equal(sharedApi.getDeathsDanceRareBonus(ddShop, (curHour + 1) * 3600000 + 1000), 0);
 
     // Verify 50% sell refund removes item from owned & equipped and drops Rabadon +2 cap
@@ -2198,7 +2262,7 @@ await test('v2.4.0: changelog version gating & always-visible AdSense banner', (
   const reapStageSrc = fs.readFileSync(path.join(ROOT, 'js/ui/reapStage.js'), 'utf8');
   assert.ok(reapStageSrc.includes("Essence Reaver (+1)"), 'Expected Essence Reaver bonus label on post-reap card');
   assert.ok(reapStageSrc.includes("The Collector (+3)"), 'Expected The Collector bonus label on post-reap card');
-  assert.ok(reapStageSrc.includes("Thornmail (+5)"), 'Expected Thornmail bonus label on post-reap card');
+  assert.ok(reapStageSrc.includes("Thornmail (+8)"), 'Expected Thornmail bonus label on post-reap card');
 });
 
 await test('security: anti-bot/macro server locks, atomic quota & 550ms min gap', async () => {
@@ -2263,7 +2327,7 @@ await test('security: anti-bot/macro server locks, atomic quota & 550ms min gap'
   assert.equal(statuses[0], 200, 'Expected exactly one concurrent sell to succeed');
   assert.ok(statuses[1] === 400 || statuses[1] === 429, `Expected second concurrent sell rejected (got ${statuses[1]})`);
   const afterSellUser = JSON.parse(await kv.get('user:antibotuser'));
-  // 100 initial + 1 base Essence from firstReap + 12 (50% of 25) from single sell = 113
+  // 100 initial + 1 base Essence from firstReap + 1 first_sin_sealed + 12 (50% of 25) from single sell = 114
   assert.equal(afterSellUser.shop.essence, 114, 'Expected single 50% refund of 25 (100 + 1 reap + 1 first_sin_sealed + 12 = 114)');
 });
 
@@ -2604,6 +2668,2147 @@ await test('Retroactive Mist Essence backfill: existing unlocked achievements & 
   // GET /api/shop must also stay idempotent at 31
   const shopAfter = await (await shopMod.onRequestGet({ request: makeReq('/api/shop', { cookie }), env })).json();
   assert.equal(shopAfter.shop.essence, 31, 'Expected zero double-payout on GET /api/shop');
+  assert.equal(first.retroactiveEssenceGained, 21, 'Expected first sync to report retroactiveEssenceGained=21');
+  assert.equal(second.retroactiveEssenceGained, 0, 'Expected reload sync to report retroactiveEssenceGained=0 (no particles)');
+});
+
+await test('v2.7.0: Shop sort order, Slot 4 (50 reaps), 8 new items, buffs, Zhonya relic & Upgrades tab', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsApi = await importFn('functions/api/souls.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+
+  // 1. Verify ascending price sort order in both _shared.js and js/core/data.js
+  assert.equal(sharedApi.SHOP_ITEMS.length, 20, 'Expected 20 items in _shared.js');
+  for (let i = 1; i < sharedApi.SHOP_ITEMS.length; i++) {
+    assert.ok(
+      sharedApi.SHOP_ITEMS[i].cost >= sharedApi.SHOP_ITEMS[i - 1].cost,
+      `Expected ascending price order: ${sharedApi.SHOP_ITEMS[i - 1].id}(${sharedApi.SHOP_ITEMS[i - 1].cost}) <= ${sharedApi.SHOP_ITEMS[i].id}(${sharedApi.SHOP_ITEMS[i].cost})`
+    );
+  }
+  const { ns: feNs } = createFrontendEnv();
+  assert.equal(feNs.SHOP_ITEMS.length, 20, 'Expected 20 items in data.js');
+  for (let i = 0; i < sharedApi.SHOP_ITEMS.length; i++) {
+    assert.equal(feNs.SHOP_ITEMS[i].id, sharedApi.SHOP_ITEMS[i].id, `Sync mismatch at index ${i}`);
+    assert.equal(feNs.SHOP_ITEMS[i].cost, sharedApi.SHOP_ITEMS[i].cost, `Cost mismatch for ${feNs.SHOP_ITEMS[i].id}`);
+  }
+  assert.equal(sharedApi.SHOP_ITEM_MAP.get('cull').cost, 10);
+  assert.equal(sharedApi.SHOP_ITEM_MAP.get('essence_reaver').cost, 25);
+  assert.equal(sharedApi.SHOP_ITEM_MAP.get('phantom_dancer').cost, 25);
+  assert.equal(sharedApi.SHOP_ITEM_MAP.get('ludens_echo').cost, 30);
+  assert.equal(sharedApi.SHOP_ITEM_MAP.get('zhonyas_hourglass').cost, 150);
+
+  const dayKey = sharedApi.getHarvestDayKey(Date.now(), 0);
+  const setupUser = async (name, overrides = {}) => {
+    const key = name.toLowerCase();
+    const rec = {
+      username: name,
+      usernameKey: key,
+      discordId: String(Math.floor(Math.random() * 1e9) + 100000),
+      createdAt: Date.now(),
+      achievements: { first_sin_sealed: Date.now() },
+      rewardedAchievements: ['first_sin_sealed'],
+      discordBindRewarded: true,
+      stats: { lifetimeSouls: 10, dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(Date.now(), 0) },
+      shop: { essence: 2000, ownedItems: [], equippedItems: [], itemState: {} },
+      ...overrides,
+    };
+    await kv.put(`user:${key}`, JSON.stringify(rec));
+    const tok = `tok-${key}-${Date.now()}-${Math.random()}`;
+    const hash = await authApi.hashSessionToken(tok);
+    await kv.put(`session:${hash}`, JSON.stringify({ usernameKey: key, createdAt: Date.now() }));
+    return { key, cookie: `${authApi.HOST_SESSION_COOKIE_NAME}=${tok}` };
+  };
+
+  const postShop = async (key, cookie, body) => {
+    if (kv._locks) kv._locks.delete(`lock:shop:${key}`);
+    const res = await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body }),
+      env,
+    });
+    return { status: res.status, data: await res.json() };
+  };
+
+  const doReap = async (key, cookie, target, ritual = 'lantern') => {
+    if (kv._locks) kv._locks.delete(`gap:reap:acct:${key}`);
+    const enc = encodeURIComponent(target.toLowerCase());
+    const res = await soulsKeyApi.onRequestPut({
+      request: makeReq(`/api/souls/${enc}`, {
+        method: 'PUT',
+        cookie,
+        body: { riotId: target, region: 'euw', lastRitual: ritual },
+      }),
+      env,
+      params: { key: enc },
+    });
+    return { status: res.status, data: await res.json() };
+  };
+
+  const origRandom = Math.random;
+  const origNow = Date.now;
+  try {
+    // 2. Slot 4 locked at 49 reaps, unlocked at 50 reaps; Zhonya's uses dedicated Relic Slot
+    const s4 = await setupUser('SlotFourTester', {
+      stats: { lifetimeSouls: 49, dailyStreak: 1, lastStreakDayKey: dayKey },
+      shop: { essence: 2000, ownedItems: ['cull', 'essence_reaver', 'phantom_dancer'], equippedItems: ['cull', 'essence_reaver', 'phantom_dancer'], itemState: {} },
+    });
+    assert.equal((await postShop(s4.key, s4.cookie, { action: 'buy', itemId: 'ludens_echo' })).data.error, 'slots_full');
+    assert.equal((await postShop(s4.key, s4.cookie, { action: 'buy', itemId: 'ludens_echo', slotIndex: 3 })).data.error, 'slot_locked');
+    // Buy Zhonya's even though all 3 active slots are full!
+    const zBuy = await postShop(s4.key, s4.cookie, { action: 'buy', itemId: 'zhonyas_hourglass' });
+    assert.equal(zBuy.status, 200, "Zhonya's should buy cleanly into Relic slot when active slots are full");
+    assert.equal(zBuy.data.isRelic, true);
+    assert.equal(zBuy.data.shop.equippedItems.length, 3, "Zhonya's must NOT consume an active slot");
+    assert.equal(zBuy.data.shop.itemState.zhonyaCharges, 3);
+    // Unlock Slot 4 at 50 lifetimeSouls
+    const u4 = JSON.parse(await kv.get(`user:${s4.key}`));
+    u4.stats.lifetimeSouls = 50;
+    await kv.put(`user:${s4.key}`, JSON.stringify(u4));
+    const buy4 = await postShop(s4.key, s4.cookie, { action: 'buy', itemId: 'ludens_echo' });
+    assert.equal(buy4.status, 200, 'Slot 4 must unlock at 50 reaps');
+    assert.equal(buy4.data.maxEquipped, 4);
+    assert.equal(buy4.data.shop.equippedItems.length, 4);
+    assert.equal((await postShop(s4.key, s4.cookie, { action: 'buy', itemId: 'thornmail' })).data.error, 'slots_full');
+
+    // 3. Cull 5/15 payouts & 1x/account lock even after selling and rebuying
+    const cullU = await setupUser('CullTester');
+    assert.equal((await postShop(cullU.key, cullU.cookie, { action: 'buy', itemId: 'cull' })).status, 200);
+    Math.random = () => 0.99;
+    let cullHour = Math.floor(Date.now() / 3600000);
+    const cullEss = [];
+    for (let i = 1; i <= 15; i++) {
+      await kv.put(`rate:hour:${cullHour}:acct:${cullU.key}`, '0');
+      const r = await doReap(cullU.key, cullU.cookie, `CullV${i}#EUW`, 'lantern');
+      cullEss.push(r.data.essenceGained);
+    }
+    assert.equal(cullEss[4], 2, 'Cull #5 should grant +1 bonus (total 2)');
+    assert.equal(cullEss[9], 2, 'Cull #10 should grant +1 bonus (total 2)');
+    assert.equal(cullEss[14], 11, 'Cull #15 should grant +10 bonus (total 11)');
+    const cullSell = await postShop(cullU.key, cullU.cookie, { action: 'sell', itemId: 'cull' });
+    assert.equal(cullSell.data.refund, 5);
+    assert.equal(cullSell.data.shop.itemState.cullClaimed, true);
+    await postShop(cullU.key, cullU.cookie, { action: 'buy', itemId: 'cull' });
+    await kv.put(`rate:hour:${cullHour}:acct:${cullU.key}`, '0');
+    const afterRetire = await doReap(cullU.key, cullU.cookie, 'CullRetired#EUW', 'lantern');
+    assert.equal(afterRetire.data.essenceGained, 1, 'Cull #16 should grant base 1 Ess and keep counting');
+    let cull20Ess = 0;
+    for (let i = 17; i <= 20; i++) {
+      const r = await doReap(cullU.key, cullU.cookie, `CullV${i}#EUW`, 'lantern');
+      cull20Ess = r.data.essenceGained;
+    }
+    assert.equal(cull20Ess, 2, 'Cull #20 should still grant +1 step bonus (total 2), never re-triggering +10 cashout');
+
+    // 4. Phantom Dancer 25% faster Wisp respawn (x0.75)
+    const pdSrc = fs.readFileSync(path.join(ROOT, 'js/ui/wisps.js'), 'utf8');
+    assert.ok(pdSrc.includes('base * 0.75'), 'Expected Phantom Dancer x0.75 respawn multiplier in wisps.js');
+
+    // 5. Luden's Echo 50% proc + Frozen Heart (+1 catch, +5 Ess, +1.5% rare buff consumed next harvest)
+    const fhU = await setupUser('FrozenTester', {
+      shop: { essence: 500, ownedItems: ['ludens_echo', 'frozen_heart'], equippedItems: ['ludens_echo', 'frozen_heart'], itemState: {} },
+    });
+    const clearWisp = async () => {
+      await kv.delete(`ratelimit:wisp:acct:${fhU.key}`);
+      if (kv._locks) kv._locks.delete(`lock:wisp:acct:${fhU.key}`);
+    };
+    // catch_wisp stores up to 3 when Frozen Heart is equipped (4 total)
+    for (let c = 1; c <= 3; c++) {
+      const cw = await (await soulsApi.onRequestPost({
+        request: makeReq('/api/souls', { method: 'POST', cookie: fhU.cookie, body: { action: 'catch_wisp' } }),
+        env,
+      })).json();
+      assert.equal(cw.wispCount, c, `Frozen Heart catch_wisp should store ${c}/4`);
+    }
+    // Single unified 50% roll: 0.45 (< 0.50) gives +1 base + 2 Luden's = +3 (+5 Frozen Heart = 8 total)
+    await clearWisp();
+    Math.random = () => 0.45;
+    const wHit = await (await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie: fhU.cookie, body: { action: 'claim_wisp' } }),
+      env,
+    })).json();
+    assert.equal(wHit.wispBaseEssence, 1, 'Base 50% Wisp Essence should hit at roll 0.45');
+    assert.equal(wHit.ludensEssenceGained, 2, "Luden's should upgrade the +1 drop to +3 at roll 0.45");
+    assert.equal(wHit.frozenHeartEssenceGained, 3, 'Frozen Heart should grant +3 Ess on Wisp trial');
+    assert.equal(wHit.essenceGained, 6);
+    assert.equal(wHit.frozenHeartRareBuff, true);
+    // Next harvest consumes frozenHeartRareBuff without flashing proc when no champion is encountered
+    const fhReap = await doReap(fhU.key, fhU.cookie, 'FHBuff#EUW', 'lantern');
+    assert.ok(!fhReap.data.itemProcs.includes('frozen_heart_rare'));
+    assert.equal(fhReap.data.shop.itemState.frozenHeartRareBuff, false);
+    // Single unified 50% roll: 0.55 (>= 0.50) misses BOTH base and Luden's (only +5 Frozen Heart)
+    await clearWisp();
+    Math.random = () => 0.55;
+    const wMiss = await (await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie: fhU.cookie, body: { action: 'claim_wisp' } }),
+      env,
+    })).json();
+    assert.equal(wMiss.wispBaseEssence, 0, 'Base 50% Wisp Essence should miss at roll 0.55');
+    assert.equal(wMiss.ludensEssenceGained, 0, "Luden's must not proc separately when the 50% roll misses");
+    assert.equal(wMiss.essenceGained, 3, 'Only Frozen Heart +3 Ess should be awarded on miss');
+
+    // 6. Shadowflame (+3% Twin, 2x cap, +2 Ess on Realm of Death during Surge 18:00-00:00 UTC)
+    const surgeTs = Date.UTC(2026, 11, 25, 21, 0, 0);
+    const sfU = await setupUser('ShadowTester', {
+      stats: { lifetimeSouls: 10, dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(surgeTs, 0) },
+      shop: { essence: 500, ownedItems: ['shadowflame', 'infinity_edge'], equippedItems: ['shadowflame', 'infinity_edge'], itemState: {} },
+    });
+    Date.now = () => surgeTs;
+    Math.random = () => 0.99;
+    const sfSurge = await doReap(sfU.key, sfU.cookie, 'SFSurge#EUW', 'realm_of_death');
+    assert.equal(sfSurge.data.essenceGained, 3, 'Shadowflame Surge Realm should grant 1+2=3 Ess');
+    assert.ok(sfSurge.data.itemProcs.includes('shadowflame_surge'));
+    // Double roll 0.095 (< 0.07 IE + 0.03 SF = 0.10) triggers Shadowflame 2x capped at 2x
+    let sfi = 0;
+    Math.random = () => [0.99, 0.99, 0.095][sfi++] ?? 0.99;
+    const sfCrit = await doReap(sfU.key, sfU.cookie, 'SFCrit#EUW', 'lantern');
+    assert.equal(sfCrit.data.bonusSouls, 2, 'Shadowflame + IE must cap at 2x souls');
+    assert.equal(sfCrit.data.essenceGained, 2, 'Shadowflame + IE must cap at 2x Essence');
+    assert.ok(sfCrit.data.itemProcs.includes('shadowflame'));
+
+    // 7. Sunfire Cape (95 Ess, >= 5m claim, strict 10/hr cap across sell/rebuy)
+    const baseHourTs = Date.UTC(2026, 11, 25, 14, 0, 0);
+    Date.now = () => baseHourTs;
+    const scU = await setupUser('SunfireTester');
+    assert.equal((await postShop(scU.key, scU.cookie, { action: 'buy', itemId: 'sunfire_cape' })).status, 200);
+    assert.equal((await postShop(scU.key, scU.cookie, { action: 'sunfire_claim' })).data.error, 'sunfire_too_early');
+    for (let k = 1; k <= 10; k++) {
+      Date.now = () => baseHourTs + k * 300000;
+      const cl = await postShop(scU.key, scU.cookie, { action: 'sunfire_claim' });
+      assert.equal(cl.status, 200, `Sunfire claim #${k} should succeed`);
+      assert.equal(cl.data.claimsThisHour, k);
+    }
+    Date.now = () => baseHourTs + 11 * 300000;
+    assert.equal((await postShop(scU.key, scU.cookie, { action: 'sunfire_claim' })).data.error, 'sunfire_hourly_cap');
+    // Sell & rebuy in same hour preserves 10/10 cap
+    await postShop(scU.key, scU.cookie, { action: 'sell', itemId: 'sunfire_cape' });
+    await postShop(scU.key, scU.cookie, { action: 'buy', itemId: 'sunfire_cape' });
+    assert.equal((await postShop(scU.key, scU.cookie, { action: 'sunfire_claim' })).data.error, 'sunfire_hourly_cap');
+
+    // 8. Trinity Force: 3 distinct standard rituals -> +4 Ess; repeat resets cycle
+    Date.now = () => baseHourTs;
+    const tfU = await setupUser('TrinityTester', {
+      shop: { essence: 500, ownedItems: ['trinity_force'], equippedItems: ['trinity_force'], itemState: {} },
+    });
+    Math.random = () => 0.99;
+    await doReap(tfU.key, tfU.cookie, 'TF1#EUW', 'lantern');
+    const tfRep = await doReap(tfU.key, tfU.cookie, 'TF2#EUW', 'lantern');
+    assert.deepEqual(tfRep.data.shop.itemState.trinityHistory, ['lantern'], 'Repeat ritual resets cycle to [current]');
+    await doReap(tfU.key, tfU.cookie, 'TF3#EUW', 'shatter');
+    const tfProc = await doReap(tfU.key, tfU.cookie, 'TF4#EUW', 'iron_curse');
+    assert.equal(tfProc.data.essenceGained, 5, '3 distinct rituals should grant 1+4=5 Ess');
+    assert.ok(tfProc.data.itemProcs.includes('trinity_force'));
+    assert.deepEqual(tfProc.data.shop.itemState.trinityHistory, []);
+
+    // 9. Hextech Hexplate hourly lock (sell/rebuy cannot reroll) + 4 modes
+    const altU = await setupUser('AltTester');
+    Math.random = () => 0.3; // picks index 1: essence_surge
+    const altBuy = await postShop(altU.key, altU.cookie, { action: 'buy', itemId: 'experimental_hexplate' });
+    assert.equal(altBuy.data.shop.itemState.hexplateMode, 'essence_surge');
+    await postShop(altU.key, altU.cookie, { action: 'sell', itemId: 'experimental_hexplate' });
+    Math.random = () => 0.9; // try to reroll
+    const altRebuy = await postShop(altU.key, altU.cookie, { action: 'buy', itemId: 'experimental_hexplate' });
+    assert.equal(altRebuy.data.shop.itemState.hexplateMode, 'essence_surge', 'Sell/rebuy must NOT reroll locked mode');
+    Math.random = () => 0.99;
+    const altR1 = await doReap(altU.key, altU.cookie, 'Alt1#EUW', 'lantern');
+    assert.equal(altR1.data.essenceGained, 4, 'Essence Surge should grant 1+3=4 Ess');
+    const uAltCharges = JSON.parse(await kv.get(`user:${altU.key}`));
+    uAltCharges.shop.itemState.hexplateChargesUsed = 5;
+    await kv.put(`user:${altU.key}`, JSON.stringify(uAltCharges));
+    const altR6 = await doReap(altU.key, altU.cookie, 'Alt6#EUW', 'lantern');
+    assert.equal(altR6.data.essenceGained, 1, '6th harvest after 5 charges should grant only base 1 Ess');
+
+    // 10. Sundered Sky 1st-reap opener (guaranteed 2x capped at 2x, 2nd reap normal)
+    const skyU = await setupUser('SkyTester', {
+      shop: { essence: 500, ownedItems: ['sundered_sky', 'infinity_edge'], equippedItems: ['sundered_sky', 'infinity_edge'], itemState: {} },
+    });
+    Math.random = () => 0.99;
+    const sky1 = await doReap(skyU.key, skyU.cookie, 'Sky1#EUW', 'lantern');
+    assert.equal(sky1.data.sunderedSkyProc, true);
+    assert.equal(sky1.data.bonusSouls, 2, 'Sundered Sky opener must guarantee 2x souls (capped at 2x)');
+    assert.equal(sky1.data.essenceGained, 2, 'Sundered Sky opener must guarantee 2x Essence (capped at 2x)');
+    const sky2 = await doReap(skyU.key, skyU.cookie, 'Sky2#EUW', 'lantern');
+    assert.equal(sky2.data.sunderedSkyProc, false);
+    assert.equal(sky2.data.bonusSouls, 1);
+
+    // 11. Zhonya's Hourglass 3-day streak protection & 3-day recharge cooldown
+    const zShop = sharedApi.normalizeShopState({
+      essence: 0,
+      ownedItems: ['zhonyas_hourglass'],
+      equippedItems: [],
+      itemState: { zhonyaCharges: 3, zhonyaRechargeAt: 0, zhonyaConsecutiveDays: 0 },
+    });
+    const prevStats = { dailyStreak: 12, bestDailyStreak: 12, lastStreakDayKey: '2026-12-20' };
+    // Miss 3 UTC days (21, 22, 23), reap on 24th -> streak protected to 13, charges -> 0, enters 3d recharge
+    const d24 = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const zRes = sharedApi.computeNextDailyStreak(prevStats, d24, zShop);
+    assert.equal(zRes.zhonyaProtected, true);
+    assert.equal(zRes.count, 13);
+    assert.equal(zRes.nextItemState.zhonyaCharges, 0);
+    assert.ok(zRes.nextItemState.zhonyaRechargeAt > d24);
+    // Recharge after 3 consecutive daily harvests
+    const zShopCd = sharedApi.normalizeShopState({ ...zShop, itemState: zRes.nextItemState });
+    let stC = { dailyStreak: 13, bestDailyStreak: 13, lastStreakDayKey: '2026-12-24' };
+    let zCur = zShopCd;
+    for (let day = 25; day <= 27; day++) {
+      const r = sharedApi.computeNextDailyStreak(stC, Date.UTC(2026, 11, day, 12, 0, 0), zCur);
+      stC = { dailyStreak: r.count, bestDailyStreak: r.bestCount, lastStreakDayKey: r.lastDayKey };
+      zCur = sharedApi.normalizeShopState({ ...zCur, itemState: r.nextItemState });
+    }
+    assert.equal(zCur.itemState.zhonyaCharges, 3, "Zhonya's should recharge after 3 consecutive daily harvests");
+    assert.equal(zCur.itemState.zhonyaRechargeAt, 0);
+
+    // 12. Permanent Upgrades tab: verify soul_sense removed, purchase all 5 upgrades, verify caps & cosmetics
+    const upgU = await setupUser('UpgradeTester', {
+      shop: { essence: 3000, ownedItems: [], equippedItems: [], itemState: {} },
+    });
+    assert.equal(sharedApi.SHOP_ITEM_MAP.get('sunfire_cape').name, 'Sunfire Aegis');
+    assert.equal(sharedApi.SHOP_ITEM_MAP.get('experimental_hexplate').name, 'Experimental Hexplate');
+    assert.equal(sharedApi.SHOP_UPGRADES.length, 5, 'Expected 5 permanent upgrades after removing Soul Sense');
+    assert.equal((await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'soul_sense' })).data.error, 'invalid_upgrade');
+    assert.equal((await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'lantern_capacity' })).status, 200);
+    const lc2 = await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'lantern_capacity' });
+    assert.equal(lc2.data.hourlyLimit, 16, '2 tiers of Lantern Capacity should grant 14+2=16 hourly limit');
+    assert.equal((await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'lantern_capacity' })).data.error, 'upgrade_maxed');
+    assert.equal((await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'wisp_magnet' })).status, 200);
+    assert.equal((await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'mist_mastery' })).status, 200);
+    assert.equal((await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'twin_echo' })).status, 200);
+    const cos1 = await postShop(upgU.key, upgU.cookie, { action: 'upgrade', upgradeId: 'sanctum_cosmetics' });
+    assert.equal(cos1.data.upgrades.activeCosmeticBorder, 'obsidian_mist');
+    const selLocked = await postShop(upgU.key, upgU.cookie, { action: 'select_cosmetic', borderId: 'crimson_ward' });
+    assert.equal(selLocked.status, 403);
+    const selOk = await postShop(upgU.key, upgU.cookie, { action: 'select_cosmetic', borderId: 'none' });
+    assert.equal(selOk.status, 200);
+    assert.equal(selOk.data.upgrades.activeCosmeticBorder, 'none');
+
+    // 13. Hextech Hexplate omen_pulse only emits hexplate_omen when a champion is encountered
+    const omenU = await setupUser('OmenTester', {
+      shop: {
+        essence: 500,
+        ownedItems: ['experimental_hexplate'],
+        equippedItems: ['experimental_hexplate'],
+        itemState: { hexplateHour: Math.floor(Date.now() / 3600000), hexplateMode: 'omen_pulse', hexplateChargesUsed: 0 },
+      },
+    });
+    Math.random = () => 0.99;
+    const omenReap = await doReap(omenU.key, omenU.cookie, 'Omen1#EUW', 'lantern');
+    assert.ok(!omenReap.data.itemProcs.includes('hexplate_omen'), 'omen_pulse must not emit hexplate_omen without an encounter');
+    let omenRollIdx = 0;
+    Math.random = () => [0.001, 0.99, 0.99][omenRollIdx++] ?? 0.99;
+    const omenHit = await doReap(omenU.key, omenU.cookie, 'Omen2#EUW', 'lantern');
+    assert.ok(omenHit.data.itemProcs.includes('hexplate_omen'), 'omen_pulse should emit hexplate_omen on champion encounter');
+
+    // 14. Sundered Sky opener still triggers even if Kindred denied attempt #1, and passive only emits on champion encounter
+    const skyKindredU = await setupUser('SkyKindredTester', {
+      shop: { essence: 500, ownedItems: ['sundered_sky', 'rabadons_deathcap'], equippedItems: ['sundered_sky', 'rabadons_deathcap'], itemState: {} },
+    });
+    const curHourSky = Math.floor(Date.now() / 3600000);
+    await kv.put(`rate:hour:${curHourSky}:acct:${skyKindredU.key}`, '1'); // simulate prior Kindred-consumed attempt
+    Math.random = () => 0.99;
+    const skyAfterK = await doReap(skyKindredU.key, skyKindredU.cookie, 'SkyAfterK#EUW', 'lantern');
+    assert.equal(skyAfterK.data.sunderedSkyProc, true, 'Sundered Sky opener must still trigger if sunderedSkyLastHour !== hourBucket');
+    const skyPassive = await doReap(skyKindredU.key, skyKindredU.cookie, 'SkyPassive#EUW', 'lantern');
+    assert.equal(skyPassive.data.sunderedSkyProc, false);
+    assert.ok(!skyPassive.data.itemProcs.includes('sundered_sky_passive'), 'Non-encounter harvest must not emit sundered_sky_passive');
+    let skyRollIdx = 0;
+    Math.random = () => [0.001, 0.99, 0.99][skyRollIdx++] ?? 0.99;
+    const skyChamp = await doReap(skyKindredU.key, skyKindredU.cookie, 'SkyChamp#EUW', 'lantern');
+    assert.ok(skyChamp.data.itemProcs.includes('sundered_sky_passive'), 'Non-opener champion encounter must emit sundered_sky_passive');
+    Math.random = () => 0.99;
+
+    // 15. Rabadon's Deathcap emits rabadons_deathcap in bonus quota zone (remainingBeforeReap <= 2)
+    await kv.put(`rate:hour:${curHourSky}:acct:${skyKindredU.key}`, '15'); // limit is 16 -> remainingBefore = 1
+    const rabReap = await doReap(skyKindredU.key, skyKindredU.cookie, 'RabBonus#EUW', 'lantern');
+    assert.ok(rabReap.data.itemProcs.includes('rabadons_deathcap'), "Rabadon's must emit proc when remainingBeforeReap <= 2");
+    assert.ok(rabReap.data.itemProcs.includes('rabadons_deathcap_ess'), "Rabadon's must emit +1 Ess proc on last hourly reap");
+    assert.ok(rabReap.data.essenceGained >= 2, "Rabadon's last hourly reap must grant at least 1 base + 1 bonus Ess");
+
+    // 16. Zhonya's Hourglass persists updated charges on Wisp direct-soul harvest (handleWispClaim)
+    const zWispU = await setupUser('ZhonyaWispTester', {
+      stats: { lifetimeSouls: 20, dailyStreak: 5, bestDailyStreak: 5, lastStreakDayKey: '2026-12-20' },
+      shop: { essence: 100, ownedItems: ['zhonyas_hourglass'], equippedItems: [], itemState: { zhonyaCharges: 3, zhonyaRechargeAt: 0, zhonyaConsecutiveDays: 0 } },
+    });
+    Date.now = () => Date.UTC(2026, 11, 22, 12, 0, 0); // missed 1 UTC day (21st)
+    const zwHour = Math.floor(Date.now() / 3600000);
+    await kv.put(`rate:hour:${zwHour}:acct:${zWispU.key}`, '99'); // force direct_soul mode
+    await kv.delete(`ratelimit:wisp:acct:${zWispU.key}`);
+    if (kv._locks) kv._locks.delete(`lock:wisp:acct:${zWispU.key}`);
+    const zwRes = await (await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie: zWispU.cookie, body: { action: 'claim_wisp' } }),
+      env,
+    })).json();
+    assert.equal(zwRes.mode, 'direct_soul');
+    assert.equal(zwRes.zhonyaProtected, true, "Wisp direct-soul should report zhonyaProtected");
+    assert.equal(zwRes.shop.itemState.zhonyaCharges, 2, "Wisp direct-soul must persist decremented Zhonya charges");
+    const zwStored = JSON.parse(await kv.get(`user:${zWispU.key}`));
+    assert.equal(zwStored.shop.itemState.zhonyaCharges, 2, "KV user record must persist decremented Zhonya charges");
+  } finally {
+    Math.random = origRandom;
+    Date.now = origNow;
+  }
+});
+
+await test('v2.7.0: All 17 shop items animate visibly under the lantern (defer/flush, multi-proc, buy target, offline parity)', () => {
+  const { ns } = createFrontendEnv(['js/core/utils.js', 'js/core/data.js', 'js/ui/shop.js']);
+
+  // Build mock altar strip containing all 17 item slots
+  const slots = new Map();
+  const makeSlot = (id) => {
+    const el = {
+      id,
+      className: 'altar-loadout-slot is-filled',
+      children: [],
+      classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false },
+      appendChild(child) {
+        child.parentNode = this;
+        this.children.push(child);
+      },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx >= 0) this.children.splice(idx, 1);
+      },
+      getAttribute(k) { return k === 'data-altar-item-id' ? id : null; },
+    };
+    return el;
+  };
+  for (const item of ns.SHOP_ITEMS) {
+    slots.set(item.id, makeSlot(item.id));
+  }
+
+  let overlayOpen = false;
+  const scheduled = [];
+  const origDoc = ns.document;
+  const mockAltarStrip = {
+    querySelector(sel) {
+      const m = sel.match(/data-altar-item-id="([^"]+)"/);
+      return m ? slots.get(m[1]) || null : null;
+    },
+    querySelectorAll() {
+      return Array.from(slots.values());
+    },
+    addEventListener() {},
+  };
+
+  // Run inside a dedicated VM so document.querySelector & setTimeout are controlled
+  const sandbox = {
+    window: null,
+    document: {
+      hidden: false,
+      body: { appendChild: () => {}, classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false } },
+      getElementById: (id) => (id === 'altar-loadout-strip' ? mockAltarStrip : null),
+      querySelector: (sel) => (sel === '#reap-overlay:not(.hidden)' ? (overlayOpen ? {} : null) : null),
+      createElement: (tag) => ({
+        tag,
+        className: '',
+        textContent: '',
+        style: {},
+        parentNode: null,
+        addEventListener: () => {},
+      }),
+      addEventListener: () => {},
+    },
+    localStorage: {
+      _m: new Map(),
+      getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+      setItem(k, v) { this._m.set(k, String(v)); },
+      removeItem(k) { this._m.delete(k); },
+    },
+    console, Date, Math, JSON, Promise, RegExp, Array, Object, Number, String, Boolean, Error, URLSearchParams,
+    setTimeout: (fn, ms) => { scheduled.push({ fn, ms }); return scheduled.length; },
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    requestAnimationFrame: (fn) => { return 1; },
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  for (const sp of ['js/core/utils.js', 'js/core/data.js', 'js/ui/shop.js']) {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, sp), 'utf8'), sandbox, { filename: sp });
+  }
+  const sNs = sandbox.SoulHarvester;
+  const shop = new sNs.ShopController({ profile: null });
+  const restarted = [];
+  sNs.utils.restartCssAnimation = (el, cls) => {
+    restarted.push({ id: el && el.id, cls });
+  };
+
+  // 1. Every single one of the 20 shop items must resolve to a valid altar slot with non-empty text
+  assert.equal(sNs.SHOP_ITEMS.length, 20);
+  const sampleProcByItem = {
+    experimental_hexplate: ['hexplate_essence', 'hexplate_soul', 'hexplate_twin', 'hexplate_omen'],
+    muramana: ['muramana_stack', 'muramana_transform', 'muramana_charge', 'muramana_essence', 'muramana_twin', 'muramana_encounter'],
+    hubris: ['hubris_stack', 'hubris_payout', 'hubris_crit', 'hubris_drop_5', 'hubris_drop_0'],
+  };
+  for (const item of sNs.SHOP_ITEMS) {
+    const procIds = sampleProcByItem[item.id] || [item.id];
+    for (const pid of procIds) {
+      const info = shop.resolveAltarProc(pid);
+      assert.ok(info, `Missing ALTAR_PROC_LABELS entry for proc: ${pid} (item: ${item.id})`);
+      assert.equal(info.slotId, item.id, `Proc ${pid} must target altar slot ${item.id}`);
+      assert.ok(info.text && info.text.length > 0, `Proc ${pid} text must be non-empty`);
+    }
+  }
+
+  // 2. Deferral when #reap-overlay is open & flush when returning to altar
+  overlayOpen = true;
+  shop.triggerItemProcEffects(['shadowflame_surge', 'shadowflame']);
+  assert.equal(slots.get('shadowflame').children.length, 0, 'Must defer animation while #reap-overlay is open');
+  assert.equal(shop.pendingAltarProcs.length, 2);
+  overlayOpen = false;
+  shop.flushPendingProcEffects();
+  // Execute flush timer (120ms) and staggered second proc timer (420ms)
+  const flushTimer = scheduled.find((t) => t.ms === 120);
+  assert.ok(flushTimer, 'flushPendingProcEffects must schedule drain timer');
+  flushTimer.fn();
+  assert.equal(slots.get('shadowflame').children.length, 1, 'First Shadowflame proc fires immediately');
+  assert.equal(slots.get('shadowflame').children[0].textContent, '+2 Ess');
+  const staggerTimer = scheduled.find((t) => t.ms === 420);
+  assert.ok(staggerTimer, 'Same-slot second proc must be staggered by 420ms');
+  staggerTimer.fn();
+  assert.equal(slots.get('shadowflame').children.length, 2, 'Second Shadowflame proc must also animate');
+  assert.equal(slots.get('shadowflame').children[1].textContent, 'Crit!');
+
+  // 3. triggerBuyAnimation targets the specific item slot, NOT last filled (Zhonya's)
+  restarted.length = 0;
+  shop.triggerBuyAnimation('cull');
+  assert.ok(restarted.some((r) => r.id === 'cull' && r.cls === 'shop-buy-pop'), 'Buy animation must target cull slot');
+  assert.ok(!restarted.some((r) => r.id === 'zhonyas_hourglass'), 'Buy animation must NOT hit Zhonya slot when buying cull');
+
+  // 4. Sunfire Aegis retains banked timer & hourly claims across same-hour sell/rebuy
+  const sfHourBucket = Math.floor(Date.now() / 3600000);
+  shop.state = sNs.normalizeShopState({
+    essence: 500,
+    ownedItems: ['sunfire_cape'],
+    equippedItems: ['sunfire_cape'],
+    itemState: { sunfireHourBucket: sfHourBucket, sunfireClaimsThisHour: 3, sunfireAccumMs: 0, sunfireLastClaimAt: Date.now() },
+  });
+  shop.sunfireElapsedSec = 215;
+  shop.performAction('sell', 'sunfire_cape');
+  assert.equal(shop.state.itemState.sunfireAccumMs, 215000, 'Selling Sunfire Aegis must bank elapsed ms');
+  assert.equal(shop.state.itemState.sunfireClaimsThisHour, 3, 'Selling Sunfire Aegis must preserve hourly claims');
+  assert.equal(shop.sunfireElapsedSec, 215, 'Client timer must remain banked while sold in same hour');
+  shop.sunfireElapsedSec = 0; // simulate page reload
+  shop.performAction('buy', 'sunfire_cape');
+  assert.equal(shop.sunfireElapsedSec, 215, 'Rebuying Sunfire Aegis in same hour must resume banked seconds');
+  assert.equal(shop.state.itemState.sunfireClaimsThisHour, 3, 'Rebuying Sunfire Aegis must retain hourly claims');
+  // Every single tickSunfire() persists to localStorage (no 2-3s rollback on refresh) & claims at 300s (05:00)
+  shop.sunfireElapsedSec = 298;
+  shop.tickSunfire();
+  assert.equal(shop.sunfireElapsedSec, 299);
+  const savedAfter299 = JSON.parse(sandbox.localStorage.getItem('sh_sunfire_elapsed_sec_v1'));
+  assert.equal(savedAfter299.sec, 299, 'tickSunfire must save elapsed seconds on every tick');
+  const essBefore300 = shop.state.essence;
+  shop.tickSunfire();
+  assert.equal(shop.state.essence, essBefore300 + 1, 'Reaching 05:00 (300s) must award +1 Mist Essence');
+  assert.equal(shop.state.itemState.sunfireClaimsThisHour, 4);
+  assert.equal(shop.sunfireElapsedSec, 0, 'Timer must reset to 00:00 after payout');
+
+  // 5. Offline Frozen Heart buff cleared on Kalista & Kindred
+  shop.state = sNs.normalizeShopState({
+    essence: 0,
+    ownedItems: ['frozen_heart'],
+    equippedItems: ['frozen_heart'],
+    itemState: { frozenHeartRareBuff: true },
+  });
+  const kalOff = shop.applyOfflineHarvest({ kalistaSaved: true, isChampion: true });
+  assert.ok(kalOff.itemProcs.includes('frozen_heart_rare'));
+  assert.equal(shop.state.itemState.frozenHeartRareBuff, false);
+  shop.state.itemState.frozenHeartRareBuff = true;
+  const kinOff = shop.applyOfflineHarvest({ kindredDenied: true, isChampion: true });
+  assert.ok(kinOff.itemProcs.includes('frozen_heart_rare'));
+  assert.equal(shop.state.itemState.frozenHeartRareBuff, false);
+
+  // 6. Offline Zhonya's Hourglass streak protection & recharge via data.js
+  const zShop = sNs.normalizeShopState({
+    essence: 0,
+    ownedItems: ['zhonyas_hourglass'],
+    equippedItems: [],
+    itemState: { zhonyaCharges: 3, zhonyaRechargeAt: 0, zhonyaConsecutiveDays: 0 },
+  });
+  const zOffline = sNs.computeNextDailyStreak(
+    { dailyStreak: 8, bestDailyStreak: 8, lastStreakDayKey: '2026-12-20' },
+    Date.UTC(2026, 11, 22, 12, 0, 0),
+    zShop
+  );
+  assert.equal(zOffline.zhonyaProtected, true, 'Offline Zhonya must protect missed streak day');
+  assert.equal(zOffline.count, 9);
+  assert.equal(zOffline.nextItemState.zhonyaCharges, 2);
+
+  // 7. Offline stack tick labels resolve dynamically
+  shop.state = sNs.normalizeShopState({
+    essence: 0,
+    ownedItems: ['cull', 'essence_reaver', 'seraphs_embrace', 'trinity_force'],
+    equippedItems: ['cull', 'essence_reaver', 'seraphs_embrace', 'trinity_force'],
+    itemState: { cullCount: 3, essenceReaverCount: 2, seraphsCount: 5, trinityHistory: ['lantern', 'shatter'] },
+  });
+  assert.equal(shop.resolveAltarProc('cull_stack').text, '3/15');
+  assert.equal(shop.resolveAltarProc('essence_reaver_stack').text, '2/3');
+  assert.equal(shop.resolveAltarProc('seraphs_stack').text, '5/6');
+  assert.equal(shop.resolveAltarProc('trinity_stack').text, '2/3');
+
+  // 8. Every single one of the 17 items shows its core mechanic under the inventory bar
+  for (const item of sNs.SHOP_ITEMS) {
+    const lbl = shop.getLiveItemProgressLabel(item.id);
+    assert.ok(lbl && lbl.length > 0, `Item ${item.id} must have a core mechanic label under inventory`);
+    assert.notEqual(lbl, item.shortStat, `Item ${item.id} must not fall back to generic shortStat (${item.shortStat})`);
+  }
+  assert.equal(shop.getLiveItemProgressLabel('phantom_dancer'), '-25% Wisp');
+  assert.equal(shop.getLiveItemProgressLabel('ludens_echo'), '50% +2 Ess');
+
+  // 9. NEW badge & icon shake (.has-new) automatically reappear whenever a new item is added to the catalog
+  let badgeHidden = true;
+  let btnHasNew = false;
+  shop.navNewBadgeEl = { classList: { toggle: (cls, force) => { if (cls === 'hidden') badgeHidden = Boolean(force); } } };
+  shop.navBtn = { classList: { toggle: (cls, force) => { if (cls === 'has-new') btnHasNew = Boolean(force); } } };
+  shop.backdrop = { classList: { remove: () => {}, add: () => {} } };
+  sandbox.localStorage.setItem('sh_shop_seen_v1', '1');
+  shop.syncNewBadge();
+  assert.equal(badgeHidden, false, 'Legacy seen="1" must show NEW badge for new items');
+  assert.equal(btnHasNew, true, 'Legacy seen="1" must enable .has-new shake on Shop icon');
+  shop.open();
+  assert.equal(badgeHidden, true, 'Opening shop must hide NEW badge for current catalog');
+  assert.equal(btnHasNew, false, 'Opening shop must stop .has-new shake on Shop icon');
+  sNs.SHOP_ITEMS.push({ id: 'future_test_blade', name: 'Future Blade', cost: 200, accent: '#fff', shortStat: 'Test', description: 'Test' });
+  shop.syncNewBadge();
+  assert.equal(badgeHidden, false, 'Adding a new item to SHOP_ITEMS must make NEW badge reappear');
+  assert.equal(btnHasNew, true, 'Adding a new item to SHOP_ITEMS must restart .has-new shake');
+  sNs.SHOP_ITEMS.pop();
+
+  // 10. Shop category filter pills & Named Build Synergies (2+ items per category)
+  const validCatIds = new Set(sNs.SHOP_CATEGORIES.map((c) => c.id).filter((id) => id !== 'all'));
+  for (const item of sNs.SHOP_ITEMS) {
+    const cats = sNs.getShopItemCategories(item.id);
+    assert.ok(cats.length >= 1, `Item ${item.id} must have at least 1 category`);
+    for (const c of cats) assert.ok(validCatIds.has(c), `Invalid category "${c}" on item ${item.id}`);
+  }
+  assert.equal(
+    sNs.getActiveBuildSynergies({ ownedItems: ['phantom_dancer'], equippedItems: ['phantom_dancer'] }).length,
+    0,
+    '1 item should not trigger a synergy'
+  );
+  const wisp2 = sNs.getActiveBuildSynergies({
+    ownedItems: ['phantom_dancer', 'ludens_echo'],
+    equippedItems: ['phantom_dancer', 'ludens_echo'],
+  });
+  assert.equal(wisp2[0].name, 'Wisp Stalker');
+  assert.equal(wisp2[0].tier, 2);
+  const wisp3 = sNs.getActiveBuildSynergies({
+    ownedItems: ['phantom_dancer', 'ludens_echo', 'frozen_heart'],
+    equippedItems: ['phantom_dancer', 'ludens_echo', 'frozen_heart'],
+  });
+  assert.equal(wisp3[0].name, 'Wisp Sovereign');
+  assert.equal(wisp3[0].tier, 3);
+  const hybrid = sNs.getActiveBuildSynergies({
+    ownedItems: ['phantom_dancer', 'frozen_heart', 'infinity_edge', 'shadowflame'],
+    equippedItems: ['phantom_dancer', 'frozen_heart', 'infinity_edge', 'shadowflame'],
+  });
+  assert.equal(hybrid.length, 2, 'Should detect both Wisp and Twin synergies');
+  assert.ok(hybrid.some((s) => s.name === 'Wisp Stalker'));
+  assert.ok(hybrid.some((s) => s.name === 'Twin Reaper'));
+  // Category filter renders only matching items in ascending price order
+  shop.itemGridEl = { innerHTML: '' };
+  shop.filterBarEl = { innerHTML: '' };
+  shop.setCategoryFilter('wisps');
+  assert.ok(shop.itemGridEl.innerHTML.includes('phantom_dancer'));
+  assert.ok(shop.itemGridEl.innerHTML.includes('ludens_echo'));
+  assert.ok(shop.itemGridEl.innerHTML.includes('frozen_heart'));
+  assert.ok(!shop.itemGridEl.innerHTML.includes('infinity_edge'));
+  shop.setCategoryFilter('all');
+  void origDoc;
+});
+
+await test('v2.7.0 Audit: Zero extra KV writes/keys, full 17-item sell cancellation, Cull mid-progress & Upgrades', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+
+  const dayKey = sharedApi.getHarvestDayKey(Date.now(), 0);
+  const setupTrackedEnv = async (name, userOverrides = {}) => {
+    const kv = new MockKV();
+    const putKeys = [];
+    const origPut = kv.put.bind(kv);
+    kv.put = async (k, v, o) => {
+      putKeys.push(k);
+      return origPut(k, v, o);
+    };
+    const env = { SOUL_KV: kv };
+    const key = name.toLowerCase();
+    const rec = {
+      username: name,
+      usernameKey: key,
+      discordId: String(Math.floor(Math.random() * 1e9) + 200000),
+      createdAt: Date.now(),
+      achievements: { first_sin_sealed: Date.now() },
+      rewardedAchievements: ['first_sin_sealed'],
+      discordBindRewarded: true,
+      stats: { lifetimeSouls: 60, dailyStreak: 1, lastStreakDayKey: dayKey },
+      shop: { essence: 5000, ownedItems: [], equippedItems: [], itemState: {} },
+      ...userOverrides,
+    };
+    await origPut(`user:${key}`, JSON.stringify(rec));
+    const tok = `audit-${key}-${Date.now()}-${Math.random()}`;
+    const hash = await authApi.hashSessionToken(tok);
+    await origPut(`session:${hash}`, JSON.stringify({ usernameKey: key, createdAt: Date.now() }));
+    const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${tok}`;
+    return { kv, env, key, cookie, putKeys };
+  };
+
+  const origRandom = Math.random;
+  try {
+    Math.random = () => 0.99;
+
+    // 1. Zero extra KV keys & zero extra DB writes on harvest with full build + relic + all 5 upgrades
+    const bare = await setupTrackedEnv('BareWarden');
+    const full = await setupTrackedEnv('FullWarden', {
+      shop: {
+        essence: 5000,
+        ownedItems: ['cull', 'essence_reaver', 'trinity_force', 'rabadons_deathcap', 'zhonyas_hourglass'],
+        equippedItems: ['cull', 'essence_reaver', 'trinity_force', 'rabadons_deathcap'],
+        itemState: { zhonyaCharges: 3, zhonyaRechargeAt: 0, zhonyaConsecutiveDays: 0 },
+        upgrades: {
+          lantern_capacity: 2,
+          wisp_magnet: 3,
+          mist_mastery: 3,
+          twin_echo: 2,
+          sanctum_cosmetics: 3,
+          activeCosmeticBorder: 'crimson_ward',
+        },
+      },
+      upgrades: {
+        lantern_capacity: 2,
+        wisp_magnet: 3,
+        mist_mastery: 3,
+        twin_echo: 2,
+        sanctum_cosmetics: 3,
+        activeCosmeticBorder: 'crimson_ward',
+      },
+    });
+
+    bare.putKeys.length = 0;
+    full.putKeys.length = 0;
+    const bareRes = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/auditbare%23euw', {
+        method: 'PUT',
+        cookie: bare.cookie,
+        body: { riotId: 'AuditBare#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env: bare.env,
+      params: { key: 'auditbare%23euw' },
+    })).json();
+    const fullRes = await (await soulsKeyApi.onRequestPut({
+      request: makeReq('/api/souls/auditfull%23euw', {
+        method: 'PUT',
+        cookie: full.cookie,
+        body: { riotId: 'AuditFull#EUW', region: 'euw', lastRitual: 'lantern' },
+      }),
+      env: full.env,
+      params: { key: 'auditfull%23euw' },
+    })).json();
+    assert.equal(bareRes.ok, true);
+    assert.equal(fullRes.ok, true);
+    assert.equal(full.putKeys.length, bare.putKeys.length, 'Full build + relic + 5 upgrades must use ZERO extra KV writes');
+    const extraKeys = full.putKeys.filter((k) => !/^(soul:|user:|rate:hour:|gap:reap:|daily:|leaderboard:|feed:|reaps:)/.test(k));
+    assert.deepEqual(extraKeys, [], 'Must create zero extra KV keys per item or upgrade');
+
+    // 2. grantUserAchievement must preserve upgrades
+    const achTest = await sharedApi.grantUserAchievement(
+      full.kv,
+      JSON.parse(await full.kv.get(`user:${full.key}`)),
+      sharedApi.ACHIEVEMENT_IDS.WHISPER_LANTERN,
+      Date.now()
+    );
+    assert.equal(achTest.granted, true);
+    assert.equal(achTest.user.upgrades.lantern_capacity, 2, 'grantUserAchievement must preserve upgrades');
+    assert.equal(achTest.user.shop.upgrades.sanctum_cosmetics, 3, 'grantUserAchievement must preserve shop.upgrades');
+    assert.equal(achTest.user.upgrades.activeCosmeticBorder, 'crimson_ward');
+
+    // 3. Sell cancellation & exact 50% refund for ALL 17 items
+    const sellEnv = await setupTrackedEnv('SellAllTester', {
+      shop: { essence: 10000, ownedItems: [], equippedItems: [], itemState: {} },
+    });
+    const postSellShop = async (body) => {
+      if (sellEnv.kv._locks) sellEnv.kv._locks.delete(`lock:shop:${sellEnv.key}`);
+      const r = await shopApi.onRequestPost({
+        request: makeReq('/api/shop', { method: 'POST', cookie: sellEnv.cookie, body }),
+        env: sellEnv.env,
+      });
+      return { status: r.status, data: await r.json() };
+    };
+    for (const item of sharedApi.SHOP_ITEMS) {
+      const b = await postSellShop({ action: 'buy', itemId: item.id });
+      assert.equal(b.status, 200, `Should buy ${item.id}`);
+      const s = await postSellShop({ action: 'sell', itemId: item.id });
+      assert.equal(s.status, 200, `Should sell ${item.id}`);
+      assert.equal(s.data.refund, Math.floor(item.cost * 0.5), `Sell refund for ${item.id} must be 50% floored`);
+      assert.ok(!s.data.shop.ownedItems.includes(item.id), `${item.id} removed from ownedItems`);
+      assert.ok(!s.data.shop.equippedItems.includes(item.id), `${item.id} removed from equippedItems`);
+    }
+
+    // 4. Specific sell cancellation checks: Frozen Heart wispCount clamp (3 -> 2) & rare buff clear
+    const fhSell = await setupTrackedEnv('FHSellTester', {
+      stats: { lifetimeSouls: 20, wispCount: 3, dailyStreak: 1, lastStreakDayKey: dayKey },
+      shop: {
+        essence: 100,
+        ownedItems: ['frozen_heart'],
+        equippedItems: ['frozen_heart'],
+        itemState: { frozenHeartRareBuff: true },
+      },
+    });
+    const fhSellRes = await (await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie: fhSell.cookie, body: { action: 'sell', itemId: 'frozen_heart' } }),
+      env: fhSell.env,
+    })).json();
+    assert.equal(fhSellRes.shop.itemState.frozenHeartRareBuff, false, 'Selling Frozen Heart must clear rare buff');
+    const fhUserAfter = JSON.parse(await fhSell.kv.get(`user:${fhSell.key}`));
+    assert.equal(fhUserAfter.stats.wispCount, 2, 'Selling Frozen Heart with wispCount=3 must clamp to 2');
+
+    // 5. Cull mid-progress: selling pauses counting, rebuying resumes from saved cullCount
+    const cullMid = await setupTrackedEnv('CullMidTester', {
+      shop: { essence: 500, ownedItems: ['cull'], equippedItems: ['cull'], itemState: {} },
+    });
+    const reapMid = async (target) => {
+      if (cullMid.kv._locks) cullMid.kv._locks.delete(`gap:reap:acct:${cullMid.key}`);
+      const enc = encodeURIComponent(target.toLowerCase());
+      return (await soulsKeyApi.onRequestPut({
+        request: makeReq(`/api/souls/${enc}`, {
+          method: 'PUT',
+          cookie: cullMid.cookie,
+          body: { riotId: target, region: 'euw', lastRitual: 'lantern' },
+        }),
+        env: cullMid.env,
+        params: { key: enc },
+      })).json();
+    };
+    await reapMid('CM1#EUW');
+    await reapMid('CM2#EUW');
+    await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie: cullMid.cookie, body: { action: 'sell', itemId: 'cull' } }),
+      env: cullMid.env,
+    });
+    const whileSold = await reapMid('CM3#EUW');
+    assert.equal(whileSold.shop.itemState.cullCount, 2, 'Sold Cull must NOT increment cullCount');
+    if (cullMid.kv._locks) cullMid.kv._locks.delete(`lock:shop:${cullMid.key}`);
+    await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie: cullMid.cookie, body: { action: 'buy', itemId: 'cull' } }),
+      env: cullMid.env,
+    });
+    const resumed = await reapMid('CM4#EUW');
+    assert.equal(resumed.shop.itemState.cullCount, 3, 'Rebought Cull must resume from saved cullCount');
+
+    // 6. Rabadon's sell drops cap by 2; Sunfire sell blocks claim; Zhonya sell stops streak freeze
+    const capSell = await setupTrackedEnv('CapSellTester', {
+      shop: { essence: 500, ownedItems: ['rabadons_deathcap', 'sunfire_cape', 'zhonyas_hourglass'], equippedItems: ['rabadons_deathcap', 'sunfire_cape'], itemState: { zhonyaCharges: 3 } },
+    });
+    const capAfter = await (await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie: capSell.cookie, body: { action: 'sell', itemId: 'rabadons_deathcap' } }),
+      env: capSell.env,
+    })).json();
+    assert.equal(capAfter.hourlyLimit, 14, "Selling Rabadon's must drop hourlyLimit back to 14");
+    if (capSell.kv._locks) capSell.kv._locks.delete(`lock:shop:${capSell.key}`);
+    await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie: capSell.cookie, body: { action: 'sell', itemId: 'sunfire_cape' } }),
+      env: capSell.env,
+    });
+    if (capSell.kv._locks) capSell.kv._locks.delete(`lock:shop:${capSell.key}`);
+    const sfDenied = await (await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie: capSell.cookie, body: { action: 'sunfire_claim' } }),
+      env: capSell.env,
+    })).json();
+    assert.equal(sfDenied.error, 'not_equipped', 'Selling Sunfire must cancel sunfire_claim');
+    const zSold = sharedApi.computeNextDailyStreak(
+      { dailyStreak: 10, bestDailyStreak: 10, lastStreakDayKey: '2026-12-20' },
+      Date.UTC(2026, 11, 22, 12, 0, 0),
+      sharedApi.normalizeShopState({ essence: 0, ownedItems: [], equippedItems: [], itemState: { zhonyaCharges: 3 } })
+    );
+    assert.equal(zSold.zhonyaProtected, false, 'Sold Zhonya must NOT protect daily streak');
+    assert.equal(zSold.count, 1);
+
+    // 7. Upgrade helper math: mist_mastery, twin_echo, wisp_magnet in wisps.js
+    const fullShop = sharedApi.normalizeShopState({
+      essence: 0,
+      upgrades: { lantern_capacity: 2, wisp_magnet: 3, mist_mastery: 3, twin_echo: 2, sanctum_cosmetics: 3, activeCosmeticBorder: 'crimson_ward' },
+    });
+    assert.equal(sharedApi.getShopHourlyBonus(fullShop), 2);
+    assert.equal(sharedApi.getUpgradeRareBonus(fullShop), 0.003);
+    assert.equal(sharedApi.getUpgradeTwinChance(fullShop), 0.01);
+    assert.equal(sharedApi.getActiveCosmeticBorder(fullShop), 'crimson_ward');
+    const wispSrc = fs.readFileSync(path.join(ROOT, 'js/ui/wisps.js'), 'utf8');
+    assert.ok(wispSrc.includes("getUpgradeTier('wisp_magnet') * 2000"), 'wisps.js must extend lifetime by +2s per wisp_magnet tier');
+
+    // 8. Server Sunfire Aegis sell/rebuy retains banked minutes & resumes timer without counting unequipped time
+    const origDateNow = Date.now;
+    try {
+      const t0 = Date.UTC(2026, 11, 25, 16, 0, 0);
+      Date.now = () => t0;
+      const sfResume = await setupTrackedEnv('SFResumeTester', {
+        shop: { essence: 500, ownedItems: [], equippedItems: [], itemState: {} },
+      });
+      const callSf = async (body) => {
+        if (sfResume.kv._locks) sfResume.kv._locks.delete(`lock:shop:${sfResume.key}`);
+        return (await shopApi.onRequestPost({
+          request: makeReq('/api/shop', { method: 'POST', cookie: sfResume.cookie, body }),
+          env: sfResume.env,
+        })).json();
+      };
+      await callSf({ action: 'buy', itemId: 'sunfire_cape' });
+      Date.now = () => t0 + 215 * 1000;
+      const soldSf = await callSf({ action: 'sell', itemId: 'sunfire_cape', sunfireElapsedSec: 215 });
+      assert.equal(soldSf.shop.itemState.sunfireAccumMs, 215000, 'Server must bank 215s on sell');
+      // Wait 120s while unequipped -> must NOT count toward timer
+      Date.now = () => t0 + 335 * 1000;
+      const reboughtSf = await callSf({ action: 'buy', itemId: 'sunfire_cape' });
+      assert.equal(reboughtSf.shop.itemState.sunfireAccumMs, 215000, 'Rebuy must preserve 215s banked');
+      // 5s after rebuy (220s active total) -> still too early
+      Date.now = () => t0 + 340 * 1000;
+      const earlySf = await callSf({ action: 'sunfire_claim' });
+      assert.equal(earlySf.error, 'sunfire_too_early');
+      // 85s after rebuy (215 + 85 = 300s active total) -> claim succeeds & resets accumMs
+      Date.now = () => t0 + 420 * 1000;
+      const okSf = await callSf({ action: 'sunfire_claim' });
+      assert.equal(okSf.claimsThisHour, 1);
+      assert.equal(okSf.shop.itemState.sunfireAccumMs, 0);
+      // Legacy equipped record with sunfireLastClaimAt === 0 must not be permanently stuck
+      const legacySf = await setupTrackedEnv('SFLegacyTester', {
+        shop: {
+          essence: 100,
+          ownedItems: ['sunfire_cape'],
+          equippedItems: ['sunfire_cape'],
+          itemState: { sunfireHourBucket: Math.floor(Date.now() / 3600000), sunfireClaimsThisHour: 0, sunfireLastClaimAt: 0, sunfireAccumMs: 0 },
+        },
+      });
+      const legacyClaim = await (await shopApi.onRequestPost({
+        request: makeReq('/api/shop', { method: 'POST', cookie: legacySf.cookie, body: { action: 'sunfire_claim' } }),
+        env: legacySf.env,
+      })).json();
+      assert.equal(legacyClaim.ok, true, 'Legacy Sunfire record with sunfireLastClaimAt=0 should claim cleanly');
+      assert.equal(legacyClaim.claimsThisHour, 1);
+    } finally {
+      Date.now = origDateNow;
+    }
+
+    // 9. Manamune -> Muramana (115 Ess, sell 57, 25 stacks, sell preserves stacks/parity, transformed buffs & 2x cap)
+    const muraEnv = await setupTrackedEnv('MuramanaTester', {
+      shop: { essence: 1000, ownedItems: [], equippedItems: [], itemState: {} },
+    });
+    const muraShop = async (body) => {
+      if (muraEnv.kv._locks) muraEnv.kv._locks.delete(`lock:shop:${muraEnv.key}`);
+      return (await shopApi.onRequestPost({
+        request: makeReq('/api/shop', { method: 'POST', cookie: muraEnv.cookie, body }),
+        env: muraEnv.env,
+      })).json();
+    };
+    const muraReap = async (target) => {
+      if (muraEnv.kv._locks) muraEnv.kv._locks.delete(`gap:reap:acct:${muraEnv.key}`);
+      const enc = encodeURIComponent(target.toLowerCase());
+      return (await soulsKeyApi.onRequestPut({
+        request: makeReq(`/api/souls/${enc}`, {
+          method: 'PUT',
+          cookie: muraEnv.cookie,
+          body: { riotId: target, region: 'euw', lastRitual: 'lantern' },
+        }),
+        env: muraEnv.env,
+        params: { key: enc },
+      })).json();
+    };
+    const muraHour = Math.floor(Date.now() / 3600000);
+    assert.equal((await muraShop({ action: 'buy', itemId: 'muramana' })).ok, true);
+    // Stack 1..10 (no bonus yet)
+    Math.random = () => 0.99;
+    for (let i = 1; i <= 10; i++) {
+      await muraEnv.kv.put(`rate:hour:${muraHour}:acct:${muraEnv.key}`, '0');
+      const r = await muraReap(`MuraS${i}#EUW`);
+      assert.equal(r.essenceGained, 1, 'Untransformed Manamune must give no bonus Essence');
+      assert.equal(r.shop.itemState.muramanaStacks, i);
+      assert.equal(r.muramanaTransformed, false);
+    }
+    // Sell at 10/25 -> refund 55, preserves muramanaStacks=10, stops counting while sold
+    const muraSold10 = await muraShop({ action: 'sell', itemId: 'muramana' });
+    assert.equal(muraSold10.refund, 55);
+    assert.equal(muraSold10.shop.itemState.muramanaStacks, 10);
+    await muraEnv.kv.put(`rate:hour:${muraHour}:acct:${muraEnv.key}`, '0');
+    const muraWhileSold = await muraReap('MuraSold#EUW');
+    assert.equal(muraWhileSold.shop.itemState.muramanaStacks, 10, 'Sold Manamune must not stack');
+    // Rebuy & jump to 24/25 -> #25 transforms to Muramana
+    await muraShop({ action: 'buy', itemId: 'muramana' });
+    const uMura24 = JSON.parse(await muraEnv.kv.get(`user:${muraEnv.key}`));
+    uMura24.shop.itemState.muramanaStacks = 24;
+    await muraEnv.kv.put(`user:${muraEnv.key}`, JSON.stringify(uMura24));
+    await muraEnv.kv.put(`rate:hour:${muraHour}:acct:${muraEnv.key}`, '0');
+    const muraTrans = await muraReap('Mura25#EUW');
+    assert.equal(muraTrans.shop.itemState.muramanaStacks, 25);
+    assert.equal(muraTrans.muramanaTransformed, true);
+    assert.ok(muraTrans.itemProcs.includes('muramana_transform'));
+    // Transformed harvest #1 (parity false -> true, no bonus) & #2 (parity true -> false, +1 Ess)
+    await muraEnv.kv.put(`rate:hour:${muraHour}:acct:${muraEnv.key}`, '0');
+    const muraH1 = await muraReap('MuraT1#EUW');
+    assert.equal(muraH1.essenceGained, 1);
+    assert.equal(muraH1.shop.itemState.muramanaParity, true);
+    assert.ok(muraH1.itemProcs.includes('muramana_charge'));
+    await muraEnv.kv.put(`rate:hour:${muraHour}:acct:${muraEnv.key}`, '0');
+    const muraH2 = await muraReap('MuraT2#EUW');
+    assert.equal(muraH2.essenceGained, 2, 'Transformed Muramana must grant +1 Ess every 2nd valid harvest');
+    assert.equal(muraH2.shop.itemState.muramanaParity, false);
+    assert.ok(muraH2.itemProcs.includes('muramana_essence'));
+    // Twin Harvest (+1%) & rare encounter (+1%) proc checks
+    let mi = 0;
+    Math.random = () => [0.99, 0.99, 0.005][mi++] ?? 0.99;
+    await muraEnv.kv.put(`rate:hour:${muraHour}:acct:${muraEnv.key}`, '0');
+    const muraTwin = await muraReap('MuraTwin#EUW');
+    assert.equal(muraTwin.bonusSouls, 2, 'Muramana Twin Harvest capped at 2x');
+    assert.ok(muraTwin.itemProcs.includes('muramana_twin'));
+    assert.ok(muraTwin.itemProcs.includes('twin_harvest'));
+    // Post-card Twin Harvest callout collapses all Twin-% items into one "Twin Harvest (Crit)"
+    const { ns: rsNs } = createFrontendEnv();
+    const rsSrc = fs.readFileSync(path.join(ROOT, 'js/ui/reapStage.js'), 'utf8');
+    const rsBox = {
+      window: null,
+      document: { getElementById: () => null, querySelector: () => null, body: { classList: { add: () => {}, remove: () => {}, toggle: () => {}, contains: () => false } }, addEventListener: () => {} },
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      console, Date, Math, JSON, Promise, RegExp, Array, Object, Number, String, Boolean, Error, URLSearchParams,
+      setTimeout, clearTimeout, setInterval, clearInterval,
+    };
+    rsBox.window = rsBox;
+    vm.createContext(rsBox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/utils.js'), 'utf8'), rsBox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/data.js'), 'utf8'), rsBox);
+    vm.runInContext(rsSrc, rsBox);
+    const stageInst = new rsBox.SoulHarvester.ReapStageController();
+    const callout = stageInst.buildEssenceCalloutHtml(2, ['twin_harvest', 'infinity_edge', 'shadowflame', 'hexplate_twin', 'muramana_twin']);
+    assert.ok(callout.includes('Twin Harvest (Crit)'), 'Post-card must show Twin Harvest (Crit)');
+    assert.ok(!callout.includes('Infinity Edge'), 'Post-card must not mention Infinity Edge for Twin Harvest');
+    assert.ok(!callout.includes('Shadowflame (2x)'), 'Post-card must not mention Shadowflame for Twin Harvest');
+    assert.ok(!callout.includes('Hexplate'), 'Post-card must not mention Hexplate for Twin Harvest');
+    assert.ok(!callout.includes('Muramana (2x)'), 'Post-card must not mention Muramana for Twin Harvest');
+    assert.equal((callout.match(/Twin Harvest \(Crit\)/g) || []).length, 1, 'Twin Harvest (Crit) must appear only once');
+    void rsNs;
+    // Sell at 25/25 preserves transformed stacks & parity
+    const muraSold25 = await muraShop({ action: 'sell', itemId: 'muramana' });
+    assert.equal(muraSold25.shop.itemState.muramanaStacks, 25);
+    assert.equal(muraSold25.shop.itemState.muramanaParity, true);
+    // 10. Thrice Arsenal Bronze achievement unlocks once when filling the first 3 active slots
+    const taEnv = await setupTrackedEnv('ThriceTester', {
+      shop: { essence: 500, ownedItems: [], equippedItems: [], itemState: {} },
+    });
+    const taBuy = async (itemId) => {
+      if (taEnv.kv._locks) taEnv.kv._locks.delete(`lock:shop:${taEnv.key}`);
+      return (await shopApi.onRequestPost({
+        request: makeReq('/api/shop', { method: 'POST', cookie: taEnv.cookie, body: { action: 'buy', itemId } }),
+        env: taEnv.env,
+      })).json();
+    };
+    const taSell = async (itemId) => {
+      if (taEnv.kv._locks) taEnv.kv._locks.delete(`lock:shop:${taEnv.key}`);
+      return (await shopApi.onRequestPost({
+        request: makeReq('/api/shop', { method: 'POST', cookie: taEnv.cookie, body: { action: 'sell', itemId } }),
+        env: taEnv.env,
+      })).json();
+    };
+    const b1 = await taBuy('cull'); // 10
+    assert.deepEqual(b1.unlockedAchievements, []);
+    const b2 = await taBuy('essence_reaver'); // 25
+    assert.deepEqual(b2.unlockedAchievements, []);
+    const b3 = await taBuy('phantom_dancer'); // 25 -> fills 3 slots, unlocks Thrice Arsenal (+1 Bronze Ess)
+    assert.deepEqual(b3.unlockedAchievements, ['thrice_arsenal']);
+    assert.equal(b3.shop.essence, 500 - 10 - 25 - 25 + 1, 'Thrice Arsenal should grant +1 Bronze Mist Essence once');
+    // Sell & rebuy 3rd item must NOT double-award
+    await taSell('phantom_dancer');
+    const b4 = await taBuy('phantom_dancer');
+    assert.deepEqual(b4.unlockedAchievements, []);
+    assert.equal(b4.shop.essence, 500 - 10 - 25 - 25 + 1 + 12 - 25, 'Rebuying 3rd slot must not double-award Thrice Arsenal');
+    // Frontend transform sound & visual swap check
+    const audioSrc = fs.readFileSync(path.join(ROOT, 'js/fx/audio.js'), 'utf8');
+    assert.ok(audioSrc.includes('SoulAudioEngine.prototype.playMuramanaTransform'), 'audio.js must expose playMuramanaTransform()');
+  } finally {
+    Math.random = origRandom;
+  }
+});
+
+await test('Profile Stats tab: computeCombinedPlayerStats aggregates achievements, upgrades & items accurately', async () => {
+  const { ns } = createFrontendEnv();
+  const baseMs = Date.UTC(2026, 11, 25, 12, 0, 0); // non-surge
+  const surgeMs = Date.UTC(2026, 11, 25, 21, 0, 0); // 20:00-00:00 UTC surge
+
+  // 1. Base state (no achievements, upgrades, or items)
+  const empty = ns.computeCombinedPlayerStats({}, {}, {}, baseMs);
+  assert.equal(empty.hourlyLimit.total, 14);
+  assert.equal(empty.rareChance.total, 0.02);
+  assert.equal(empty.critChance.total, 0);
+  assert.equal(empty.soulShield.totalMin, 60);
+  assert.equal(empty.wisps.requiredCatches, 3);
+
+  const emptySurge = ns.computeCombinedPlayerStats({}, {}, {}, surgeMs);
+  assert.equal(emptySurge.rareChance.total, 0.05);
+
+  // 2. Fully stacked state across Achievements + Upgrades + Items + Relic + Secret Senna
+  const allAch = {
+    relentless_harvester: 1,
+    lambs_denial: 1,
+    streak_30_days: 1,
+    encore_deathsinger: 1,
+    dark_sovereigns_chosen: 1,
+    harbinger_0333: 1,
+    twin_harvest: 1,
+    twice_bound: 1,
+    iron_revenant: 1,
+  };
+  const stackedShop = {
+    ownedItems: ['rabadons_deathcap', 'infinity_edge', 'shadowflame', 'muramana', 'zhonyas_hourglass'],
+    equippedItems: ['rabadons_deathcap', 'infinity_edge', 'shadowflame', 'muramana'],
+    itemState: { muramanaStacks: 25, muramanaParity: true, zhonyaCharges: 3 },
+    upgrades: {
+      lantern_capacity: 2,
+      mist_mastery: 3,
+      twin_echo: 2,
+      wisp_magnet: 3,
+      sanctum_cosmetics: 2,
+    },
+    unlockedSenna: true,
+  };
+  const full = ns.computeCombinedPlayerStats(allAch, {}, stackedShop, baseMs);
+  // Hourly: 14 base + 3 ach + 2 upgrade + 2 rabadons = 21
+  assert.equal(full.hourlyLimit.total, 21);
+  // Shield: 60 - 5 (Twice Bound) = 55m
+  assert.equal(full.soulShield.totalMin, 55);
+  // Crit: 1% twin_harvest + 1% twin_echo + 7% IE + 3% shadowflame + 1% muramana = 13%
+  assert.equal(full.critChance.total, 0.13);
+  // Rare bonus: 0.3% ach + 0.3% mist_mastery + 1.0% muramana = +1.6% over 2.0% base = 3.6%
+  assert.equal(full.rareChance.bonus, 0.016);
+  assert.equal(full.rareChance.total, 0.036);
+  // Wisp Magnet T3 = +6s lifetime
+  assert.equal(full.wisps.lifetimeBonusSec, 6);
+  // Passives include Zhonya (relic), Senna (secret), Iron Revenant (achievement), Sanctum Cosmetics (upgrade)
+  assert.ok(full.activePassives.some((p) => p.label === "Zhonya's Hourglass" && p.source === 'relic'));
+  assert.ok(full.activePassives.some((p) => p.label === 'Senna, The Redeemer' && p.source === 'secret'));
+  assert.ok(full.activePassives.some((p) => p.label === 'Iron Revenant' && p.source === 'achievement'));
+  assert.ok(full.activePassives.some((p) => p.label === 'Sanctum Cosmetics' && p.source === 'upgrade'));
+
+  // 3. Dynamic update: adding Sundered Sky opener doubles nextReapTotal
+  const withSky = ns.computeCombinedPlayerStats(allAch, {}, {
+    ...stackedShop,
+    ownedItems: [...stackedShop.ownedItems, 'sundered_sky'],
+    equippedItems: ['rabadons_deathcap', 'infinity_edge', 'shadowflame', 'sundered_sky'],
+  }, baseMs);
+  assert.equal(withSky.rareChance.sunderedOpenerReady, true);
+  assert.equal(withSky.rareChance.bonus, 0.016); // 0.3% ach + 0.3% upg + 1.0% sky
+  assert.equal(withSky.rareChance.total, 0.036);
+  assert.equal(withSky.rareChance.nextReapTotal, 0.072);
+
+  // 4. Ardent Censer + Phantom Dancer + Wisp Magnet T3 stats math
+  const withArdentPd = ns.computeCombinedPlayerStats({}, {}, {
+    ownedItems: ['ardent_censer', 'phantom_dancer'],
+    equippedItems: ['ardent_censer', 'phantom_dancer'],
+    upgrades: { wisp_magnet: 3 },
+  }, baseMs);
+  // (37+15)*0.75 = 39, (72+15)*0.75 = 65.25 -> 65
+  assert.equal(withArdentPd.wisps.respawnRangeLabel, '39\u201365s');
+  assert.equal(withArdentPd.wisps.lifetimeBonusSec, 8); // 6s wisp_magnet + 2s ardent_censer
+  assert.equal(withArdentPd.wisps.wispsPerSpawn, 2);
+  assert.equal(withArdentPd.wisps.ardentBonusEssence, 1);
+});
+
+await test('Ardent Censer: 60 Ess / sell 30, (base+15s)*0.75 interval, +2s flight, +2 Ess on claim_wisp (zero extra KV writes)', async () => {
+  const { ns } = createFrontendEnv();
+  const ardentMeta = ns.getShopItemMeta('ardent_censer');
+  assert.ok(ardentMeta, 'ardent_censer must exist in data.js');
+  assert.equal(ardentMeta.cost, 60);
+  assert.deepEqual([...ns.getShopItemCategories('ardent_censer')], ['wisps', 'essence']);
+
+  // Verify backend claim_wisp stacks Ardent Censer (+1) + Luden's Echo (+2) + Frozen Heart (+3) in 1 user write
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const origRandom = Math.random;
+  try {
+    Math.random = () => 0.1; // triggers base (+1) and Luden's (+2)
+    const kv = new MockKV();
+    const env = { SOUL_KV: kv };
+    const key = 'ardenttester';
+    const dayKey = sharedApi.getHarvestDayKey(Date.now(), 0);
+    await kv.put(`user:${key}`, JSON.stringify({
+      username: 'ArdentTester',
+      usernameKey: key,
+      discordId: '987654321',
+      createdAt: Date.now(),
+      achievements: { first_sin_sealed: Date.now(), wisping: Date.now() },
+      rewardedAchievements: ['first_sin_sealed', 'wisping'],
+      discordBindRewarded: true,
+      shop: {
+        essence: 100,
+        ownedItems: ['ardent_censer', 'ludens_echo', 'frozen_heart'],
+        equippedItems: ['ardent_censer', 'ludens_echo', 'frozen_heart'],
+        itemState: {},
+      },
+      stats: { lifetimeSouls: 60, dailyStreak: 1, lastStreakDayKey: dayKey, wispCount: 3, wispTrials: 0 },
+    }));
+    const tok = `ardent-${key}-${Date.now()}-${Math.random()}`;
+    const hash = await authApi.hashSessionToken(tok);
+    await kv.put(`session:${hash}`, JSON.stringify({ usernameKey: key, createdAt: Date.now() }));
+    const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${tok}`;
+    const res = await (await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+      env,
+    })).json();
+    assert.equal(res.ok, true);
+    assert.equal(res.ardentCenserEssenceGained, 1, 'Expected +1 Ess from Ardent Censer');
+    assert.equal(res.ludensEssenceGained, 2, 'Expected +2 Ess from Ludens Echo');
+    assert.equal(res.frozenHeartEssenceGained, 3, 'Expected +3 Ess from Frozen Heart');
+    assert.equal(res.essenceGained, 1 + 1 + 2 + 3, 'Expected stacked total 7 Ess');
+    assert.equal(res.shop.essence, 107);
+    // Sell refund must be 30 Ess
+    const sold = await (await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'sell', itemId: 'ardent_censer' } }),
+      env,
+    })).json();
+    assert.equal(sold.refund, 30, 'Ardent Censer must sell for 30 Ess');
+  } finally {
+    Math.random = origRandom;
+  }
+
+  // Verify WispController interval formula: (base + 15000) * 0.75
+  const wispSrc = fs.readFileSync(path.join(ROOT, 'js/ui/wisps.js'), 'utf8');
+  const mockMath = Object.create(Math);
+  mockMath.random = () => 0;
+  const wBox = {
+    Math: mockMath,
+    Date,
+    console,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    cancelAnimationFrame: () => {},
+    requestAnimationFrame: () => 1,
+    document: { getElementById: () => null },
+    window: null,
+    SoulHarvester: null,
+  };
+  wBox.window = wBox;
+  vm.createContext(wBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/utils.js'), 'utf8'), wBox);
+  vm.runInContext(wispSrc, wBox);
+  const wBase = new wBox.SoulHarvester.WispController({ shop: { hasEquipped: () => false, getUpgradeTier: () => 0 } });
+  const wArdent = new wBox.SoulHarvester.WispController({ shop: { hasEquipped: (id) => id === 'ardent_censer', getUpgradeTier: () => 0 } });
+  const wBoth = new wBox.SoulHarvester.WispController({ shop: { hasEquipped: (id) => id === 'ardent_censer' || id === 'phantom_dancer', getUpgradeTier: () => 3 } });
+  assert.equal(wBase.getNextDelayMs(), 37000);
+  assert.equal(wArdent.getNextDelayMs(), 52000);
+  assert.equal(wBoth.getNextDelayMs(), 39000); // (37000 + 15000) * 0.75 = 39000
+  assert.equal(wBase.buildFreeFlightPath(0).durationMs, 8600);
+  assert.equal(wArdent.buildFreeFlightPath(0).durationMs, 10600); // +2s
+  assert.equal(wBoth.buildFreeFlightPath(0).durationMs, 16600); // +6s wisp_magnet + 2s ardent_censer
+
+  // Verify rapid double-catch serialization & overflow preservation (2/3 -> 3/3 claim + 1/3 carry-over)
+  const callOrder = [];
+  let resolveFirstClaim;
+  let lastReportedWispCount = null;
+  const qShop = {
+    ardent: true,
+    hasEquipped(id) { return id === 'ardent_censer' && this.ardent; },
+    getUpgradeTier() { return 0; },
+  };
+  const qWisp = new wBox.SoulHarvester.WispController({
+    shop: qShop,
+    shield: { getStoreMode: () => 'remote', setWispEmpowered: () => {}, setAccountBonuses: () => {} },
+    profile: {
+      getProfile: () => ({ key: 'tester', stats: { wispCount: 0 } }),
+      handleUnlockedAchievements: (_n, _b, st) => { if (st && typeof st.wispCount === 'number') lastReportedWispCount = st.wispCount; },
+    },
+    store: {
+      catchWisp: () => {
+        callOrder.push('catch');
+        return Promise.resolve({ ok: true, stats: { wispCount: 1 } });
+      },
+      claimWisp: () => {
+        callOrder.push('claim');
+        return new Promise((resolve) => { resolveFirstClaim = resolve; });
+      },
+    },
+    onSyncLantern: () => {},
+  });
+  qWisp.setCaughtCount(2);
+  qWisp.handleCatch(10, 10); // 2 -> 3 triggers claimWisp (queues first)
+  qWisp.handleCatch(20, 20); // rapid 2nd Ardent Wisp catch -> 1/3 carry-over (queues behind claim)
+  assert.equal(qWisp.caughtCount, 1, 'Carry-over catch should set caughtCount to 1');
+  await Promise.resolve();
+  await Promise.resolve();
+  resolveFirstClaim({ ok: true, stats: { wispCount: 0 }, mode: 'buff', wispEmpowered: true });
+  await qWisp._wispQueue;
+  await Promise.resolve();
+  assert.deepEqual(callOrder, ['claim', 'catch'], 'Rapid double-catch must serialize claim before catch');
+  assert.equal(lastReportedWispCount, 1, 'Stale claim_wisp response must preserve 1/3 carry-over');
+  // Selling Ardent Censer cancels pending staggered 2nd Wisp timer
+  qWisp.staggerTimerId = 42;
+  qShop.ardent = false;
+  qWisp.onShopChange();
+  assert.equal(qWisp.staggerTimerId, null, 'Selling Ardent Censer must cancel pending stagger timer');
+});
+
+await test('Daily Contract: 00:00 UTC rollover, 5-10 reward, 4 types, hourly_burst reset & claim guard', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const day1Ms = Date.UTC(2026, 11, 25, 10, 0, 0);
+  const day1NextHourMs = Date.UTC(2026, 11, 25, 11, 0, 0);
+  const day2Ms = Date.UTC(2026, 11, 26, 0, 1, 0);
+
+  // 1. Reward bounds across rolls (5..10 inclusive) & deterministic daily sin
+  for (let i = 0; i < 6; i++) {
+    const rVal = i / 6;
+    const c = sharedApi.ensureDailyContract(null, day1Ms, () => rVal).contract;
+    assert.ok(c.reward >= 5 && c.reward <= 10, `Reward ${c.reward} must be in [5..10]`);
+  }
+  const minR = sharedApi.ensureDailyContract(null, day1Ms, () => 0).contract;
+  const maxR = sharedApi.ensureDailyContract(null, day1Ms, () => 0.9999).contract;
+  assert.equal(minR.reward, 5);
+  assert.equal(maxR.reward, 10);
+
+  // 2. wisp_trials (goal 2)
+  let wt = sharedApi.ensureDailyContract(null, day1Ms, () => 0).contract;
+  assert.equal(wt.id, 'wisp_trials');
+  wt = sharedApi.advanceDailyContract(wt, { type: 'wisp_trial' }, day1Ms).contract;
+  assert.equal(wt.progress, 1);
+  assert.equal(wt.completed, false);
+  wt = sharedApi.advanceDailyContract(wt, { type: 'wisp_trial' }, day1Ms).contract;
+  assert.equal(wt.progress, 2);
+  assert.equal(wt.completed, true);
+
+  // 3. ritual_variety (3 distinct standard rituals)
+  let rv = sharedApi.ensureDailyContract(null, day1Ms, () => 0.3).contract;
+  assert.equal(rv.id, 'ritual_variety');
+  rv = sharedApi.advanceDailyContract(rv, { type: 'harvest', ritualId: 'lantern' }, day1Ms).contract;
+  rv = sharedApi.advanceDailyContract(rv, { type: 'harvest', ritualId: 'lantern' }, day1Ms).contract;
+  assert.equal(rv.progress, 1, 'Duplicate ritual must not increment ritual_variety');
+  rv = sharedApi.advanceDailyContract(rv, { type: 'harvest', ritualId: 'shatter' }, day1Ms).contract;
+  rv = sharedApi.advanceDailyContract(rv, { type: 'harvest', ritualId: 'realm_of_death' }, day1Ms).contract;
+  assert.equal(rv.progress, 2, 'Non-standard ritual must not increment ritual_variety');
+  rv = sharedApi.advanceDailyContract(rv, { type: 'harvest', ritualId: 'iron_curse' }, day1Ms).contract;
+  assert.equal(rv.progress, 3);
+  assert.equal(rv.completed, true);
+
+  // 4. specific_sin (goal 1)
+  let ss = sharedApi.ensureDailyContract(null, day1Ms, () => 0.6).contract;
+  assert.equal(ss.id, 'specific_sin');
+  assert.ok(sharedApi.DAILY_CONTRACT_SINS.includes(ss.targetSin));
+  ss = sharedApi.advanceDailyContract(ss, { type: 'harvest', crime: 'wrong sin' }, day1Ms).contract;
+  assert.equal(ss.progress, 0);
+  ss = sharedApi.advanceDailyContract(ss, { type: 'harvest', crime: ss.targetSin.toLowerCase() }, day1Ms).contract;
+  assert.equal(ss.progress, 1);
+  assert.equal(ss.completed, true);
+
+  // 5. hourly_burst (goal 5): resets on clock hour when incomplete, stays completed once 5/5
+  let hb = sharedApi.ensureDailyContract(null, day1Ms, () => 0.9).contract;
+  assert.equal(hb.id, 'hourly_burst');
+  for (let i = 0; i < 4; i++) hb = sharedApi.advanceDailyContract(hb, { type: 'harvest' }, day1Ms).contract;
+  assert.equal(hb.progress, 4);
+  assert.equal(hb.completed, false);
+  const hbReset = sharedApi.ensureDailyContract(hb, day1NextHourMs);
+  assert.equal(hbReset.changed, true);
+  assert.equal(hbReset.contract.progress, 0, 'Incomplete hourly_burst must reset on new clock hour');
+  let hbDone = hbReset.contract;
+  for (let i = 0; i < 5; i++) hbDone = sharedApi.advanceDailyContract(hbDone, { type: 'harvest' }, day1NextHourMs).contract;
+  assert.equal(hbDone.progress, 5);
+  assert.equal(hbDone.completed, true);
+  const hbAfterHour = sharedApi.ensureDailyContract(hbDone, day1NextHourMs + 3600000);
+  assert.equal(hbAfterHour.contract.completed, true, 'Completed hourly_burst must stay completed after hour rollover');
+
+  // 6. 00:00 UTC daily rollover generates a fresh contract
+  const rolled = sharedApi.ensureDailyContract(hbDone, day2Ms, () => 0);
+  assert.equal(rolled.changed, true);
+  assert.equal(rolled.contract.dayKey, '2026-12-26');
+  assert.equal(rolled.contract.progress, 0);
+  assert.equal(rolled.contract.completed, false);
+  assert.equal(rolled.contract.claimed, false);
+
+  // 7. Server-side POST /api/shop claim_contract validation & zero double-claim
+  const origNow = Date.now;
+  Date.now = () => day1Ms;
+  try {
+    const kv = new MockKV();
+    const env = { SOUL_KV: kv };
+    const key = 'contracttester';
+    const baseUser = {
+      username: 'ContractTester',
+      usernameKey: key,
+      discordId: '1122334455',
+      createdAt: day1Ms,
+      achievements: {},
+      rewardedAchievements: [],
+      stats: { lifetimeSouls: 10 },
+      shop: { essence: 50, ownedItems: [], equippedItems: [], itemState: {} },
+      dailyContract: wt.id === 'wisp_trials' ? { ...wt, progress: 1, completed: false, claimed: false, reward: 8 } : null,
+    };
+    await kv.put(`user:${key}`, JSON.stringify(baseUser));
+    const tok = `contract-${key}-${Date.now()}`;
+    const hash = await authApi.hashSessionToken(tok);
+    await kv.put(`session:${hash}`, JSON.stringify({ usernameKey: key, createdAt: day1Ms }));
+    const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${tok}`;
+
+    // Premature claim rejected
+    const early = await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'claim_contract' } }),
+      env,
+    });
+    assert.equal(early.status, 400);
+    assert.equal((await early.json()).error, 'contract_not_completed');
+
+    // Complete contract & claim
+    baseUser.dailyContract.progress = 2;
+    baseUser.dailyContract.completed = true;
+    await kv.put(`user:${key}`, JSON.stringify(baseUser));
+    if (kv._locks) kv._locks.delete(`lock:shop:${key}`);
+    const claimedRes = await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'claim_contract' } }),
+      env,
+    });
+    assert.equal(claimedRes.status, 200);
+    const claimedData = await claimedRes.json();
+    assert.equal(claimedData.reward, 8);
+    assert.equal(claimedData.shop.essence, 58);
+    assert.equal(claimedData.dailyContract.claimed, true);
+
+    // Double-claim rejected
+    if (kv._locks) kv._locks.delete(`lock:shop:${key}`);
+    const dupRes = await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'claim_contract' } }),
+      env,
+    });
+    assert.equal(dupRes.status, 400);
+    assert.equal((await dupRes.json()).error, 'contract_already_claimed');
+  } finally {
+    Date.now = origNow;
+  }
+});
+
+await test('Hubris: 150 Ess / sell 75, 0..10 stacks, +1 Ess at 6+, +Kindred odds, 10->5 / <10->0 drop, champ payout & 2x Crit jackpot', async () => {
+  const shopApi = await importFn('functions/api/shop.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsKeyApi = await importFn('functions/api/souls/[key].js');
+  const { ns } = createFrontendEnv();
+
+  // Catalog check
+  assert.equal(sharedApi.SHOP_ITEM_MAP.get('hubris').cost, 150);
+  assert.equal(ns.getShopItemMeta('hubris').cost, 150);
+  assert.deepEqual([...ns.getShopItemCategories('hubris')], ['crit', 'essence']);
+
+  // Stats tab integration check
+  const statsAt10 = ns.computeCombinedPlayerStats({}, {}, {
+    ownedItems: ['hubris'],
+    equippedItems: ['hubris'],
+    itemState: { hubrisStacks: 10 },
+  }, Date.UTC(2026, 11, 25, 12, 0, 0));
+  assert.equal(statsAt10.critChance.total, 0.05, 'Hubris 10 stacks must grant +5.0% Crit');
+  assert.ok(statsAt10.activePassives.some((p) => p.label === 'Hubris' && p.detail.includes('10/10')));
+
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+  const key = 'hubristester';
+  const dayKey = sharedApi.getHarvestDayKey(Date.now(), 0);
+  await kv.put(`user:${key}`, JSON.stringify({
+    username: 'HubrisTester',
+    usernameKey: key,
+    discordId: '5544332211',
+    createdAt: Date.now(),
+    achievements: { first_sin_sealed: Date.now() },
+    rewardedAchievements: ['first_sin_sealed'],
+    stats: { lifetimeSouls: 20, dailyStreak: 1, lastStreakDayKey: dayKey },
+    shop: { essence: 200, ownedItems: ['hubris'], equippedItems: ['hubris'], itemState: { hubrisStacks: 9 } },
+  }));
+  const tok = `hubris-${key}-${Date.now()}`;
+  const hash = await authApi.hashSessionToken(tok);
+  await kv.put(`session:${hash}`, JSON.stringify({ usernameKey: key, createdAt: Date.now() }));
+  const cookie = `${authApi.HOST_SESSION_COOKIE_NAME}=${tok}`;
+
+  const doReap = async (name) => {
+    if (kv._locks) kv._locks.delete(`gap:reap:acct:${key}`);
+    return (await soulsKeyApi.onRequestPut({
+      request: makeReq(`/api/souls/${encodeURIComponent(name.toLowerCase())}`, {
+        method: 'PUT',
+        cookie,
+        body: { riotId: name, region: 'euw', lastRitual: 'lantern' },
+      }),
+      env,
+      params: { key: encodeURIComponent(name.toLowerCase()) },
+    })).json();
+  };
+
+  const origRandom = Math.random;
+  try {
+    // 1. Plain harvest at 9/10 increments to 10/10 and grants +1 Ess from 6+ stacks
+    Math.random = () => 0.99;
+    const rPlain = await doReap('HubrisPlain#EUW');
+    assert.equal(rPlain.shop.itemState.hubrisStacks, 10, 'Hubris should cap at 10 stacks');
+    assert.equal(rPlain.essenceGained, 2, 'Hubris at 9/10 (>=6) must grant +1 bonus Mist Essence (1 base + 1 = 2)');
+    assert.ok(rPlain.itemProcs.includes('hubris_payout'));
+    assert.ok(rPlain.itemProcs.includes('hubris_stack'));
+
+    // 2. Kindred wildcard chance boosted by +10% (base 0.005 + 0.10 = 0.105): roll 0.09 triggers Kindred & drops 10 -> 5
+    let seq = 0;
+    const kSeq1 = [0.99, 0.09]; // stage1 miss, kindred roll 0.09 (< 0.105)
+    Math.random = () => kSeq1[seq++] ?? 0.99;
+    const rKindred10 = await doReap('HubrisK10#EUW');
+    assert.equal(rKindred10.kindredDenied, true, 'Roll 0.09 should trigger Kindred with 10 Hubris stacks (+10%)');
+    assert.equal(rKindred10.essenceGained, 0);
+    assert.equal(rKindred10.shop.itemState.hubrisStacks, 5, 'Kindred at 10/10 must drop Hubris to 5');
+    assert.ok(rKindred10.itemProcs.includes('hubris_drop_5'));
+
+    // 3. Kindred at 5/10 (< 10) resets completely to 0
+    seq = 0;
+    const kSeq2 = [0.99, 0.04]; // stage1 miss, kindred roll 0.04 (< 0.055)
+    Math.random = () => kSeq2[seq++] ?? 0.99;
+    const rKindred5 = await doReap('HubrisK5#EUW');
+    assert.equal(rKindred5.kindredDenied, true);
+    assert.equal(rKindred5.shop.itemState.hubrisStacks, 0, 'Kindred below 10 stacks must reset Hubris to 0');
+    assert.ok(rKindred5.itemProcs.includes('hubris_drop_0'));
+
+    // 4. Jackpot: Karthus champion encounter at 10 stacks + Crit (2x)
+    const uJp = JSON.parse(await kv.get(`user:${key}`));
+    uJp.shop.itemState.hubrisStacks = 10;
+    await kv.put(`user:${key}`, JSON.stringify(uJp));
+    seq = 0;
+    // stage1 hit (0.001), stage2 Karthus (0.5), kindred miss (0.99), double crit hit (0.01 < 0.05)
+    const jpSeq = [0.001, 0.5, 0.99, 0.01];
+    Math.random = () => jpSeq[seq++] ?? 0.99;
+    const rJp = await doReap('HubrisJackpot#EUW');
+    assert.equal(rJp.karthusRequiem, true);
+    assert.equal(rJp.bonusSouls, 6, 'Karthus (3) * 2 Crit = 6 souls');
+    assert.equal(rJp.essenceGained, 14, '(1 base + 1 Hubris 6+ + 5 Hubris champ) * 2 Crit = 14 Essence');
+    assert.ok(rJp.itemProcs.includes('hubris_payout'));
+    assert.ok(rJp.itemProcs.includes('hubris_crit'));
+    assert.equal(rJp.shop.itemState.hubrisStacks, 10, 'Stacks remain capped at 10 after champion harvest');
+
+    // 5. Sell refunds 75 Ess and resets hubrisStacks to 0
+    if (kv._locks) kv._locks.delete(`lock:shop:${key}`);
+    const sellRes = await (await shopApi.onRequestPost({
+      request: makeReq('/api/shop', { method: 'POST', cookie, body: { action: 'sell', itemId: 'hubris' } }),
+      env,
+    })).json();
+    assert.equal(sellRes.refund, 75, 'Hubris must sell for 75 Ess');
+    assert.equal(sellRes.shop.itemState.hubrisStacks, 0, 'Selling Hubris must reset stacks to 0');
+  } finally {
+    Math.random = origRandom;
+  }
+});
+
+await test('Balance pass procs: Deaths Dance (0.15%), Thornmail (+8 Ess), Seraph (6), PD (-10s CD), FH (+3) & Ardent (+1)', async () => {
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+  const authApi = await importFn('functions/api/auth.js');
+  const origRandom = Math.random;
+  const origNow = Date.now;
+  let nowMs = Date.UTC(2026, 11, 26, 12, 0, 0); // non-Surge (base rare = 2.0%)
+  Date.now = () => (nowMs += 1000);
+
+  try {
+    const key = 'procauditor';
+    const user = {
+      username: 'ProcAuditor',
+      usernameKey: key,
+      sessionVersion: 1,
+      achievements: {},
+      createdAt: nowMs,
+      discordId: '998877665544332299',
+      discordUsername: 'ProcAuditor',
+      stats: { lifetimeSouls: 60, dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(nowMs, 0) },
+      shop: sharedApi.normalizeShopState({
+        essence: 100,
+        ownedItems: ['deaths_dance', 'thornmail', 'seraphs_embrace', 'phantom_dancer'],
+        equippedItems: ['deaths_dance', 'thornmail', 'seraphs_embrace', 'phantom_dancer'],
+        itemState: { seraphsCount: 5, deathsDanceHourBucket: Math.floor(nowMs / 3600000), deathsDanceStacks: 0 },
+      }),
+    };
+    await kv.put(`user:${key}`, JSON.stringify(user));
+    const tok = `procaudit-${nowMs}`;
+    await kv.put(`session:${await authApi.hashSessionToken(tok)}`, JSON.stringify({ usernameKey: key, sessionVersion: 1, exp: nowMs + 86400000 }));
+    const cookie = `sh_session=${tok}`;
+
+    // 1. Reap #1: stage1 roll 0.015 (< 0.02 base) -> Karthus encounter + Thornmail (+8 Ess) + Seraph 6/6 (+1 Soul) + DD stack
+    let i = 0;
+    const seq = [0.015, 0.5, 0.99];
+    Math.random = () => seq[i++] ?? 0.99;
+    const reapRes = await (await soulsApi.onRequestPut({
+      request: makeReq('/api/souls/proc1%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'Proc1#EUW', region: 'euw', lastRitual: 'lantern', lastCrime: 'AFK' },
+      }),
+      env,
+      params: { key: 'proc1%23euw' },
+    })).json();
+    assert.equal(reapRes.ok, true);
+    assert.equal(reapRes.karthusRequiem, true, 'Base 2% rare roll 0.015 must trigger Karthus');
+    assert.equal(reapRes.bonusSouls, 4, 'Karthus (3) + Seraph 6th harvest (1) = 4 souls');
+    assert.equal(reapRes.essenceGained, 9, '1 base + 8 Thornmail = 9 Ess');
+    assert.equal(sharedApi.THORNMAIL_RARE_BONUS, 0, 'Thornmail must grant 0% Rare Chance');
+    assert.ok(reapRes.itemProcs.includes('thornmail'));
+    assert.ok(reapRes.itemProcs.includes('seraphs_embrace'));
+    assert.ok(reapRes.itemProcs.includes('deaths_dance'));
+    assert.equal(reapRes.shop.itemState.seraphsCount, 0, 'Seraph counter must reset after 6th harvest');
+    assert.equal(reapRes.shop.itemState.deathsDanceStacks, 1, 'Deaths Dance must stack on reap');
+    assert.equal(sharedApi.getDeathsDanceRareBonus(reapRes.shop, nowMs), 0.0015, '1 DD stack must equal 0.0015 (+0.15%)');
+
+    // 2. Phantom Dancer server wisp completion cooldown: blocked at 95s, allowed at 101s (< 110s base)
+    Date.now = () => nowMs;
+    Math.random = () => 0.99;
+    nowMs += 2000;
+    const w1 = await (await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+      env,
+    })).json();
+    assert.equal(w1.ok, true);
+
+    nowMs += 95000;
+    const wBlocked = await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+      env,
+    });
+    assert.equal(wBlocked.status, 429, 'PD wisp claim must still be blocked at 95s (< 100s)');
+
+    nowMs += 6000; // 101s elapsed since w1
+    const wAllowed = await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_wisp' } }),
+      env,
+    });
+    assert.equal(wAllowed.status, 200, 'PD wisp claim must succeed at 101s (100s cooldown vs 110s base)');
+
+    // 3. Client WispController cooldown helper returns 100000ms with PD, 110000ms without
+    const wBox = {
+      window: { SoulHarvester: {} },
+      document: { getElementById: () => null, createElement: () => ({}), body: null },
+      localStorage: { getItem: () => null, setItem: () => {} },
+      Date, Math, Number, String, Boolean, Array, Object, Promise, setTimeout, clearTimeout,
+    };
+    vm.createContext(wBox);
+    wBox.window.SoulHarvester.utils = { storage: { get: () => '0', set: () => {} } };
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui/wisps.js'), 'utf8'), wBox);
+    const wcPd = new wBox.window.SoulHarvester.WispController({ shop: { hasEquipped: (id) => id === 'phantom_dancer' } });
+    const wcNoPd = new wBox.window.SoulHarvester.WispController({ shop: { hasEquipped: () => false } });
+    assert.equal(wcPd.getWispCooldownMs(), 100000);
+    assert.equal(wcNoPd.getWispCooldownMs(), 110000);
+  } finally {
+    Math.random = origRandom;
+    Date.now = origNow;
+  }
+});
+
+await test('Unkillable Demon King mythic secret achievement grants +10 Mist Essence once', async () => {
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv };
+  const authApi = await importFn('functions/api/auth.js');
+  const achApi = await importFn('functions/api/achievements.js');
+  assert.equal(sharedApi.getAchievementEssenceReward('unkillable_demon_king'), 10);
+  const dataBox = { window: { SoulHarvester: {} }, Date, Math, Number, String, Boolean, Array, Object, RegExp };
+  vm.createContext(dataBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/data.js'), 'utf8'), dataBox);
+  assert.equal(dataBox.window.SoulHarvester.getAchievementEssenceReward('unkillable_demon_king'), 10);
+
+  const key = 'demonkingtester';
+  const nowMs = Date.now();
+  await kv.put(`user:${key}`, JSON.stringify({
+    username: 'DemonKingTester',
+    usernameKey: key,
+    sessionVersion: 1,
+    achievements: {},
+    createdAt: nowMs,
+    discordId: '112233445566778899',
+    discordUsername: 'DemonKingTester',
+    shop: sharedApi.normalizeShopState({ essence: 5 }),
+  }));
+  const tok = `dk-${nowMs}`;
+  await kv.put(`session:${await authApi.hashSessionToken(tok)}`, JSON.stringify({ usernameKey: key, sessionVersion: 1, exp: nowMs + 86400000 }));
+  const cookie = `sh_session=${tok}`;
+
+  const first = await (await achApi.onRequestPost({
+    request: makeReq('/api/achievements', { method: 'POST', cookie, body: { id: 'unkillable_demon_king' } }),
+    env,
+  })).json();
+  assert.equal(first.ok, true);
+  assert.deepEqual(first.newlyUnlocked, ['unkillable_demon_king']);
+  assert.equal(first.essenceGained, 10);
+  assert.equal(first.shop.essence, 15);
+
+  const second = await (await achApi.onRequestPost({
+    request: makeReq('/api/achievements', { method: 'POST', cookie, body: { id: 'unkillable_demon_king' } }),
+    env,
+  })).json();
+  assert.equal(second.ok, true);
+  assert.deepEqual(second.newlyUnlocked, []);
+  assert.equal(second.essenceGained, 0);
+  assert.equal(second.shop.essence, 15);
+});
+
+await test('PWA, SW, Unicode /api/og, deep links & FE/BE parity checks', async () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.description.includes('20-item'), 'manifest.json should mention 20-item builds');
+  assert.ok(!manifest.description.includes('9-item'), 'manifest.json must not contain stale 9-item copy');
+
+  const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.ok(swSrc.includes("'/api/'"), 'sw.js must bypass /api/ routes');
+  assert.ok(!swSrc.includes('audio/cache'), 'sw.js should not aggressively cache audio');
+  execFileSync(process.execPath, ['--check', path.join(ROOT, 'sw.js')]);
+
+  const ogApi = await importFn('functions/api/og.js');
+  assert.equal(ogApi.formatCardTarget('페이커#KR1', ' [KR]', 28), 'SUMMONER#KR1 KR');
+  assert.equal(ogApi.formatCardTarget('***', '', 28), 'SHADOW ISLES BOUNTY');
+  const ogRes = await ogApi.onRequestGet({
+    request: new Request('https://soulharvester.org/api/og?target=%ED%8E%98%EC%9D%B4%EC%BB%A4%23KR1&region=kr&ritual=lantern'),
+  });
+  assert.equal(ogRes.status, 200);
+  assert.equal(ogRes.headers.get('Content-Type'), 'image/png');
+  const ogBuf = new Uint8Array(await ogRes.arrayBuffer());
+  assert.equal(ogBuf[0], 137);
+  assert.equal(ogBuf[1], 80);
+
+  const sharedApi = await importFn('functions/api/_shared.js');
+  const dataBox = { window: { SoulHarvester: {} }, Date, Math, Number, String, Boolean, Array, Object, RegExp };
+  vm.createContext(dataBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/data.js'), 'utf8'), dataBox);
+  const fe = dataBox.window.SoulHarvester;
+
+  assert.equal(fe.SHOP_UPGRADES.length, sharedApi.SHOP_UPGRADES.length, 'SHOP_UPGRADES count mismatch');
+  for (let i = 0; i < sharedApi.SHOP_UPGRADES.length; i++) {
+    assert.equal(fe.SHOP_UPGRADES[i].id, sharedApi.SHOP_UPGRADES[i].id, `Upgrade ID mismatch at ${i}`);
+    assert.deepEqual(fe.SHOP_UPGRADES[i].costs, sharedApi.SHOP_UPGRADES[i].costs, `Upgrade costs mismatch for ${sharedApi.SHOP_UPGRADES[i].id}`);
+  }
+  const feAchIds = Array.from(fe.ACHIEVEMENTS, (a) => a.id).sort();
+  const beAchIds = [...sharedApi.VALID_ACHIEVEMENT_IDS].sort();
+  assert.deepEqual(feAchIds, beAchIds, 'ACHIEVEMENTS IDs mismatch between data.js and _shared.js');
+  for (const id of beAchIds) {
+    assert.equal(
+      fe.getAchievementEssenceReward(id),
+      sharedApi.getAchievementEssenceReward(id),
+      `Achievement Essence reward mismatch for ${id}`
+    );
+  }
+
+  const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!idxHtml.includes('./js/ui/devPreview.js'), 'index.html should lazy-load devPreview.js instead of shipping it unconditionally');
+  assert.ok(idxHtml.includes('class="skip-link"'), 'index.html should include keyboard skip link');
+  assert.ok(idxHtml.includes('viewport-fit=cover'), 'index.html should enable viewport-fit=cover');
+  assert.ok(idxHtml.includes('id="shop-copy-build-btn"'), 'index.html should include Copy Build button');
+  assert.ok(idxHtml.includes('id="shop-build-preview"'), 'index.html should include Shared Build Preview banner');
+
+  const armoryHtml = fs.readFileSync(path.join(ROOT, 'armory.html'), 'utf8');
+  assert.ok(armoryHtml.includes('/?open=shop&amp;build='), 'armory.html should include shareable build preview links');
+  const champsHtml = fs.readFileSync(path.join(ROOT, 'champions.html'), 'utf8');
+  assert.ok(champsHtml.includes('/?open=compendium'), 'champions.html should link directly to Compendium');
+
+  // Regression: ShopController boot + hasOwned + Build Preview must never throw
+  const makeEl = () => ({
+    innerHTML: '',
+    textContent: '',
+    title: '',
+    hidden: false,
+    classList: {
+      _s: new Set(),
+      add(...cs) { cs.forEach((c) => this._s.add(c)); },
+      remove(...cs) { cs.forEach((c) => this._s.delete(c)); },
+      toggle(c, force) {
+        const on = force === undefined ? !this._s.has(c) : Boolean(force);
+        if (on) this._s.add(c); else this._s.delete(c);
+        return on;
+      },
+      contains(c) { return this._s.has(c); },
+    },
+    addEventListener() {},
+    setAttribute() {},
+    getAttribute() { return ''; },
+    querySelectorAll() { return []; },
+  });
+  const buildPreviewEl = makeEl();
+  const elsById = {
+    'shop-build-preview': buildPreviewEl,
+  };
+  const shopBox = {
+    window: { SoulHarvester: {}, location: { protocol: 'file:', origin: 'null', pathname: '/index.html', search: '' }, addEventListener() {} },
+    document: { getElementById: (id) => elsById[id] || null, addEventListener() {}, body: makeEl() },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    Date, Math, Number, String, Boolean, Array, Object, RegExp, JSON, Promise, setTimeout, clearTimeout,
+    setInterval: () => 0, clearInterval() {},
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+  };
+  vm.createContext(shopBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/utils.js'), 'utf8'), shopBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/data.js'), 'utf8'), shopBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/items.js'), 'utf8'), shopBox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui/shop.js'), 'utf8'), shopBox);
+  const sNs = shopBox.window.SoulHarvester;
+  const sc = new sNs.ShopController({ getAccountSouls: () => 0 });
+  assert.equal(typeof sc.hasOwned, 'function', 'ShopController must define hasOwned()');
+  sc.openState = true;
+  sc.applyBuildPreview(['phantom_dancer', 'ludens_echo']);
+  assert.ok(buildPreviewEl.innerHTML.includes('Phantom Dancer'), 'Build preview banner should list valid items');
+  assert.ok(!buildPreviewEl.classList.contains('hidden'), 'Build preview banner should be visible');
+});
+
+await test('Golden Soul: claim_golden_soul cooldown, zero extra KV keys & buff consumption', async () => {
+  const sharedApi = await importFn('functions/api/_shared.js');
+  const authApi = await importFn('functions/api/auth.js');
+  const soulsApi = await importFn('functions/api/souls.js');
+  const kv = new MockKV();
+  const env = { SOUL_KV: kv, RATE_LIMIT_SECRET: 'test-secret' };
+  const origRandom = Math.random;
+  const origDateNow = Date.now;
+  let nowMs = Date.UTC(2026, 11, 26, 12, 0, 0);
+  Date.now = () => nowMs;
+  try {
+    const key = 'goldensoultester';
+    await kv.put(`user:${key}`, JSON.stringify({
+      username: 'GoldenSoulTester',
+      usernameKey: key,
+      sessionVersion: 1,
+      achievements: {},
+      createdAt: nowMs,
+      discordId: '998877665544332211',
+      discordUsername: 'GoldenSoulTester',
+      stats: { lifetimeSouls: 10, dailyStreak: 1, lastStreakDayKey: sharedApi.getHarvestDayKey(nowMs, 0) },
+      shop: sharedApi.normalizeShopState({ essence: 20 }),
+    }));
+    const tok = `gs-${nowMs}`;
+    await kv.put(`session:${await authApi.hashSessionToken(tok)}`, JSON.stringify({ usernameKey: key, sessionVersion: 1, exp: nowMs + 86400000 }));
+    const cookie = `sh_session=${tok}`;
+
+    // Claim Golden Frenzy (r = 0.01 < 0.05)
+    Math.random = () => 0.01;
+    const keysBefore = kv.map.size;
+    const c1 = await (await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_golden_soul' } }),
+      env,
+    })).json();
+    assert.equal(c1.ok, true);
+    assert.equal(c1.buffId, 'golden_frenzy');
+    assert.equal(c1.shop.itemState.goldenFrenzyCharges, 3);
+    assert.equal(kv.map.size - keysBefore, 0, 'Golden Soul claim must add zero persistent KV keys');
+
+    // Cooldown enforced immediately
+    const cBlocked = await soulsApi.onRequestPost({
+      request: makeReq('/api/souls', { method: 'POST', cookie, body: { action: 'claim_golden_soul' } }),
+      env,
+    });
+    assert.equal(cBlocked.status, 429);
+
+    // Seed all 3 buffs and verify consumption on PUT /api/souls/:key
+    const uRec = JSON.parse(await kv.get(`user:${key}`));
+    uRec.shop.itemState.goldenFrenzyCharges = 3;
+    uRec.shop.itemState.goldenEssenceX3 = true;
+    uRec.shop.itemState.goldenGuaranteedChamp = true;
+    await kv.put(`user:${key}`, JSON.stringify(uRec));
+
+    // Roll 0.99 would miss normal 2% stage1, but goldenGuaranteedChamp forces stage1 pass (Karthus/Kalista/Viego)
+    // Choose 0.45 for stage2 -> Karthus (+3 souls), then 0.99 for no Kindred hijack
+    let idx = 0;
+    const seq = [0.45, 0.99, 0.99, 0.99];
+    Math.random = () => seq[idx++] ?? 0.99;
+    nowMs += 2000;
+    const r1 = await (await soulsApi.onRequestPut({
+      request: makeReq('/api/souls/goldtarget%23euw', {
+        method: 'PUT',
+        cookie,
+        body: { riotId: 'GoldTarget#EUW', region: 'euw', lastRitual: 'lantern', lastCrime: 'AFK' },
+      }),
+      env,
+      params: { key: 'goldtarget%23euw' },
+    })).json();
+    assert.equal(r1.ok, true);
+    assert.ok(r1.itemProcs.includes('golden_champ'), 'golden_champ must trigger');
+    assert.ok(r1.itemProcs.includes('golden_essence_x3'), 'golden_essence_x3 must trigger');
+    assert.ok(r1.itemProcs.includes('golden_frenzy'), 'golden_frenzy must trigger');
+    assert.equal(r1.shop.itemState.goldenGuaranteedChamp, false);
+    assert.equal(r1.shop.itemState.goldenEssenceX3, false);
+    assert.equal(r1.shop.itemState.goldenFrenzyCharges, 2);
+    assert.equal(r1.essenceGained, 6, '1 base * 3 (Gilded) * 2 (Frenzy) = 6 Ess');
+    assert.equal(r1.bonusSouls, 6, 'Karthus 3 * 2 (Frenzy) = 6 Souls');
+
+    // Offline persistence across simulated refresh + exact reward parity
+    const mem = new Map();
+    const gBox = {
+      window: { SoulHarvester: {}, location: { protocol: 'file:', origin: 'null', pathname: '/index.html', search: '' }, addEventListener() {} },
+      document: { getElementById: () => null, addEventListener() {} },
+      localStorage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) },
+      Date, Math, Number, String, Boolean, Array, Object, RegExp, JSON, Promise, setTimeout, clearTimeout,
+      setInterval: () => 0, clearInterval() {},
+      fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+    };
+    vm.createContext(gBox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/utils.js'), 'utf8'), gBox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/data.js'), 'utf8'), gBox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/core/items.js'), 'utf8'), gBox);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui/shop.js'), 'utf8'), gBox);
+    const gNs = gBox.window.SoulHarvester;
+    const sc1 = new gNs.ShopController({ getAccountSouls: () => 0 });
+    // Verify mutual-exclusion replacement: each new active Golden Soul buff replaces the previous one
+    sc1.applyOfflineGoldenSoul('golden_frenzy');
+    assert.equal(
+      JSON.stringify(sc1.getGoldenBuffState()),
+      JSON.stringify({ frenzyCharges: 3, essenceX3: false, guaranteedChamp: false }),
+      'golden_frenzy must set 3 charges and clear other Golden buffs'
+    );
+    sc1.applyOfflineGoldenSoul('golden_champ');
+    assert.equal(
+      JSON.stringify(sc1.getGoldenBuffState()),
+      JSON.stringify({ frenzyCharges: 0, essenceX3: false, guaranteedChamp: true }),
+      'golden_champ must replace golden_frenzy'
+    );
+    sc1.applyOfflineGoldenSoul('golden_essence_x3');
+    assert.equal(
+      JSON.stringify(sc1.getGoldenBuffState()),
+      JSON.stringify({ frenzyCharges: 0, essenceX3: true, guaranteedChamp: false }),
+      'golden_essence_x3 must replace golden_champ'
+    );
+    // Simulate full page refresh by instantiating a brand new ShopController reading localStorage
+    const sc2 = new gNs.ShopController({ getAccountSouls: () => 0 });
+    assert.equal(
+      JSON.stringify(sc2.getGoldenBuffState()),
+      JSON.stringify({ frenzyCharges: 0, essenceX3: true, guaranteedChamp: false }),
+      'Golden Soul buffs must persist across refresh'
+    );
+    const offRes = sc2.applyOfflineHarvest({ isChampion: false, ritualId: 'lantern', remainingBeforeReap: 14, priorAttempts: 0, hourlyLimit: 14, suppressOrbs: true });
+    assert.equal(offRes.essenceGained, 3, 'Offline Gilded (3x) must equal 3 Ess');
+    assert.equal(
+      JSON.stringify(sc2.getGoldenBuffState()),
+      JSON.stringify({ frenzyCharges: 0, essenceX3: false, guaranteedChamp: false })
+    );
+    // Verify Golden Frenzy flags soul doubling on offline harvest
+    sc2.applyOfflineGoldenSoul('golden_frenzy');
+    const offFrenzy = sc2.applyOfflineHarvest({ isChampion: false, ritualId: 'lantern', remainingBeforeReap: 14, priorAttempts: 0, hourlyLimit: 14, suppressOrbs: true });
+    assert.equal(offFrenzy.essenceGained, 2, 'Offline Frenzy (2x) must equal 2 Ess');
+    assert.equal(offFrenzy.goldenFrenzy, true, 'Offline harvest must flag goldenFrenzy so app.js doubles total harvest souls');
+    assert.equal(sc2.getGoldenBuffState().frenzyCharges, 2);
+  } finally {
+    Math.random = origRandom;
+    Date.now = origDateNow;
+  }
+});
+
+await test('Golden Soul Controller: spawn, GSAP + fallback flight, claim, Essence badge & clean teardown', async () => {
+  const makeClassList = () => {
+    const set = new Set();
+    return {
+      add: (...cs) => cs.forEach((c) => set.add(c)),
+      remove: (...cs) => cs.forEach((c) => set.delete(c)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) { set.delete(c); return false; }
+          set.add(c); return true;
+        }
+        if (force) set.add(c); else set.delete(c);
+        return Boolean(force);
+      },
+      contains: (c) => set.has(c),
+    };
+  };
+  const makeEl = (tag, id = '') => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id,
+      className: '',
+      textContent: '',
+      innerHTML: '',
+      title: '',
+      width: 0,
+      height: 0,
+      offsetWidth: 260,
+      offsetHeight: 50,
+      offsetLeft: 0,
+      offsetTop: 0,
+      style: { setProperty() {}, getPropertyValue() { return ''; } },
+      classList: makeClassList(),
+      children: [],
+      parentNode: null,
+      listeners: {},
+      setAttribute() {},
+      getAttribute() { return null; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      getBoundingClientRect() { return { left: 200, top: 200, width: 104, height: 104, right: 304, bottom: 304 }; },
+      appendChild(child) { child.parentNode = this; this.children.push(child); return child; },
+      removeChild(child) {
+        const idx = this.children.indexOf(child);
+        if (idx >= 0) this.children.splice(idx, 1);
+        child.parentNode = null;
+        return child;
+      },
+      getContext() {
+        return {
+          createRadialGradient: () => ({ addColorStop() {} }),
+          fillRect() {},
+          clearRect() {},
+          save() {},
+          restore() {},
+          beginPath() {},
+          moveTo() {},
+          lineTo() {},
+          arc() {},
+          stroke() {},
+          fill() {},
+          drawImage() {},
+          setTransform() {},
+        };
+      },
+    };
+    return el;
+  };
+
+  const byId = {
+    'lantern-wrap': makeEl('button', 'lantern-wrap'),
+    'lantern-svg': makeEl('svg', 'lantern-svg'),
+    'golden-soul-screen-aura': makeEl('div', 'golden-soul-screen-aura'),
+    'golden-soul-banner': makeEl('div', 'golden-soul-banner'),
+    'golden-soul-buff-badge': makeEl('div', 'golden-soul-buff-badge'),
+    'reap-submit-btn': makeEl('button', 'reap-submit-btn'),
+  };
+  const ctaRow = makeEl('div', 'reap-cta-row');
+  ctaRow.appendChild(byId['reap-submit-btn']);
+  const body = makeEl('body');
+  const winListeners = {};
+  const fakeWindow = {
+    innerWidth: 1280,
+    innerHeight: 720,
+    addEventListener(ev, fn) { (winListeners[ev] ||= []).push(fn); },
+    removeEventListener(ev, fn) {
+      if (!winListeners[ev]) return;
+      winListeners[ev] = winListeners[ev].filter((f) => f !== fn);
+    },
+  };
+
+  let killedTimelines = 0;
+  let timelineCalls = 0;
+  const fakeGsap = {
+    set() {},
+    getProperty() { return 200; },
+    to() { return { kill() {} }; },
+    fromTo() { return { kill() {} }; },
+    timeline() {
+      timelineCalls += 1;
+      const tl = {
+        to() { return tl; },
+        kill() { killedTimelines += 1; },
+      };
+      return tl;
+    },
+  };
+  fakeWindow.gsap = fakeGsap;
+
+  let buffState = { frenzyCharges: 0, essenceX3: false, guaranteedChamp: false };
+  const fakeShop = {
+    getGoldenBuffState: () => buffState,
+    applyOfflineGoldenSoul: (buffId) => {
+      if (buffId === 'golden_frenzy') buffState = { frenzyCharges: 3, essenceX3: false, guaranteedChamp: false };
+      else if (buffId === 'golden_essence_x3') buffState = { frenzyCharges: 0, essenceX3: true, guaranteedChamp: false };
+      else if (buffId === 'golden_champ') buffState = { frenzyCharges: 0, essenceX3: false, guaranteedChamp: true };
+      return { bonusSouls: buffId === 'golden_souls_3' ? 3 : 0 };
+    },
+  };
+
+  let rafSeq = 1;
+  const lsMap = new Map();
+  const box = {
+    window: fakeWindow,
+    localStorage: {
+      getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
+      setItem: (k, v) => lsMap.set(k, String(v)),
+      removeItem: (k) => lsMap.delete(k),
+    },
+    document: {
+      hidden: false,
+      body,
+      getElementById: (id) => byId[id] || null,
+      createElement: (tag) => makeEl(tag),
+    },
+    requestAnimationFrame: () => rafSeq++,
+    cancelAnimationFrame: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
+    Date,
+    Math,
+    console,
+  };
+  fakeWindow.SoulHarvester = { utils: { escapeHtml: (s) => String(s), canUseRemoteHttp: () => false } };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui/goldenSoul.js'), 'utf8'), box);
+
+  const ctrl = new fakeWindow.SoulHarvester.GoldenSoulController({ shop: fakeShop });
+  // First load of UTC day rolls ~2 min (110s-130s) and persists schedule
+  assert.ok(ctrl.remainingMs >= 110000 && ctrl.remainingMs <= 130000, 'first spawn of day must be ~2 min');
+  // Simulate claiming/completing an encounter -> next spawn must be ~7 min (6m-8m) and survive reload
+  ctrl.remainingMs = ctrl.saveSchedule(ctrl.rollDelay(false));
+  assert.ok(ctrl.remainingMs >= 360000 && ctrl.remainingMs <= 480000, 'repeat spawn must be 6-8 min (~7 min avg)');
+  const ctrlReloaded = new fakeWindow.SoulHarvester.GoldenSoulController({ shop: fakeShop });
+  assert.ok(ctrlReloaded.remainingMs >= 340000 && ctrlReloaded.remainingMs <= 480000, 'reload same day must keep ~7 min schedule, not reset to 2 min');
+
+  ctrl.active = true;
+  ctrl.isPreviewSpawn = true;
+  ctrl.forcedBuffId = 'golden_frenzy';
+
+  // GSAP spawn creates 270x270 local canvas inside golden-soul-orb
+  ctrl.spawnOrb(200, 200);
+  assert.ok(ctrl.activeOrbEl, 'spawnOrb must create activeOrbEl');
+  assert.equal(ctrl.activeOrbEl.className, 'golden-soul-orb');
+  const localCanvas = ctrl.activeOrbEl.children.find((ch) => ch.className === 'golden-soul-local-canvas');
+  assert.ok(localCanvas, 'golden-soul-orb must contain localized canvas');
+  assert.equal(localCanvas.width, 270);
+  assert.equal(localCanvas.height, 270);
+  assert.equal(timelineCalls, 1, 'GSAP timeline must be used when window.gsap is present');
+
+  // Claim grants Golden Frenzy, displays full "Essence" label, toggles classes & button particle canvas
+  ctrl.handleClaim(252, 252);
+  assert.equal(ctrl.activeOrbEl, null, 'orb must be removed after claim');
+  assert.ok(killedTimelines >= 1, 'GSAP timeline must be killed on cleanup');
+  assert.ok(byId['golden-soul-buff-badge'].textContent.includes('Essence'), 'badge must say Essence');
+  assert.ok(!/\bEss\b/.test(byId['golden-soul-buff-badge'].textContent), 'badge must not abbreviate Ess');
+  assert.ok(byId['reap-submit-btn'].classList.contains('is-golden-buffed'), 'CTA must turn golden');
+  assert.ok(byId['reap-submit-btn'].classList.contains('is-golden-frenzy'), 'CTA must enter frenzy state');
+  assert.ok(body.classList.contains('golden-frenzy-active'), 'body must toggle golden-frenzy-active');
+  assert.ok(ctaRow.children.some((ch) => ch.className === 'golden-btn-particle-canvas'), 'button particle canvas must mount in .reap-cta-row');
+  assert.equal((winListeners.resize || []).length, 1, 'resize listener must attach once');
+
+  // Full stop() cleanly tears down button canvas, resize listener, and frenzy classes
+  ctrl.stop();
+  assert.equal(ctrl.btnCanvas, null, 'btnCanvas must be cleared on stop');
+  assert.ok(!ctaRow.children.some((ch) => ch.className === 'golden-btn-particle-canvas'), 'button particle canvas must be removed on stop');
+  assert.equal((winListeners.resize || []).length, 0, 'resize listener must be removed on stop');
+  assert.ok(!body.classList.contains('golden-frenzy-active'), 'body frenzy class must clear on stop');
+  assert.ok(!byId['reap-submit-btn'].classList.contains('is-golden-frenzy'), 'CTA frenzy class must clear on stop');
+
+  // Fallback flight path without window.gsap
+  delete fakeWindow.gsap;
+  ctrl.active = true;
+  ctrl.spawnOrb(180, 180);
+  assert.ok(ctrl.activeOrbEl, 'spawnOrb must work without window.gsap');
+  assert.ok(ctrl.flightRafId, 'fallback rAF flight loop must start without window.gsap');
+  ctrl.cleanupActive(false, true);
+  assert.equal(ctrl.activeOrbEl, null, 'fallback orb must clean up cleanly');
+});
+
+await test('Fiddlesticks self-harvest curse: arms only on banish and is strictly one-shot', async () => {
+  const ss = new Map();
+  const fakeWindow = { SoulHarvester: {} };
+  const box = {
+    window: fakeWindow,
+    sessionStorage: {
+      getItem: (k) => (ss.has(k) ? ss.get(k) : null),
+      setItem: (k, v) => ss.set(k, String(v)),
+      removeItem: (k) => ss.delete(k),
+    },
+    document: { body: { classList: { add() {}, remove() {} } }, getElementById: () => null },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    Date,
+    Math,
+    console,
+  };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui/fiddlesticks.js'), 'utf8'), box);
+  const fNs = fakeWindow.SoulHarvester;
+
+  assert.equal(fNs.isFiddleSelfCurseArmed(), false, 'must start unarmed');
+
+  const ctrl = new fNs.FiddlesticksController({});
+  ctrl.ambushActive = true;
+  ctrl.endAmbush('timeout');
+  assert.equal(fNs.isFiddleSelfCurseArmed(), false, 'timeout must not arm curse');
+
+  ctrl.ambushActive = true;
+  ctrl.endAmbush('banished');
+  assert.equal(fNs.isFiddleSelfCurseArmed(), true, 'banish must arm self-harvest curse');
+  assert.equal(fNs.consumeFiddleSelfCurse(), true, 'first consume must return true');
+  assert.equal(fNs.isFiddleSelfCurseArmed(), false, 'curse must be cleared after consume');
+  assert.equal(fNs.consumeFiddleSelfCurse(), false, 'second consume must return false');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

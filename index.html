@@ -2,11 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Soul Harvester — League of Legends Browser RPG &amp; Tilt Sanctum</title>
     <meta
       name="description"
-      content="Free interactive League of Legends browser RPG &amp; tilt-relief game. Grind Mist Essence, craft 9-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard."
+      content="Free interactive League of Legends browser RPG &amp; tilt-relief game. Grind Mist Essence, craft 20-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard."
     />
     <meta
       name="keywords"
@@ -36,14 +36,14 @@
     />
     <meta
       property="og:description"
-      content="Free interactive League of Legends browser RPG &amp; tilt-relief game. Grind Mist Essence, craft 9-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard."
+      content="Free interactive League of Legends browser RPG &amp; tilt-relief game. Grind Mist Essence, craft 20-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard."
     />
     <meta property="og:image" content="https://soulharvester.org/og-card.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Soul Harvester — League of Legends Shadow Isles lantern tilt-relief web app"
+      content="Soul Harvester | League of Legends Shadow Isles lantern tilt-relief web app"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -52,7 +52,7 @@
     />
     <meta
       name="twitter:description"
-      content="Free interactive League of Legends browser RPG &amp; tilt-relief game. Grind Mist Essence, craft 9-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard."
+      content="Free interactive League of Legends browser RPG &amp; tilt-relief game. Grind Mist Essence, craft 20-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Soul Shield Vault, and climb the daily leaderboard."
     />
     <meta name="twitter:image" content="https://soulharvester.org/og-card.png?v=2" />
     <meta
@@ -77,7 +77,7 @@
             "@type": ["WebApplication", "VideoGame"],
             "name": "Soul Harvester",
             "url": "https://soulharvester.org/",
-            "description": "Free interactive League of Legends browser RPG and satirical tilt-relief game. Grind Mist Essence, craft 9-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Riot ID Soul Shield Vault, and climb the daily leaderboard.",
+            "description": "Free interactive League of Legends browser RPG and satirical tilt-relief game. Grind Mist Essence, craft 20-item RPG builds, catch drifting Wisps, trigger rare Shadow Isles champion encounters, check the Riot ID Soul Shield Vault, and climb the daily leaderboard.",
             "applicationCategory": "EntertainmentApplication",
             "applicationSubCategory": "Browser RPG & Grind Game",
             "genre": [
@@ -92,7 +92,7 @@
             "operatingSystem": "Any",
             "browserRequirements": "Requires JavaScript",
             "isAccessibleForFree": true,
-            "dateModified": "2026-12-25",
+            "dateModified": "2026-12-26",
             "offers": {
               "@type": "Offer",
               "price": "0",
@@ -104,7 +104,7 @@
             "keywords": "Soul Harvester, interactive gameplay, browser RPG, RPG content, grind game, incremental RPG, League of Legends browser game, LoL RPG, League of Legends tilt relief, Shadow Isles lantern, Thresh lantern, Mist Essence, Sanctum Armory, item builds, daily grind, rare boss encounters, Riot ID Soul Shield, League of Legends Discord bot, free web game",
             "featureList": [
               "5 interactive animated Shadow Isles harvest rituals",
-              "9-item RPG Sanctum Armory & build crafting (3 active slots, passive & proc synergies)",
+              "20-item RPG Sanctum Armory & build crafting (3–4 active slots, Relic slot & passive/proc synergies)",
               "Mist Essence grind economy with daily streak bonuses (+5 Essence)",
               "Interactive drifting Wisp trials with timed spawns and bonus drops",
               "8 rare Shadow Isles champion encounters & permanent secret champion unlock",
@@ -134,15 +134,19 @@
       href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/tokens.css?v=20261222v1" />
-    <link rel="stylesheet" href="./css/sanctum.css?v=20261225v7" />
-    <link rel="stylesheet" href="./css/presences.css?v=20261220v12" />
-    <link rel="stylesheet" href="./css/rituals.css?v=20261222v1" />
-    <link rel="stylesheet" href="./css/encounters.css?v=20261253v7" />
-    <link rel="stylesheet" href="./css/modals.css?v=20261225v19" />
+    <link rel="stylesheet" href="./css/tokens.css?v=20261226v1" />
+    <link rel="stylesheet" href="./css/sanctum.css?v=20261226v24" />
+    <link rel="stylesheet" href="./css/presences.css?v=20261226v2" />
+    <link rel="stylesheet" href="./css/rituals.css?v=20261226v3" />
+    <link rel="stylesheet" href="./css/encounters.css?v=20261226v24" />
+    <link rel="stylesheet" href="./css/modals.css?v=20261226v27" />
+    <link rel="preload" href="./js/vendor/gsap.min.js?v=3.12.7" as="script" />
   </head>
   <body>
+    <a href="#summoner-input" class="skip-link">Skip to Sanctum harvest input</a>
     <canvas id="mist-canvas" class="mist-canvas" aria-hidden="true"></canvas>
+    <div id="golden-soul-screen-aura" class="golden-soul-screen-aura hidden" aria-hidden="true"></div>
+    <div id="fiddle-curse-vignette" class="fiddle-curse-vignette hidden" aria-hidden="true"></div>
     <div class="app-shell">
       <div class="thresh-bg-presence" id="thresh-sanctum-presence" aria-hidden="true">
         <div class="thresh-presence-motion">
@@ -151,6 +155,7 @@
             class="thresh-presence-img"
             data-src="./img/champions/thresh-presence.png?v=20261216v1"
             decoding="async"
+            fetchpriority="low"
             alt=""
           />
         </div>
@@ -162,6 +167,7 @@
             class="morde-presence-img"
             data-src="./img/champions/morde-cutout.webp?v=20261214v1"
             decoding="async"
+            fetchpriority="low"
             alt=""
           />
         </div>
@@ -173,6 +179,7 @@
             class="kindred-gaze-img"
             data-src="./img/champions/kindred-gaze.webp?v=20261214v4"
             decoding="async"
+            fetchpriority="low"
             alt=""
           />
           <span id="kindred-gaze-bloom" class="kindred-gaze-bloom" aria-hidden="true"></span>
@@ -227,12 +234,14 @@
               id="fiddle-leg-back-img"
               class="fiddle-layer fiddle-leg-back"
               data-src="./img/champions/fiddlesticks-leg-back.webp?v=20261214v1"
+              decoding="async"
               alt=""
             />
             <img
               id="fiddle-leg-front-img"
               class="fiddle-layer fiddle-leg-front"
               data-src="./img/champions/fiddlesticks-leg-front.webp?v=20261214v1"
+              decoding="async"
               alt=""
             />
             <span class="fiddle-arm-wrap fiddle-arm-right-wrap">
@@ -240,6 +249,7 @@
                 id="fiddle-arm-right-img"
                 class="fiddle-layer fiddle-arm-right"
                 data-src="./img/champions/fiddlesticks-arm-right.webp?v=20261214v1"
+                decoding="async"
                 alt=""
               />
             </span>
@@ -247,6 +257,7 @@
               id="fiddle-scarecrow-img"
               class="fiddle-layer fiddle-body"
               data-src="./img/champions/fiddlesticks-body.webp?v=20261214v1"
+              decoding="async"
               alt=""
             />
             <span class="fiddle-arm-wrap fiddle-arm-left-wrap">
@@ -254,6 +265,7 @@
                 id="fiddle-arm-left-img"
                 class="fiddle-layer fiddle-arm-left"
                 data-src="./img/champions/fiddlesticks-arm-left.webp?v=20261214v1"
+                decoding="async"
                 alt=""
               />
             </span>
@@ -275,6 +287,7 @@
             class="viego-presence-img"
             data-src="./img/champions/viego-cutout.webp?v=20261224v1"
             decoding="async"
+            fetchpriority="low"
             alt=""
           />
         </div>
@@ -368,7 +381,7 @@
             type="button"
             id="open-shop-btn"
             class="nav-pill shop-nav-pill"
-            title="Sanctum Armory: Spend Mist Essence on 9 items"
+            title="Sanctum Armory: Spend Mist Essence on 20 items &amp; permanent Upgrades"
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
@@ -378,6 +391,7 @@
             <span>Shop</span>
             <span id="shop-nav-essence" class="shop-nav-essence">0</span>
             <span id="shop-nav-new" class="shop-nav-new" aria-hidden="true">NEW</span>
+            <span id="shop-nav-cull" class="shop-nav-new shop-nav-cull hidden" aria-hidden="true">STARTER ITEM!</span>
           </button>
 
           <a
@@ -418,11 +432,11 @@
               min="0"
               max="100"
               step="1"
-              value="85"
+              value="88"
               class="volume-slider"
-              style="--vol-pct: 85%;"
+              style="--vol-pct: 88%;"
               aria-label="Master volume"
-              title="Volume: 85%"
+              title="Volume: 88%"
             />
           </div>
         </div>
@@ -471,67 +485,84 @@
               </defs>
 
               <!-- Hanging Chain Links -->
-              <g stroke="#294048" stroke-width="4" stroke-linecap="round">
+              <g class="lantern-part-chain" stroke="#294048" stroke-width="4" stroke-linecap="round">
                 <ellipse cx="110" cy="14" rx="7" ry="11" />
                 <ellipse id="lantern-chain-accent" cx="110" cy="31" rx="5" ry="9" stroke="#2de2b3" stroke-opacity="0.45" stroke-width="2.5" />
                 <circle cx="110" cy="46" r="8" fill="#0b1418" stroke="#36545f" stroke-width="3.5" />
               </g>
 
+              <!-- Lantern Body (detaches & falls to bottom on Golden Soul eruption) -->
+              <g id="lantern-drop-body" class="lantern-drop-body">
+
               <!-- Crown Spike & Upper Cap -->
-              <path
-                d="M110 48L130 70L156 80L146 92H74L64 80L90 70L110 48Z"
-                fill="url(#ironMetal)"
-                stroke="url(#spectralEdge)"
-                stroke-width="2"
-              />
-              <path id="lantern-crown-line" d="M84 82H136" stroke="#2de2b3" stroke-opacity="0.6" stroke-width="1.5" />
+              <g class="lantern-part-crown">
+                <path
+                  d="M110 48L130 70L156 80L146 92H74L64 80L90 70L110 48Z"
+                  fill="url(#ironMetal)"
+                  stroke="url(#spectralEdge)"
+                  stroke-width="2"
+                />
+                <path id="lantern-crown-line" d="M84 82H136" stroke="#2de2b3" stroke-opacity="0.6" stroke-width="1.5" />
+              </g>
 
               <!-- Glass Chamber -->
-              <path
-                id="lantern-glass"
-                d="M74 92L60 148L72 204H148L160 148L146 92H74Z"
-                fill="#061418"
-                fill-opacity="0.86"
-                stroke="#2de2b3"
-                stroke-opacity="0.45"
-                stroke-width="1.8"
-              />
+              <g class="lantern-part-chamber">
+                <path
+                  id="lantern-glass"
+                  d="M74 92L60 148L72 204H148L160 148L146 92H74Z"
+                  fill="#061418"
+                  fill-opacity="0.86"
+                  stroke="#2de2b3"
+                  stroke-opacity="0.45"
+                  stroke-width="1.8"
+                />
 
-              <!-- Core Soul Orb -->
-              <circle cx="110" cy="148" r="48" fill="url(#coreGlow)" class="lantern-core-pulse" />
-              <circle id="lantern-inner-orb" cx="110" cy="148" r="15" fill="#e6fff9" class="lantern-inner-orb" />
+                <!-- Golden Fracture Cracks (revealed during Golden Soul overload) -->
+                <g class="lantern-golden-cracks" stroke="#fde047" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M110 100 L99 124 L115 140 L103 166 L114 198" />
+                  <path d="M99 124 L76 135 L66 150" />
+                  <path d="M115 140 L138 128 L153 142" />
+                  <path d="M103 166 L80 178 L72 194" />
+                </g>
 
-              <!-- Trapped Orbiting Soul Wisps -->
-              <g id="lantern-wisps"></g>
+                <!-- Core Soul Orb -->
+                <circle cx="110" cy="148" r="48" fill="url(#coreGlow)" class="lantern-core-pulse" />
+                <circle id="lantern-inner-orb" cx="110" cy="148" r="15" fill="#e6fff9" class="lantern-inner-orb" />
+
+                <!-- Trapped Orbiting Soul Wisps -->
+                <g id="lantern-wisps"></g>
+              </g>
 
               <!-- Gothic Cage Ribs -->
               <g stroke="url(#ironMetal)" stroke-width="6" stroke-linecap="round">
-                <path d="M74 92C60 128 60 168 72 204" />
-                <path d="M146 92C160 128 160 168 148 204" />
-                <path d="M96 92C91 128 91 168 96 204" stroke-width="3.5" />
-                <path d="M124 92C129 128 129 168 124 204" stroke-width="3.5" />
+                <path class="lantern-rib-left" d="M74 92C60 128 60 168 72 204" />
+                <path class="lantern-rib-right" d="M146 92C160 128 160 168 148 204" />
+                <path class="lantern-rib-left" d="M96 92C91 128 91 168 96 204" stroke-width="3.5" />
+                <path class="lantern-rib-right" d="M124 92C129 128 129 168 124 204" stroke-width="3.5" />
               </g>
               <g id="lantern-rib-glow" stroke="#2de2b3" stroke-opacity="0.45" stroke-width="1.2">
-                <path d="M74 92C60 128 60 168 72 204" />
-                <path d="M146 92C160 128 160 168 148 204" />
+                <path class="lantern-rib-left" d="M74 92C60 128 60 168 72 204" />
+                <path class="lantern-rib-right" d="M146 92C160 128 160 168 148 204" />
               </g>
 
               <!-- Bottom Base & Spike -->
-              <path
-                d="M66 204H154L142 222H78L66 204Z"
-                fill="url(#ironMetal)"
-                stroke="url(#spectralEdge)"
-                stroke-width="2"
-              />
-              <path
-                id="lantern-bottom-spike"
-                d="M88 222H132L110 264L88 222Z"
-                fill="url(#ironMetal)"
-                stroke="#2de2b3"
-                stroke-opacity="0.4"
-                stroke-width="1.5"
-              />
-              <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" />
+              <g class="lantern-part-base">
+                <path
+                  d="M66 204H154L142 222H78L66 204Z"
+                  fill="url(#ironMetal)"
+                  stroke="url(#spectralEdge)"
+                  stroke-width="2"
+                />
+                <path
+                  id="lantern-bottom-spike"
+                  d="M88 222H132L110 264L88 222Z"
+                  fill="url(#ironMetal)"
+                  stroke="#2de2b3"
+                  stroke-opacity="0.4"
+                  stroke-width="1.5"
+                />
+                <circle id="lantern-gem" cx="110" cy="213" r="4" fill="#2de2b3" />
+              </g>
 
               <!-- Seasonal Holiday Santa Hat (auto-expires after Jan 1, 2027) -->
               <g id="lantern-santa-hat-group" class="lantern-santa-hat-group hidden" aria-hidden="true">
@@ -551,8 +582,21 @@
                     <stop offset="60%" stop-color="#7c9c97" />
                     <stop offset="100%" stop-color="#3a5754" />
                   </radialGradient>
+                  <radialGradient id="santaUnderglow" cx="50%" cy="40%" r="55%">
+                    <stop offset="0%" stop-color="#2de2b3" stop-opacity="0.45" />
+                    <stop offset="55%" stop-color="#2de2b3" stop-opacity="0.16" />
+                    <stop offset="100%" stop-color="#051316" stop-opacity="0" />
+                  </radialGradient>
                 </defs>
                 <ellipse class="lantern-santa-shadow" cx="110" cy="94" rx="49" ry="7" fill="rgba(2, 8, 10, 0.8)" />
+                <ellipse
+                  class="lantern-santa-underglow"
+                  cx="110"
+                  cy="95"
+                  rx="36"
+                  ry="7"
+                  fill="url(#santaUnderglow)"
+                />
                 <g id="lantern-santa-hat" class="lantern-santa-hat">
                   <!-- Shadow Isles Velvet Hat Body -->
                   <path
@@ -630,14 +674,7 @@
                     opacity="0.6"
                   />
                 </g>
-                <ellipse
-                  class="lantern-santa-underglow"
-                  cx="110"
-                  cy="93"
-                  rx="48"
-                  ry="10"
-                  fill="url(#coreGlow)"
-                />
+              </g>
               </g>
             </svg>
 
@@ -666,6 +703,7 @@
             </div>
 
             <div id="wisp-payoff-banner" class="wisp-payoff-banner hidden" role="status" aria-live="polite"></div>
+            <div id="golden-soul-banner" class="wisp-payoff-banner golden-soul-banner hidden" role="status" aria-live="polite"></div>
 
             <div id="viego-mode-banner" class="viego-mode-banner hidden" role="status" aria-live="polite">
               <div class="viego-mode-head">
@@ -713,7 +751,46 @@
 
         <!-- Harvest Altar Form -->
         <section>
-          <div class="altar-card">
+          <div class="altar-stage-wrap">
+            <div id="fiddle-altar-eyes" class="fiddle-altar-eyes hidden" aria-hidden="true">
+              <svg class="fiddle-eyes-svg" viewBox="0 0 400 140">
+                <defs>
+                  <radialGradient id="fiddleAltarFogL" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ff1a1a" stop-opacity="0.72" />
+                    <stop offset="38%" stop-color="#7f1d1d" stop-opacity="0.32" />
+                    <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
+                  </radialGradient>
+                  <radialGradient id="fiddleAltarCoreL" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                    <stop offset="18%" stop-color="#ff2e2e" stop-opacity="0.98" />
+                    <stop offset="52%" stop-color="#b91c1c" stop-opacity="0.62" />
+                    <stop offset="100%" stop-color="#b91c1c" stop-opacity="0" />
+                  </radialGradient>
+                  <radialGradient id="fiddleAltarFogR" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ff1a1a" stop-opacity="0.68" />
+                    <stop offset="38%" stop-color="#7f1d1d" stop-opacity="0.3" />
+                    <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
+                  </radialGradient>
+                  <radialGradient id="fiddleAltarCoreR" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+                    <stop offset="18%" stop-color="#ff2e2e" stop-opacity="0.96" />
+                    <stop offset="52%" stop-color="#b91c1c" stop-opacity="0.58" />
+                    <stop offset="100%" stop-color="#b91c1c" stop-opacity="0" />
+                  </radialGradient>
+                </defs>
+                <g class="fiddle-svg-eye-l">
+                  <ellipse cx="96" cy="64" rx="92" ry="58" fill="url(#fiddleAltarFogL)" />
+                  <ellipse cx="98" cy="65" rx="58" ry="18" transform="rotate(7 98 65)" fill="url(#fiddleAltarCoreL)" />
+                  <ellipse class="fiddle-svg-pupil" cx="101" cy="65" rx="6" ry="5" fill="#ffffff" />
+                </g>
+                <g class="fiddle-svg-eye-r">
+                  <ellipse cx="304" cy="72" rx="84" ry="52" fill="url(#fiddleAltarFogR)" />
+                  <ellipse cx="302" cy="71" rx="50" ry="14" transform="rotate(-11 302 71)" fill="url(#fiddleAltarCoreR)" />
+                  <ellipse class="fiddle-svg-pupil" cx="298" cy="71" rx="5.2" ry="4.4" fill="#ffffff" />
+                </g>
+              </svg>
+            </div>
+            <div class="altar-card">
             <div class="altar-intro">
               <h1>Name the Summoner. Reap Their Soul.</h1>
               <div id="black-mist-surge-banner" class="black-mist-surge-banner hidden" role="status" aria-live="polite">
@@ -812,6 +889,7 @@
               <div id="wisp-empowered-badge" class="wisp-empowered-badge hidden" role="status" aria-live="polite">
                 Wisp Empowered (+1 Bonus Soul on Next Harvest)
               </div>
+              <div id="golden-soul-buff-badge" class="golden-soul-buff-badge hidden" role="status" aria-live="polite"></div>
 
               <div id="reap-cta-row" class="reap-cta-row">
                 <button type="submit" id="reap-submit-btn" class="reap-cta-btn" style="--cta-accent: #2de2b3;">
@@ -837,7 +915,9 @@
                   <span id="altar-skip-label">SKIP: OFF</span>
                 </button>
               </div>
+              <p id="first-harvest-hint" class="first-harvest-hint hidden">Seal your first soul &mdash; watch the ritual, earn +1 Mist Essence &amp; unlock the Armory</p>
             </form>
+            </div>
           </div>
         </section>
       </main>
@@ -877,9 +957,15 @@
           trademarks of Riot Games, Inc.
         </span>
         <nav class="sanctum-footer-links" aria-label="Footer">
-          <button type="button" id="open-changelog-btn" class="footer-link-btn footer-version-badge" title="View Patch Notes">v2.4.0</button>
+          <button type="button" id="open-changelog-btn" class="footer-link-btn footer-version-badge" title="View Patch Notes">v2.9.1</button>
           <span aria-hidden="true">&middot;</span>
           <a href="/guide">Guide</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/armory">Armory</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/champions">Champions</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="/discord-bot">Discord Bot</a>
           <span aria-hidden="true">&middot;</span>
           <a href="/privacy">Privacy Policy</a>
           <span aria-hidden="true">&middot;</span>
@@ -1494,17 +1580,17 @@
       </div>
     </div>
 
-    <!-- Sanctum 9-Item Shop Modal -->
+    <!-- Sanctum Shop & Upgrades Modal -->
     <div id="shop-backdrop" class="modal-backdrop hidden">
       <div id="shop-modal" class="vault-modal shop-modal-panel" role="dialog" aria-modal="true" aria-labelledby="shop-modal-title">
         <div class="modal-header">
           <div>
             <h3 id="shop-modal-title">Sanctum Armory</h3>
-            <p class="modal-subtitle">Spend Mist Essence &middot; 3 Active Slots + 3 Coming Soon</p>
+            <p class="modal-subtitle">20 Items &middot; Dedicated Relic Slot &middot; Permanent Upgrades</p>
           </div>
           <div class="shop-header-right">
             <span class="shop-essence-pill" title="Mist Essence earned per valid harvest (separate from Souls &amp; Daily Board)">
-              <span>Essence</span>
+              <span>Mist Essence</span>
               <strong id="shop-essence-value">0</strong>
             </span>
             <button type="button" id="shop-close" class="icon-btn" aria-label="Close Shop">
@@ -1516,14 +1602,71 @@
           </div>
         </div>
         <div class="shop-modal-body">
-          <div class="shop-section-label">Active Loadout (3 Slots Unlocked &middot; 4&ndash;6 Coming Soon)</div>
-          <div id="shop-loadout-bar" class="shop-loadout-bar"></div>
-          <div id="shop-build-summary" class="shop-build-summary" hidden></div>
+          <div id="shop-guest-banner" class="shop-guest-banner hidden" role="region" aria-label="Guest Mist Essence Stash"></div>
+          <div id="shop-daily-contract" class="shop-daily-contract" role="region" aria-label="Daily Contract"></div>
+          <div class="shop-tabs" role="tablist" aria-label="Shop sections">
+            <button type="button" role="tab" id="shop-tab-items" class="shop-tab-pill active" aria-selected="true" aria-controls="shop-panel-items">Items</button>
+            <button type="button" role="tab" id="shop-tab-upgrades" class="shop-tab-pill" aria-selected="false" aria-controls="shop-panel-upgrades">Upgrades</button>
+            <button type="button" role="tab" id="shop-tab-forge" class="shop-tab-pill shop-tab-forge" aria-selected="false" aria-controls="shop-panel-forge">Forge <span class="shop-tab-soon-tag">SOON</span></button>
+          </div>
           <p id="shop-status-msg" class="shop-status-msg" hidden role="status"></p>
-          <div class="shop-section-label">9-Item Pool</div>
-          <div id="shop-item-grid" class="shop-item-grid"></div>
-          <div class="shop-section-label shop-secret-section-label">Secret Sanctum Unlock</div>
-          <div id="shop-secret-slot" class="shop-secret-slot"></div>
+          <div id="shop-panel-items">
+            <div class="shop-loadout-header">
+              <div id="shop-loadout-label" class="shop-section-label">Active Loadout (3 Slots Unlocked &middot; Slot 4 at 50 Reaps &middot; 1 Relic Slot)</div>
+              <button type="button" id="shop-copy-build-btn" class="shop-copy-build-btn" title="Copy shareable link to your equipped Armory build">Copy Build</button>
+            </div>
+            <div id="shop-loadout-bar" class="shop-loadout-bar"></div>
+            <div id="shop-build-summary" class="shop-build-summary" hidden></div>
+            <div id="shop-build-preview" class="shop-build-preview hidden" role="region" aria-label="Shared Build Preview"></div>
+            <div class="shop-section-label">Armory Items (Cheapest First)</div>
+            <div id="shop-filter-bar" class="shop-filter-bar" role="tablist" aria-label="Filter items by category"></div>
+            <div id="shop-item-grid" class="shop-item-grid"></div>
+            <div class="shop-section-label shop-secret-section-label">Secret Sanctum Unlock</div>
+            <div id="shop-secret-slot" class="shop-secret-slot"></div>
+          </div>
+          <div id="shop-panel-upgrades" class="hidden">
+            <div class="shop-section-label">Permanent Account Upgrades (Non-Refundable)</div>
+            <div id="shop-upgrades-grid" class="shop-upgrades-grid"></div>
+          </div>
+          <div id="shop-panel-forge" class="hidden">
+            <div class="shop-forge-soon-card">
+              <img
+                class="shop-forge-ornn-glimpse"
+                src="./img/champions/ornn-forge-glimpse.webp?v=20261226v1"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                aria-hidden="true"
+              />
+              <div class="shop-forge-vignette" aria-hidden="true"></div>
+              <div class="shop-forge-content">
+                <span class="shop-forge-eyebrow">Sanctum Forge &middot; Coming Soon</span>
+                <h4 class="shop-forge-title">Forged in the Black Mist</h4>
+                <p class="shop-forge-hint"><strong>Hint:</strong> Save on Mist Essence &mdash; something worth forging is coming to the Sanctum.</p>
+              </div>
+            </div>
+          </div>
+          <div class="shop-legend" role="note" aria-label="Armory keyword legend">
+            <div class="shop-section-label shop-legend-title">Armory Legend</div>
+            <div class="shop-legend-grid">
+              <div class="shop-legend-item">
+                <span class="shop-legend-term kw-rare">Rare Chance</span>
+                <span class="shop-legend-desc">Rare Champion Encounter Chance while reaping.</span>
+              </div>
+              <div class="shop-legend-item">
+                <span class="shop-legend-term kw-crit">Crit Chance</span>
+                <span class="shop-legend-desc">Twin Harvest perk that doubles Souls &amp; Mist Essence.</span>
+              </div>
+              <div class="shop-legend-item">
+                <span class="shop-legend-term kw-essence">Mist Essence</span>
+                <span class="shop-legend-desc">Currency to buy items with.</span>
+              </div>
+              <div class="shop-legend-item">
+                <span class="shop-legend-term kw-wisp">Wisp Trials</span>
+                <span class="shop-legend-desc">Tiny flying orbs that can be clicked for rewards.</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1533,7 +1676,7 @@
       <div id="changelog-modal" class="vault-modal changelog-modal-panel" role="dialog" aria-modal="true" aria-labelledby="changelog-title">
         <div class="modal-header">
           <div>
-            <h3 id="changelog-title">Patch Notes &mdash; v2.6.2</h3>
+            <h3 id="changelog-title">Patch Notes &mdash; v2.9.1</h3>
             <p class="modal-subtitle">What&rsquo;s new in the Shadow Isles Sanctum</p>
           </div>
           <button type="button" id="changelog-close" class="icon-btn" aria-label="Close Patch Notes">
@@ -1552,33 +1695,114 @@
       </div>
     </div>
 
+    <aside id="daily-contract-hud" class="daily-contract-hud hidden" aria-label="Daily Contract"></aside>
     <div id="achievement-toast-host" class="achievement-toast-host" aria-live="polite"></div>
 
+    <!-- Unkillable Demon King Easter Egg Overlay -->
+    <div id="demon-king-overlay" class="demon-king-overlay hidden" role="alert" aria-live="assertive" aria-hidden="true">
+      <div class="demon-king-iris" aria-hidden="true"></div>
+      <div class="demon-king-black-curtain" aria-hidden="true"></div>
+      <div class="demon-king-msg" id="demon-king-msg">
+        <span class="demon-king-kicker">HARVEST DENIED</span>
+        <strong class="demon-king-title">The Unkillable Demon King Cannot Be Reaped.</strong>
+        <span class="demon-king-sub">Hide on bush#KR1 &mdash; The chains shatter in the dark.</span>
+      </div>
+      <div class="demon-king-lantern" aria-hidden="true">
+        <div class="demon-king-lantern-halo"></div>
+        <div id="demon-king-lantern-host" class="demon-king-lantern-host"></div>
+      </div>
+    </div>
+
+    <div id="fiddle-crash-screen" class="fiddle-crash-screen hidden" role="alertdialog" aria-modal="true" aria-label="Go back to the Sanctum">
+      <div class="fiddle-crash-flicker" aria-hidden="true"></div>
+      <div class="fiddle-swarm-eyes" aria-hidden="true">
+        <div class="fiddle-mini-pair fmp-1"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-2"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-3"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-4"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-5"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-6"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-7"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-8"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-9"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+        <div class="fiddle-mini-pair fmp-10"><span class="fiddle-mini-eye"></span><span class="fiddle-mini-eye"></span></div>
+      </div>
+      <div class="fiddle-crash-bg-eyes" aria-hidden="true">
+        <svg class="fiddle-eyes-svg" viewBox="0 0 400 140">
+          <defs>
+            <radialGradient id="fiddleVoidFogL" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff1a1a" stop-opacity="0.72" />
+              <stop offset="40%" stop-color="#7f1d1d" stop-opacity="0.3" />
+              <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="fiddleVoidCoreL" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="18%" stop-color="#ff2e2e" stop-opacity="0.98" />
+              <stop offset="52%" stop-color="#b91c1c" stop-opacity="0.6" />
+              <stop offset="100%" stop-color="#b91c1c" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="fiddleVoidFogR" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff1a1a" stop-opacity="0.68" />
+              <stop offset="40%" stop-color="#7f1d1d" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="fiddleVoidCoreR" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
+              <stop offset="18%" stop-color="#ff2e2e" stop-opacity="0.96" />
+              <stop offset="52%" stop-color="#b91c1c" stop-opacity="0.56" />
+              <stop offset="100%" stop-color="#b91c1c" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <g class="fiddle-svg-eye-l">
+            <ellipse cx="96" cy="64" rx="94" ry="60" fill="url(#fiddleVoidFogL)" />
+            <ellipse cx="98" cy="65" rx="60" ry="18" transform="rotate(7 98 65)" fill="url(#fiddleVoidCoreL)" />
+            <ellipse class="fiddle-svg-pupil" cx="101" cy="65" rx="6" ry="5" fill="#ffffff" />
+          </g>
+          <g class="fiddle-svg-eye-r">
+            <ellipse cx="304" cy="72" rx="86" ry="54" fill="url(#fiddleVoidFogR)" />
+            <ellipse cx="302" cy="71" rx="52" ry="14" transform="rotate(-11 302 71)" fill="url(#fiddleVoidCoreR)" />
+            <ellipse class="fiddle-svg-pupil" cx="298" cy="71" rx="5.2" ry="4.4" fill="#ffffff" />
+          </g>
+        </svg>
+      </div>
+      <div class="fiddle-destroyed-card">
+        <svg class="fiddle-destroyed-cracks" viewBox="0 0 360 180" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M58 24 L132 104 L106 164" stroke="#7f1d1d" stroke-width="2.5" stroke-opacity="0.55" fill="none" />
+          <path d="M302 18 L244 92 L272 158" stroke="#991b1b" stroke-width="2" stroke-opacity="0.45" fill="none" />
+        </svg>
+        <button type="button" id="fiddle-crash-return-btn" class="fiddle-crash-return-btn">
+          GO BACK
+        </button>
+      </div>
+    </div>
+
     <!-- Core Data, Storage & Shield -->
-    <script defer src="./js/core/utils.js?v=20261220v2"></script>
-    <script defer src="./js/core/data.js?v=20261225v18"></script>
-    <script defer src="./js/data/changelog.js?v=20261225v9"></script>
-    <script defer src="./js/core/soulStore.js?v=20261225v2"></script>
-    <script defer src="./js/core/soulShield.js?v=20261225v6"></script>
-    <script defer src="./js/core/share.js?v=20261225v2"></script>
+    <script defer src="./js/core/utils.js?v=20261226v1"></script>
+    <script defer src="./js/core/data.js?v=20261226v20"></script>
+    <script defer src="./js/core/items.js?v=20261226v2"></script>
+    <script defer src="./js/data/changelog.js?v=20261226v10"></script>
+    <script defer src="./js/core/soulStore.js?v=20261225v4"></script>
+    <script defer src="./js/core/soulShield.js?v=20261226v7"></script>
+    <script defer src="./js/core/share.js?v=20261226v1"></script>
     <!-- Audio, Canvas, Lantern & Share Card FX -->
-    <script defer src="./js/fx/audio.js?v=20261225v9"></script>
-    <script defer src="./js/fx/mistCanvas.js?v=20261225v4"></script>
-    <script defer src="./js/fx/lantern.js?v=20261220v12"></script>
-    <script defer src="./js/fx/receiptCard.js?v=20261225v3"></script>
-    <script defer src="./js/fx/typingFx.js?v=20261213v2"></script>
+    <script defer src="./js/fx/audio.js?v=20261226v7"></script>
+    <script defer src="./js/fx/mistCanvas.js?v=20261226v2"></script>
+    <script defer src="./js/fx/lantern.js?v=20261226v1"></script>
+    <script defer src="./js/fx/receiptCard.js?v=20261226v1"></script>
+    <script defer src="./js/fx/typingFx.js?v=20261225v1"></script>
     <!-- UI Controllers & Bootstrap -->
-    <script defer src="./js/ui/reapStage.js?v=20261225v12"></script>
-    <script defer src="./js/ui/profile.js?v=20261225v16"></script>
-    <script defer src="./js/ui/shop.js?v=20261225v23"></script>
-    <script defer src="./js/ui/changelog.js?v=20261225v1"></script>
+    <script defer src="./js/ui/reapStage.js?v=20261226v17"></script>
+    <script defer src="./js/ui/profile.js?v=20261225v21"></script>
+    <script defer src="./js/ui/shop.js?v=20261226v30"></script>
+    <script defer src="./js/ui/changelog.js?v=20261226v2"></script>
     <script defer src="./js/ui/adsToggle.js?v=20261225v3"></script>
-    <script defer src="./js/ui/vault.js?v=20261225v2"></script>
-    <script defer src="./js/ui/mistFeed.js?v=20261225v4"></script>
-    <script defer src="./js/ui/eventsHud.js?v=20261225v4"></script>
-    <script defer src="./js/ui/fiddlesticks.js?v=20261216v1"></script>
-    <script defer src="./js/ui/wisps.js?v=20261225v5"></script>
-    <script defer src="./js/ui/devPreview.js?v=20261225v3"></script>
-    <script defer src="./js/ui/app.js?v=20261225v15"></script>
+    <script defer src="./js/ui/vault.js?v=20261226v1"></script>
+    <script defer src="./js/ui/mistFeed.js?v=20261226v1"></script>
+    <script defer src="./js/ui/eventsHud.js?v=20261226v5"></script>
+    <script defer src="./js/ui/fiddlesticks.js?v=20261226v3"></script>
+    <script defer src="./js/ui/wisps.js?v=20261226v3"></script>
+    <script defer src="./js/vendor/gsap.min.js?v=3.12.7"></script>
+    <script defer src="./js/ui/goldenSoul.js?v=20261226v20"></script>
+    <script defer src="./js/ui/app.js?v=20261226v21"></script>
   </body>
 </html>

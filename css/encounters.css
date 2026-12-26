@@ -11,7 +11,6 @@
   opacity: 0;
   background-size: contain;
   background-repeat: no-repeat;
-  mix-blend-mode: lighten;
 }
 
 .kalista-page-swirl,
@@ -20,6 +19,7 @@
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 3;
   pointer-events: none;
   opacity: 0;
@@ -59,7 +59,6 @@
 .kalista-apparition-art {
   width: 100%;
   height: 100%;
-  background-image: url('../img/champions/kalista-cutout.png?v=20261213v2');
   background-size: contain;
   background-position: right bottom;
   background-repeat: no-repeat;
@@ -71,6 +70,10 @@
 .reap-overlay.kalista-apparition-active .kalista-apparition {
   will-change: transform, opacity;
   animation: kalistaApparitionLifecycle 3.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reap-overlay.kalista-apparition-active .kalista-apparition-art {
+  background-image: url('../img/champions/kalista-cutout.png?v=20261213v2');
 }
 
 .kalista-page-swirl {
@@ -299,7 +302,6 @@
 .karthus-apparition-art {
   width: 100%;
   height: 100%;
-  background-image: url('../img/champions/karthus-cutout.png?v=20261213v2');
   background-size: contain;
   background-position: left bottom;
   background-repeat: no-repeat;
@@ -311,6 +313,10 @@
 .reap-overlay.karthus-apparition-active .karthus-apparition {
   will-change: transform, opacity;
   animation: karthusApparitionLifecycle 4.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reap-overlay.karthus-apparition-active .karthus-apparition-art {
+  background-image: url('../img/champions/karthus-cutout.png?v=20261213v2');
 }
 
 .karthus-sky-beam {
@@ -502,6 +508,7 @@
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 5;
   pointer-events: none;
   opacity: 0;
@@ -548,7 +555,6 @@
 }
 
 .reap-overlay.viego-apparition-active .viego-blast-fractures {
-  will-change: transform, opacity;
   animation: viegoBlastFractureRip 0.96s cubic-bezier(0.16, 1, 0.3, 1) 1.86s forwards;
 }
 
@@ -580,7 +586,6 @@
   height: 100%;
   transform-origin: 50% 50%;
   transform: scaleX(-1);
-  background-image: url('../img/champions/viego-cutout.webp?v=20261214v1');
   background-size: contain;
   background-position: center bottom;
   background-repeat: no-repeat;
@@ -590,6 +595,10 @@
 .reap-overlay.viego-apparition-active .viego-apparition {
   will-change: transform, opacity;
   animation: viegoWalkInLifecycle 4.35s cubic-bezier(0.22, 1, 0.36, 1) 1.98s forwards;
+}
+
+.reap-overlay.viego-apparition-active .viego-apparition-art {
+  background-image: url('../img/champions/viego-cutout.webp?v=20261214v1');
 }
 
 /* When Mordekaiser holds the left side, Viego glides in from the RIGHT */
@@ -1027,19 +1036,28 @@ body.morde-event-active .reap-overlay.viego-apparition-active .viego-apparition 
 }
 
 .kindred-pose-layer.pose-ready {
-  background-image: url('../img/champions/kindred-ready.png?v=20261213v4');
   opacity: 1;
   transition: opacity 0.18s ease-out;
 }
 
 .kindred-pose-layer.pose-draw {
-  background-image: url('../img/champions/kindred-cutout.png?v=20261213v4');
   transition: opacity 0.2s ease-out;
 }
 
 .kindred-pose-layer.pose-shot {
-  background-image: url('../img/champions/kindred-shot.png?v=20261213v4');
   transition: opacity 0.06s ease-out;
+}
+
+.reap-overlay.kindred-apparition-active .kindred-pose-layer.pose-ready {
+  background-image: url('../img/champions/kindred-ready.png?v=20261213v4');
+}
+
+.reap-overlay.kindred-apparition-active .kindred-pose-layer.pose-draw {
+  background-image: url('../img/champions/kindred-cutout.png?v=20261213v4');
+}
+
+.reap-overlay.kindred-apparition-active .kindred-pose-layer.pose-shot {
+  background-image: url('../img/champions/kindred-shot.png?v=20261213v4');
 }
 
 .reap-overlay.kindred-pose-draw .kindred-pose-layer.pose-ready {
@@ -1104,6 +1122,7 @@ body.morde-event-active .reap-overlay.viego-apparition-active .viego-apparition 
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 6;
   pointer-events: none;
   opacity: 0;
@@ -1279,13 +1298,11 @@ body.morde-event-active .reap-overlay.viego-apparition-active .viego-apparition 
 .reap-overlay.kalista-apparition-active.kindred-victim-struck .kalista-apparition-art {
   opacity: 0;
   transform: scale(0.94);
-  filter: brightness(2.2) saturate(0.2);
 }
 
 .reap-overlay.viego-apparition-active.kindred-victim-struck .viego-apparition-art {
   opacity: 0;
   transform: scaleX(-0.94) scaleY(0.94);
-  filter: brightness(2.2) saturate(0.2);
 }
 
 body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-struck .viego-apparition-art {
@@ -1309,9 +1326,7 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
     0 0 58px rgba(56, 189, 248, 0.42),
     0 0 96px rgba(248, 250, 252, 0.22),
     inset 0 0 40px rgba(125, 211, 252, 0.18);
-  transition:
-    border-color 0.68s ease-out,
-    box-shadow 0.68s ease-out;
+  transition: border-color 0.68s ease-out;
   animation: kindredCardCorruptShake 0.48s ease-out;
 }
 
@@ -1433,7 +1448,7 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
 .reap-stage-card.stage-corrupt-kindred .plate-summoner {
   color: #f8fafc;
   text-shadow: 0 0 22px rgba(125, 211, 252, 0.78), 0 0 8px rgba(255, 255, 255, 0.5);
-  transition: color 0.55s ease, text-shadow 0.55s ease;
+  transition: color 0.55s ease;
 }
 
 .reap-stage-card.stage-corrupt-kindred .progress-fill {
@@ -1668,7 +1683,6 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
 }
 
 .senna-pose-layer.pose-aim {
-  background-image: url('../img/champions/senna-aim-cutout.png?v=20261225v2');
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
 }
@@ -1676,6 +1690,10 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
 .reap-overlay.senna-apparition-active .senna-apparition {
   will-change: transform, opacity;
   animation: sennaApparitionLifecycle 3.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.reap-overlay.senna-apparition-active .senna-pose-layer.pose-aim {
+  background-image: url('../img/champions/senna-aim-cutout.png?v=20261225v2');
 }
 
 .reap-overlay.senna-blast-active .senna-apparition-art {
@@ -1738,6 +1756,7 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   z-index: 6;
   pointer-events: none;
   opacity: 0;
@@ -2063,4 +2082,713 @@ body.morde-event-active .reap-overlay.viego-apparition-active.kindred-victim-str
   background: linear-gradient(120deg, rgba(8, 9, 12, 0.96), rgba(112, 82, 26, 0.46));
   border: 1px solid rgba(200, 155, 60, 0.72);
   box-shadow: 0 0 16px rgba(138, 100, 32, 0.32);
+}
+
+/* ============================================================
+ * Hide on bush#KR1 — Unkillable Demon King Blackout Easter Egg
+ * ============================================================ */
+body.demon-king-shaking .app-shell {
+  animation: demonKingChaosShake 2s linear both;
+}
+
+.demon-king-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.demon-king-overlay.hidden {
+  display: none;
+}
+
+.demon-king-iris {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 240vmax;
+  height: 240vmax;
+  margin-left: -120vmax;
+  margin-top: -120vmax;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.3) 3%,
+    rgba(16, 0, 0, 0.88) 6%,
+    #000000 9%,
+    #000000 100%
+  );
+  opacity: 0;
+  transform: scale(4.2);
+  pointer-events: none;
+}
+
+.demon-king-black-curtain {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  opacity: 0;
+  transition: opacity 0.52s ease;
+  pointer-events: none;
+}
+
+.demon-king-overlay.is-pulsing .demon-king-iris {
+  animation: demonKingCircularBlink 2s cubic-bezier(0.35, 0, 0.65, 1) forwards;
+}
+
+.demon-king-overlay.is-pulsing .demon-king-black-curtain {
+  animation: demonKingCurtainIn 2s linear forwards;
+}
+
+.demon-king-overlay.is-dark .demon-king-black-curtain {
+  opacity: 1;
+}
+
+.demon-king-msg {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 0 24px;
+  opacity: 0;
+  transition: opacity 0.85s ease;
+}
+
+.demon-king-msg.is-visible {
+  opacity: 1;
+}
+
+.demon-king-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  color: #b91c1c;
+}
+
+.demon-king-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3.6vw, 2.2rem);
+  color: #f3e8e8;
+  letter-spacing: 0.04em;
+}
+
+.demon-king-sub {
+  font-size: 0.9rem;
+  color: #9ca3af;
+}
+
+.demon-king-lantern {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.demon-king-lantern-halo {
+  position: absolute;
+  z-index: 3;
+  width: min(82vw, 520px);
+  height: min(82vw, 520px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(185, 28, 28, 0.34) 0%, rgba(127, 29, 29, 0.14) 36%, rgba(0, 0, 0, 0) 70%);
+  opacity: 0;
+}
+
+.demon-king-lantern-host {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.demon-king-lantern-host svg {
+  width: min(48vw, 220px);
+  height: auto;
+  display: block;
+}
+
+.demon-king-overlay.is-flickering .demon-king-lantern {
+  opacity: 1;
+}
+
+.demon-king-overlay.is-flickering .demon-king-lantern-halo {
+  animation: demonKingHaloFlicker 3s linear forwards;
+}
+
+.demon-king-overlay.is-flickering .demon-king-lantern-host {
+  animation: demonKingHaloFlicker 3s linear forwards;
+}
+
+.demon-king-overlay.is-flickering .demon-king-lantern-host svg {
+  animation: demonKingLanternTremor 3s linear forwards;
+}
+
+.demon-king-overlay.is-flickering .demon-king-core-orb {
+  animation: demonKingCoreFlicker 3s linear forwards;
+}
+
+@keyframes demonKingCircularBlink {
+  0% { opacity: 0.72; transform: scale(4.2); }
+  11% { opacity: 0.98; transform: scale(1.65); }
+  22% { opacity: 0.9; transform: scale(3.05); }
+  36% { opacity: 0.99; transform: scale(1.25); }
+  48% { opacity: 0.92; transform: scale(2.35); }
+  63% { opacity: 1; transform: scale(0.95); }
+  74% { opacity: 0.96; transform: scale(1.55); }
+  88% { opacity: 1; transform: scale(0.74); }
+  100% { opacity: 1; transform: scale(0.65); }
+}
+
+@keyframes demonKingCurtainIn {
+  0% { opacity: 0.22; }
+  18% { opacity: 0.58; }
+  32% { opacity: 0.38; }
+  54% { opacity: 0.76; }
+  68% { opacity: 0.54; }
+  86% { opacity: 0.9; }
+  100% { opacity: 1; }
+}
+
+@keyframes demonKingChaosShake {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  5% { transform: translate3d(-18px, 11px, 0) rotate(-1.3deg); }
+  11% { transform: translate3d(21px, -14px, 0) rotate(1.6deg); }
+  16% { transform: translate3d(-22px, -9px, 0) rotate(-1.8deg); }
+  23% { transform: translate3d(16px, 17px, 0) rotate(1.2deg); }
+  29% { transform: translate3d(-20px, 8px, 0) rotate(-1.7deg); }
+  36% { transform: translate3d(22px, -16px, 0) rotate(1.8deg); }
+  44% { transform: translate3d(-14px, 19px, 0) rotate(-1.4deg); }
+  51% { transform: translate3d(20px, -10px, 0) rotate(1.5deg); }
+  59% { transform: translate3d(-19px, -15px, 0) rotate(-1.6deg); }
+  67% { transform: translate3d(17px, 12px, 0) rotate(1.1deg); }
+  75% { transform: translate3d(-15px, 9px, 0) rotate(-1deg); }
+  84% { transform: translate3d(11px, -8px, 0) rotate(0.75deg); }
+  92% { transform: translate3d(-6px, 4px, 0) rotate(-0.4deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+
+@keyframes demonKingLanternTremor {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  8% { transform: translate3d(-4px, 2px, 0) rotate(-2.2deg) scale(1.02); }
+  15% { transform: translate3d(3px, -2px, 0) rotate(1.8deg) scale(0.99); }
+  26% { transform: translate3d(-2px, 1px, 0) rotate(-1.1deg) scale(1); }
+  40% { transform: translate3d(5px, -3px, 0) rotate(2.6deg) scale(1.03); }
+  48% { transform: translate3d(-5px, 2px, 0) rotate(-2.4deg) scale(0.98); }
+  60% { transform: translate3d(2px, 0, 0) rotate(0.9deg) scale(1); }
+  76% { transform: translate3d(-6px, -2px, 0) rotate(-2.8deg) scale(1.03); }
+  84% { transform: translate3d(4px, 3px, 0) rotate(2deg) scale(0.99); }
+  93% { transform: translate3d(-2px, 1px, 0) rotate(-0.8deg) scale(1); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+}
+
+@keyframes demonKingHaloFlicker {
+  0% { opacity: 0; }
+  6% { opacity: 0.52; }
+  11% { opacity: 0.08; }
+  19% { opacity: 0.4; }
+  26% { opacity: 0.03; }
+  39% { opacity: 0.78; }
+  45% { opacity: 0.14; }
+  58% { opacity: 0.62; }
+  64% { opacity: 0.05; }
+  76% { opacity: 0.9; }
+  83% { opacity: 0.22; }
+  92% { opacity: 0.48; }
+  100% { opacity: 0; }
+}
+
+@keyframes demonKingCoreFlicker {
+  0% { opacity: 0; }
+  7% { opacity: 0.85; }
+  12% { opacity: 0.1; }
+  21% { opacity: 0.65; }
+  29% { opacity: 0.02; }
+  40% { opacity: 0.95; }
+  47% { opacity: 0.18; }
+  56% { opacity: 0.7; }
+  66% { opacity: 0.06; }
+  75% { opacity: 1; }
+  81% { opacity: 0.25; }
+  90% { opacity: 0.6; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reap-stage-card.stage-impact-senna-hit,
+  .fiddle-vortex-strobe,
+  .fiddle-vortex-ring {
+    animation: none;
+  }
+  .demon-king-lantern-halo,
+  .kalista-page-swirl,
+  .viego-page-swirl {
+    animation-duration: 0.2s;
+  }
+}
+
+/* Fiddlesticks Banished Self-Harvest Easter Egg (Pure Animated Red Eyes, Apocalyptic Chaos & Destroyed Card) */
+.altar-stage-wrap {
+  position: relative;
+}
+
+.altar-stage-wrap .altar-card {
+  position: relative;
+  z-index: 2;
+}
+
+/* Pure animated predatory crimson SVG eyes (immersive glow, no box) */
+.fiddle-eyes-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.fiddle-svg-eye-l,
+.fiddle-svg-eye-r {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fiddleEyeGlare 0.48s ease-in-out infinite alternate;
+}
+
+.fiddle-svg-eye-r {
+  animation-delay: 0.17s;
+}
+
+.fiddle-svg-pupil {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fiddlePupilTwitch 0.54s linear infinite;
+}
+
+.fiddle-altar-eyes {
+  position: absolute;
+  left: 50%;
+  top: -110px;
+  width: min(460px, 98%);
+  transform: translate3d(-50%, 0, 0);
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+}
+
+body.fiddle-self-curse-active .fiddle-altar-eyes {
+  opacity: 1;
+}
+
+.fiddle-altar-eyes.hidden {
+  display: none;
+}
+
+/* End-of-the-world flickering red & black perimeter vignette */
+.fiddle-curse-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(
+      ellipse at 50% 48%,
+      rgba(127, 29, 29, 0.12) 0%,
+      rgba(153, 27, 27, 0.38) 38%,
+      rgba(36, 0, 0, 0.88) 72%,
+      rgba(2, 0, 0, 0.99) 100%
+    );
+}
+
+body.fiddle-self-curse-active .fiddle-curse-vignette {
+  opacity: 1;
+  animation: fiddleRedStrobe 0.22s linear infinite;
+}
+
+.fiddle-curse-vignette.hidden {
+  display: none;
+}
+
+/* Turn Sanctum surfaces blood-red & flickering during end-of-world chaos */
+body.fiddle-self-curse-active .altar-card,
+body.fiddle-self-curse-active .tilt-card,
+body.fiddle-self-curse-active .mist-feed-card,
+body.fiddle-self-curse-active .top-bar {
+  border-color: rgba(239, 68, 68, 0.85);
+  box-shadow: 0 0 38px rgba(220, 38, 38, 0.55), inset 0 0 26px rgba(127, 29, 29, 0.42);
+}
+
+body.fiddle-self-curse-active .lantern-halo {
+  background: radial-gradient(circle, rgba(255, 42, 42, 0.92) 0%, rgba(185, 28, 28, 0.52) 48%, transparent 76%);
+  animation: fiddleRedStrobe 0.18s linear infinite;
+}
+
+body.fiddle-crash-glitch {
+  animation: fiddleCrashShake 0.12s linear infinite;
+}
+
+/* Borderless void post-reap: raw burning eyes + floating blood-red text + borderless COPY */
+.reap-overlay.ritual-fiddle_self_reap {
+  background: #000000;
+}
+
+.reap-stage-card.is-fiddle-self-reap {
+  position: relative;
+  width: min(460px, 94vw);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 12px 18px 18px;
+  overflow: visible;
+  text-align: center;
+  animation: fiddleCardJitter 0.22s linear infinite;
+}
+
+.fiddle-self-stamp {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.38em;
+  color: #991b1b;
+  opacity: 0.78;
+}
+
+.fiddle-card-eyes-only {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto 8px;
+}
+
+.fiddle-self-card-body {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+}
+
+.fiddle-self-title {
+  margin: 0 0 8px;
+  font-size: clamp(1.55rem, 5vw, 2.05rem);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #fca5a5;
+  text-shadow: 0 0 24px rgba(220, 38, 38, 0.95), 0 4px 0 #3a0406;
+}
+
+.fiddle-self-rewards {
+  margin: 0 auto 24px;
+  display: inline-block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ef4444;
+  text-shadow: 0 0 14px rgba(185, 28, 28, 0.85);
+}
+
+.fiddle-quick-copy-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 150px;
+  padding: 10px 22px 13px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #fee2e2;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.28em;
+  text-shadow: 0 0 16px rgba(239, 68, 68, 0.95), 0 2px 0 #450a0a;
+  cursor: pointer;
+  transition: transform 0.12s ease, color 0.12s ease;
+}
+
+.fiddle-quick-copy-btn:hover,
+.fiddle-quick-copy-btn:focus-visible {
+  transform: scale(1.08) rotate(-1deg);
+  color: #ffffff;
+  outline: 1px dashed rgba(239, 68, 68, 0.7);
+  outline-offset: 6px;
+}
+
+.fiddle-quick-copy-btn.is-copied {
+  color: #fde047;
+  text-shadow: 0 0 16px rgba(250, 204, 21, 0.8);
+}
+
+.fiddle-quick-copy-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 2px;
+  background: #dc2626;
+  transform-origin: left center;
+  animation: fiddleCopyDrain 3.6s linear forwards;
+}
+
+/* Solid pitch-black #000000 crash screen: zero website visible behind it */
+.fiddle-crash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 1.45s ease-in-out;
+}
+
+.fiddle-crash-screen.is-fading-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fiddle-crash-screen.hidden {
+  display: none;
+}
+
+.fiddle-crash-flicker {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(185, 28, 28, 0.42) 0%, rgba(90, 8, 12, 0.28) 46%, rgba(185, 28, 28, 0) 80%);
+  opacity: 0.25;
+  animation: fiddleVoidFlicker 2.6s linear infinite;
+}
+
+.fiddle-swarm-eyes {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fiddle-mini-pair {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  opacity: 0.92;
+}
+
+.fiddle-mini-eye {
+  display: block;
+  width: 26px;
+  height: 10px;
+  border-radius: 999px;
+  transform-origin: center;
+  will-change: transform, opacity;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 30, 30, 0.98) 26%,
+    rgba(185, 28, 28, 0.65) 56%,
+    rgba(185, 28, 28, 0) 84%
+  );
+}
+
+.fmp-1 { left: 8%; top: 18%; transform: scale(1.05) rotate(-8deg); }
+.fmp-2 { right: 9%; top: 16%; transform: scale(0.95) rotate(11deg); }
+.fmp-3 { left: 5%; top: 52%; transform: scale(1.18) rotate(6deg); }
+.fmp-4 { right: 7%; top: 56%; transform: scale(1.12) rotate(-10deg); }
+.fmp-5 { left: 18%; bottom: 14%; transform: scale(0.92) rotate(-5deg); }
+.fmp-6 { right: 17%; bottom: 13%; transform: scale(1.02) rotate(9deg); }
+.fmp-7 { left: 48%; top: 9%; transform: translateX(-50%) scale(0.8) rotate(-3deg); }
+.fmp-8 { left: 22%; top: 34%; transform: scale(0.82) rotate(12deg); }
+.fmp-9 { right: 22%; top: 32%; transform: scale(0.85) rotate(-12deg); }
+.fmp-10 { left: 50%; bottom: 8%; transform: translateX(-50%) scale(0.9) rotate(4deg); }
+
+.fiddle-crash-bg-eyes {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  top: 32%;
+  width: min(760px, 96vw);
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.fiddle-crash-bg-eyes .fiddle-svg-eye-l,
+.fiddle-crash-bg-eyes .fiddle-svg-eye-r {
+  animation: fiddleEyeGlare 1.25s ease-in-out infinite alternate;
+}
+
+.fiddle-destroyed-card {
+  position: relative;
+  z-index: 3;
+  width: min(360px, 88vw);
+  min-height: 150px;
+  margin-top: 14vh;
+  display: grid;
+  place-items: center;
+  padding: 36px 24px;
+  background: transparent;
+  border: none;
+  transform: rotate(-3.5deg);
+  animation: fiddleDestroyedSway 3.4s ease-in-out infinite alternate;
+}
+
+.fiddle-destroyed-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* Blood-written GO BACK button blended directly into the damaged card */
+.fiddle-crash-return-btn {
+  position: relative;
+  z-index: 2;
+  appearance: none;
+  cursor: pointer;
+  padding: 12px 28px;
+  border: none;
+  border-bottom: 2px dashed rgba(153, 27, 27, 0.58);
+  border-radius: 0;
+  background: transparent;
+  color: #b91c1c;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.65rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.22em;
+  text-shadow:
+    0 2px 0 #2d0404,
+    0 0 18px rgba(220, 38, 38, 0.85),
+    0 7px 10px rgba(127, 29, 29, 0.72);
+  transition: transform 0.14s ease, opacity 0.14s ease, color 0.14s ease;
+}
+
+.fiddle-crash-return-btn::before,
+.fiddle-crash-return-btn::after {
+  content: '';
+  position: absolute;
+  bottom: -14px;
+  width: 5px;
+  border-radius: 0 0 999px 999px;
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 65%, transparent 100%);
+  pointer-events: none;
+}
+
+.fiddle-crash-return-btn::before {
+  left: 26%;
+  height: 18px;
+}
+
+.fiddle-crash-return-btn::after {
+  right: 22%;
+  height: 26px;
+}
+
+.fiddle-crash-return-btn:hover,
+.fiddle-crash-return-btn:focus-visible {
+  transform: scale(1.07) rotate(2deg);
+  color: #ef4444;
+  outline: 2px solid #991b1b;
+  outline-offset: 6px;
+}
+
+@keyframes fiddleEyeGlare {
+  0% { opacity: 0.68; transform: scale(0.97, 0.9); }
+  100% { opacity: 1; transform: scale(1.08, 1.16); }
+}
+
+@keyframes fiddlePupilTwitch {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.68; }
+}
+
+@keyframes fiddleRedStrobe {
+  0%, 100% { opacity: 0.92; }
+  22% { opacity: 0.56; }
+  48% { opacity: 1; }
+  74% { opacity: 0.42; }
+}
+
+@keyframes fiddleCopyDrain {
+  0% { transform: scaleX(1); }
+  100% { transform: scaleX(0); }
+}
+
+@keyframes fiddleVoidFlicker {
+  0%, 100% { opacity: 0.14; }
+  10% { opacity: 0.95; }
+  15% { opacity: 0.06; }
+  32% { opacity: 0.45; }
+  54% { opacity: 0.08; }
+  60% { opacity: 1; }
+  66% { opacity: 0.12; }
+  84% { opacity: 0.58; }
+}
+
+@keyframes fiddleDestroyedSway {
+  0% { transform: rotate(-4.8deg) translate3d(-4px, 3px, 0); }
+  28% { transform: rotate(-2.4deg) translate3d(3px, -2px, 0); }
+  56% { transform: rotate(-4.1deg) translate3d(-2px, -3px, 0); }
+  82% { transform: rotate(-2.1deg) translate3d(4px, 2px, 0); }
+  100% { transform: rotate(-4.8deg) translate3d(-4px, 3px, 0); }
+}
+
+@keyframes fiddleCardJitter {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  33% { transform: translate3d(-3px, 2px, 0) rotate(-0.6deg); }
+  66% { transform: translate3d(3px, -2px, 0) rotate(0.6deg); }
+}
+
+@keyframes fiddleCrashShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-8px, 4px, 0); }
+  50% { transform: translate3d(7px, -5px, 0); }
+  75% { transform: translate3d(-5px, -3px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fiddle-svg-eye-l,
+  .fiddle-svg-eye-r,
+  .fiddle-svg-pupil,
+  .fiddle-crash-flicker,
+  .fiddle-mini-pair,
+  .fiddle-mini-eye,
+  body.fiddle-self-curse-active .fiddle-curse-vignette,
+  body.fiddle-self-curse-active .lantern-halo,
+  .reap-stage-card.is-fiddle-self-reap,
+  .fiddle-quick-copy-bar,
+  .fiddle-destroyed-card,
+  body.fiddle-crash-glitch {
+    animation: none;
+  }
 }

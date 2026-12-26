@@ -39,11 +39,10 @@
 
 .reap-overlay.phase-ritual .reap-backdrop::before {
   background:
-    radial-gradient(ellipse 46% 52% at 6% 18%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 44%, transparent) 0%, transparent 72%),
-    radial-gradient(ellipse 48% 54% at 94% 82%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 42%, transparent) 0%, transparent 74%),
-    radial-gradient(ellipse 42% 46% at 92% 16%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 34%, transparent) 0%, transparent 72%),
-    radial-gradient(ellipse 44% 48% at 8% 84%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 36%, transparent) 0%, transparent 74%);
-  mix-blend-mode: screen;
+    radial-gradient(ellipse 52% 58% at 6% 18%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 56%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 54% 60% at 94% 82%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 54%, transparent) 0%, transparent 74%),
+    radial-gradient(ellipse 46% 52% at 92% 16%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 44%, transparent) 0%, transparent 72%),
+    radial-gradient(ellipse 48% 54% at 8% 84%, color-mix(in srgb, var(--ritual-accent, #2de2b3) 46%, transparent) 0%, transparent 74%);
   will-change: transform, opacity;
   animation: ritualScreenAura 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -51,11 +50,10 @@
 .reap-overlay.phase-ritual .reap-backdrop::after {
   background: radial-gradient(
     circle at 50% 50%,
-    color-mix(in srgb, var(--ritual-accent, #2de2b3) 42%, #ffffff 12%) 0%,
-    color-mix(in srgb, var(--ritual-accent, #2de2b3) 24%, transparent) 44%,
-    transparent 76%
+    color-mix(in srgb, var(--ritual-accent, #2de2b3) 52%, #ffffff 18%) 0%,
+    color-mix(in srgb, var(--ritual-accent, #2de2b3) 32%, transparent) 46%,
+    transparent 78%
   );
-  mix-blend-mode: screen;
   will-change: transform, opacity;
   animation: ritualScreenFlash 0.65s ease-out 0.24s forwards;
 }
@@ -73,6 +71,7 @@
   z-index: 6;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style paint;
 }
 
 .reap-stage-shell {
@@ -83,6 +82,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+.reap-overlay.phase-ritual .reap-stage-shell {
+  animation: ritualChaosTremor 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+@keyframes ritualChaosTremor {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  12% { transform: translate3d(-4px, 2px, 0) rotate(-0.7deg); }
+  22% { transform: translate3d(5px, -3px, 0) rotate(0.9deg); }
+  34% { transform: translate3d(-6px, -2px, 0) rotate(-1.0deg); }
+  46% { transform: translate3d(6px, 3px, 0) rotate(0.8deg); }
+  58% { transform: translate3d(-4px, 3px, 0) rotate(-0.6deg); }
+  70% { transform: translate3d(4px, -2px, 0) rotate(0.5deg); }
+  84% { transform: translate3d(-2px, 1px, 0) rotate(-0.2deg); }
 }
 
 .reap-overlay.is-viego-double-calm .reap-stage-shell {
@@ -98,7 +112,6 @@
   z-index: 8;
   pointer-events: none;
   opacity: 0;
-  will-change: transform;
 }
 
 .viego-double-crown::before {
@@ -111,6 +124,7 @@
 }
 
 .viego-double-crown.crown-placed {
+  will-change: transform;
   animation:
     viegoCrownPlaceOnCard 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards,
     viegoDoubleCrownHover 3.2s ease-in-out 0.75s infinite alternate;
@@ -123,6 +137,7 @@
   max-width: 600px;
   min-height: 360px;
   max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   padding: 44px 32px 36px;
   border-radius: 0;
   background: radial-gradient(circle at 50% 30%, rgba(15, 42, 46, 0.94), rgba(4, 10, 14, 0.98));
@@ -184,7 +199,6 @@
 
 .reap-streak-flame {
   color: var(--streak-color, #2de2b3);
-  filter: drop-shadow(0 0 6px var(--streak-color, #2de2b3));
   transform-origin: center bottom;
   animation: streakFlameFlicker 1.4s ease-in-out infinite;
 }
@@ -335,6 +349,7 @@
   height: 100%;
   pointer-events: none;
   z-index: 3;
+  contain: layout style;
 }
 
 .fx-svg {
@@ -389,7 +404,6 @@
   stroke-dasharray: 45 140;
   stroke-dashoffset: 45;
   opacity: 0;
-  filter: blur(1px);
   animation: wispInhale 0.72s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
@@ -414,7 +428,6 @@
   border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
   background: radial-gradient(circle at 50% 60%, #f0fdfa 0%, #5eead4 52%, rgba(15, 118, 110, 0) 100%);
   box-shadow: 0 0 12px rgba(45, 226, 179, 0.65);
-  filter: blur(0.6px);
   opacity: 0;
   animation: soulPullToLantern 0.7s cubic-bezier(0.45, 0, 0.55, 1) 0.36s forwards;
 }
@@ -496,7 +509,6 @@
   height: var(--size, 12px);
   background: linear-gradient(135deg, #ffffff 0%, #ef4444 60%, #7f1d1d 100%);
   clip-path: polygon(50% 0%, 100% 45%, 58% 100%, 0% 55%);
-  box-shadow: 0 0 14px rgba(239, 68, 68, 0.85);
   opacity: 0;
   animation: shardFly 0.84s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0.24s) forwards;
 }
@@ -509,7 +521,6 @@
   height: var(--bh, 15px);
   border-radius: 50% 50% 50% 15%;
   background: radial-gradient(circle at 35% 30%, #f87171 0%, #dc2626 38%, #7f1d1d 80%, #450a0a 100%);
-  box-shadow: 0 0 8px rgba(185, 28, 28, 0.6);
   opacity: 0;
   animation: bloodSplatterArc 0.88s cubic-bezier(0.22, 0.61, 0.36, 1) var(--delay, 0.24s) forwards;
 }
@@ -742,14 +753,12 @@
   stroke: #38bdf8;
   stroke-width: 4;
   stroke-dasharray: 14 7;
-  filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.65));
 }
 
 .mute-heavy-padlock {
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.65));
   animation: padlockSlamShut 0.34s cubic-bezier(0.18, 0.89, 0.32, 1.28) 0.60s forwards;
 }
 
@@ -920,7 +929,6 @@
   margin-left: -6px;
   margin-top: -7px;
   border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
-  filter: blur(0.8px);
   opacity: 0;
   pointer-events: none;
   z-index: 5;
@@ -2056,7 +2064,6 @@
   pointer-events: none;
   opacity: 0;
   will-change: transform, opacity;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.82)) drop-shadow(0 0 18px rgba(45, 226, 179, 0.28));
 }
 
 .screen-chain-corner.top-right {
@@ -2078,10 +2085,6 @@
   height: 100%;
   display: block;
   overflow: visible;
-}
-
-.screen-chain-track {
-  will-change: transform;
 }
 
 .screen-chain-corner.top-right .screen-chain-track {
@@ -2169,7 +2172,6 @@
   background: radial-gradient(circle at 38% 36%, rgba(239, 68, 68, 0.92) 0%, rgba(185, 28, 28, 0.86) 48%, rgba(127, 29, 29, 0.56) 76%, transparent 100%);
   opacity: 0;
   transform: rotate(var(--rot, 0deg)) scale(0.15);
-  will-change: transform, opacity;
   animation: ritualScreenBloodPop 1.18s cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0.25s) forwards;
 }
 
@@ -2234,7 +2236,6 @@
   white-space: nowrap;
   opacity: 0;
   transform: translate3d(-50%, 0, 0) rotate(0deg);
-  will-change: transform, opacity;
   animation: ritualScreenLpFall var(--lp-dur, 1.2s) cubic-bezier(0.32, 0.02, 0.82, 0.36) var(--lp-delay, 0s) forwards;
 }
 
@@ -2276,7 +2277,6 @@
   font-size: calc(var(--mp-size, 44px) * 0.52);
   opacity: 0;
   transform: scale(0.35);
-  will-change: transform, opacity;
   animation: ritualScreenPingPop 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28) var(--mp-delay, 0s) forwards;
 }
 
@@ -2377,4 +2377,14 @@
   24% { opacity: 0.85; transform: scaleY(1); }
   75% { opacity: 0.72; transform: scaleY(1); }
   100% { opacity: 0; transform: scaleY(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-realm-pillar.left,
+  .screen-realm-pillar.right {
+    animation-duration: 0.25s;
+  }
+  .reap-stage-card {
+    transition-duration: 0.12s;
+  }
 }

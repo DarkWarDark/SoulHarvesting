@@ -151,6 +151,7 @@
       viegoDouble: Boolean(d.viegoDouble),
       ironCladReceipt: Boolean(d.ironCladReceipt),
       fiddleTerrified: Boolean(d.fiddleTerrified || (ns.isFiddleTerrifiedSession && ns.isFiddleTerrifiedSession())),
+      cosmeticBorder: d.cosmeticBorder && d.cosmeticBorder !== 'none' ? String(d.cosmeticBorder) : 'none',
       verdictText: String(d.verdict || ritual.verdict || 'SOUL CLAIMED').toUpperCase(),
       calmQuote: d.calmQuote || ritual.calmQuote || '',
       timestamp: d.timestamp,
@@ -158,23 +159,28 @@
     };
   }
 
+  var imageLoadPromises = {};
+
   function loadChampionBgImage(ritualId) {
     var cfg = ritualId ? SPECIAL_CHAMPION_BG[ritualId] : null;
     if (!cfg || !cfg.src || typeof Image === 'undefined') return Promise.resolve(null);
     if (imageCache[ritualId]) return Promise.resolve(imageCache[ritualId]);
+    if (imageLoadPromises[ritualId]) return imageLoadPromises[ritualId];
 
     var ver = ns.ASSET_VERSION ? '?v=' + ns.ASSET_VERSION : '';
-    return new Promise(function (resolve) {
+    var p = new Promise(function (resolve) {
       var settled = false;
       var timerId = null;
       var done = function (img) {
         if (settled) return;
         settled = true;
         if (timerId) clearTimeout(timerId);
+        delete imageLoadPromises[ritualId];
         if (img) imageCache[ritualId] = img;
         resolve(img);
       };
       var img = new Image();
+      img.decoding = 'async';
       if (typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:') {
         img.crossOrigin = 'anonymous';
       }
@@ -183,6 +189,8 @@
       timerId = setTimeout(function () { done(null); }, 1800);
       img.src = cfg.src + ver;
     });
+    imageLoadPromises[ritualId] = p;
+    return p;
   }
 
   /* ---- Shared Canvas Drawing Primitives ---- */
@@ -245,6 +253,31 @@
     ctx.beginPath();
     ctx.arc(x + dx * dotOffset, y + dy * dotOffset, dotR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCosmeticBorderOverlay(ctx, w, h, borderId, isPoster) {
+    if (!borderId || borderId === 'none') return;
+    var palette = {
+      obsidian_mist: { outer: '#64748b', inner: '#2de2b3', glow: 'rgba(45, 226, 179, 0.35)' },
+      shadow_sovereign: { outer: '#a855f7', inner: '#fde047', glow: 'rgba(168, 85, 247, 0.4)' },
+      crimson_ward: { outer: '#ef4444', inner: '#fca5a5', glow: 'rgba(239, 68, 68, 0.42)' },
+    }[borderId];
+    if (!palette) return;
+    var pad = isPoster ? 20 : 10;
+    var rad = isPoster ? 36 : 24;
+    ctx.save();
+    ctx.shadowColor = palette.glow;
+    ctx.shadowBlur = isPoster ? 26 : 18;
+    roundedRectPath(ctx, pad, pad, w - pad * 2, h - pad * 2, rad);
+    ctx.lineWidth = isPoster ? 7 : 5;
+    ctx.strokeStyle = palette.outer;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    roundedRectPath(ctx, pad + (isPoster ? 12 : 7), pad + (isPoster ? 12 : 7), w - (pad + (isPoster ? 12 : 7)) * 2, h - (pad + (isPoster ? 12 : 7)) * 2, Math.max(8, rad - 8));
+    ctx.lineWidth = isPoster ? 2.5 : 1.6;
+    ctx.strokeStyle = palette.inner;
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -575,6 +608,7 @@
     ], m.accent);
 
     drawDoubleFrame(ctx, CARD_W, CARD_H, 22, 32, 20, 14, m.accent, { frameW: 2, arm: 26, dotOffset: 7, dotR: 2.4, lineW: 2.5 });
+    drawCosmeticBorderOverlay(ctx, CARD_W, CARD_H, m.cosmeticBorder, false);
     drawLanternEmblem(ctx, 995, 316, 1.32, m.accent);
     drawBrandSigil(ctx, 64, 58, m.accent);
 
@@ -793,6 +827,7 @@
     ], m.accent);
 
     drawDoubleFrame(ctx, POSTER_W, POSTER_H, 44, 58, 28, 20, m.accent, { frameW: 2.5, arm: 42, dotOffset: 12, dotR: 3.6, lineW: 3.5 });
+    drawCosmeticBorderOverlay(ctx, POSTER_W, POSTER_H, m.cosmeticBorder, true);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
@@ -963,9 +998,12 @@
 
   /* ---- Export & Share Pipeline ---- */
 
+  var fontsReady = false;
+
   function waitForFonts() {
-    if (!document.fonts || !document.fonts.ready) return Promise.resolve();
-    return Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 600); })]);
+    if (fontsReady || !document.fonts || !document.fonts.ready) return Promise.resolve();
+    var readyPromise = document.fonts.ready.then(function () { fontsReady = true; });
+    return Promise.race([readyPromise, new Promise(function (r) { setTimeout(r, 600); })]);
   }
 
   function canvasToPngBlob(canvas) {

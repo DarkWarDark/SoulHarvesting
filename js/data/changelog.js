@@ -1,9 +1,27 @@
 (function (ns) {
   'use strict';
 
-  ns.CURRENT_PATCH_VERSION = '2.6.2';
+  ns.CURRENT_PATCH_VERSION = '2.9.1';
 
   ns.PATCH_NOTES = [
+    {
+      version: '2.9.1',
+      date: '2026-12-27',
+      title: 'Golden Soul, Sanctum Armory Expansion, Daily Contracts & Performance',
+      links: [
+        { label: 'Open Sanctum Shop', action: 'open_shop' },
+        { label: 'Full 20-Item Armory Guide', href: '/armory' },
+      ],
+      highlights: [
+        'Golden Soul: When the lantern flickers gold and shatters, catch the escaping Golden Soul for one of 4 buffs \u2014 Golden Frenzy (next 3 harvests grant 2\u00D7 Souls & Essence), Gilded Harvest (next harvest grants 3\u00D7 Essence), Sovereign\u2019s Call (next harvest guarantees a Champion Encounter), or Soul Windfall (+3 instant Souls).',
+        'Multiple Easter Eggs: Multiple hidden Easter Eggs have been added across the Sanctum \u2014 keep your eyes open.',
+        '20-Item Armory Expansion: 11 new items (Cull, Ardent Censer, Frozen Heart, Shadowflame, Sunfire Aegis, Trinity Force, Hexplate, Muramana, Sundered Sky, Hubris & Zhonya\u2019s Relic), Slot 4 (50 reaps), Relic Slot, Recommended picks, Copy Build sharing & a quiet teaser for an upcoming tab.',
+        'Balance Pass: Frozen Heart (+3 Ess), Ardent (+1 Ess), Shadowflame (+3% Crit), Seraph\u2019s (every 6 reaps), Thornmail (+8 Mist Essence), Phantom Dancer (-10s trial CD) & Death\u2019s Dance (+0.15%/reap).',
+        'Daily Contracts & Profile Upgrades: Fresh 00:00 UTC missions (5\u201310 Ess), combined bonus tracking, permanent upgrades & the new Thrice Arsenal achievement.',
+        'Mordekaiser Window Shift: Black Mist Surge & Realm of Death now run from 18:00 to 00:00 UTC.',
+        'Audio, Mobile & Performance: Refreshed Viego voicelines, /api/og Bounty previews, /armory /champions /discord-bot guides, improved mobile tab navigation & share support, and smoother lower-GPU animations.',
+      ],
+    },
     {
       version: '2.6.2',
       date: '2026-12-25',

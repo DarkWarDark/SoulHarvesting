@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Soul Harvester Discord Bot — /reap, /daily &amp; /vault Commands</title>
+    <meta
+      name="description"
+      content="Add the free Soul Harvester Discord bot to your League of Legends server. Use /reap with dynamic Bounty Link previews, /daily leaderboard, and /vault Riot ID cooldown checks."
+    />
+    <meta
+      name="keywords"
+      content="Soul Harvester Discord bot, League of Legends Discord bot, LoL tilt bot, /reap command, Shadow Isles Discord bot, free Discord bot"
+    />
+    <link rel="canonical" href="https://soulharvester.org/discord-bot" />
+    <link rel="alternate" hreflang="en" href="https://soulharvester.org/discord-bot" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#5865f2" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Soul Harvester" />
+    <meta property="og:url" content="https://soulharvester.org/discord-bot" />
+    <meta property="og:title" content="Soul Harvester Discord Bot — /reap, /daily &amp; /vault" />
+    <meta
+      property="og:description"
+      content="Seal inting teammates straight from Discord with /reap, check today's leaderboard with /daily, and inspect Soul Shields with /vault."
+    />
+    <meta property="og:image" content="https://soulharvester.org/og-card.png?v=2" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Soul Harvester Discord Bot — /reap, /daily &amp; /vault" />
+    <meta name="twitter:description" content="Free League of Legends slash-command bot with dynamic Bounty Link cards." />
+    <meta name="twitter:image" content="https://soulharvester.org/og-card.png?v=2" />
+    <link rel="icon" type="image/svg+xml" href="./img/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebPage",
+            "name": "Soul Harvester Discord Bot",
+            "url": "https://soulharvester.org/discord-bot",
+            "dateModified": "2026-12-26",
+            "description": "Add the free Soul Harvester slash-command bot to your League of Legends Discord server.",
+            "inLanguage": "en",
+            "isPartOf": {
+              "@type": "WebSite",
+              "name": "Soul Harvester",
+              "url": "https://soulharvester.org/"
+            }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://soulharvester.org/" },
+              { "@type": "ListItem", "position": 2, "name": "Discord Bot", "item": "https://soulharvester.org/discord-bot" }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What permissions does the Soul Harvester Discord bot require?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Minimal permissions only (permissions=0 with applications.commands scope). The bot only responds when you invoke /reap, /daily, or /vault and never reads normal chat messages."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does the Discord bot sync with my web Sanctum account?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Sign in with Discord on soulharvester.org and your /reap harvests automatically contribute to your account, achievements, and daily leaderboard."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <style>
+      :root {
+        --bg: #050a0d;
+        --surface: #0b1416;
+        --border: rgba(88, 101, 242, 0.35);
+        --text: #eaf6f3;
+        --muted: #9ab5af;
+        --emerald: #2de2b3;
+        --discord: #5865f2;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        background: radial-gradient(circle at 20% 0%, rgba(88, 101, 242, 0.14), transparent 45%), var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .container { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+      .top-nav {
+        display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+        gap: 12px; margin-bottom: 32px; padding-bottom: 16px; border-bottom: 1px solid rgba(45, 226, 179, 0.22);
+      }
+      .top-nav a { color: var(--emerald); text-decoration: none; font-weight: 600; font-size: 0.9rem; }
+      .top-nav a:hover { text-decoration: underline; }
+      .top-nav-links { display: flex; flex-wrap: wrap; gap: 16px; }
+      .eyebrow {
+        display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+        text-transform: uppercase; letter-spacing: 0.14em; color: #818cf8; margin-bottom: 8px;
+      }
+      h1 { font-family: 'Cinzel', Georgia, serif; font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.15; margin: 0 0 14px; }
+      h2 { font-family: 'Cinzel', Georgia, serif; font-size: 1.38rem; margin: 36px 0 12px; color: var(--emerald); }
+      h3 { margin: 0 0 6px; font-family: 'JetBrains Mono', monospace; font-size: 0.96rem; color: #c7d2fe; }
+      .lead { color: var(--muted); font-size: 1.02rem; max-width: 66ch; margin: 0 0 22px; }
+      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 32px; }
+      .cta-btn {
+        display: inline-flex; align-items: center; padding: 11px 20px; border-radius: 10px;
+        background: var(--discord); color: #ffffff; font-weight: 700; text-decoration: none; font-size: 0.94rem;
+      }
+      .cta-btn.secondary { background: transparent; color: var(--text); border: 1px solid rgba(45, 226, 179, 0.35); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+      .card {
+        background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+      }
+      .card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+      ul { color: var(--muted); padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      footer {
+        margin-top: 48px; padding-top: 20px; border-top: 1px solid rgba(45, 226, 179, 0.22);
+        color: var(--muted); font-size: 0.8rem;
+      }
+      .footer-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; }
+      .footer-links a { color: var(--emerald); text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <nav class="top-nav" aria-label="Primary">
+        <a href="/">&larr; Back to Soul Harvester</a>
+        <div class="top-nav-links">
+          <a href="/guide">Guide</a>
+          <a href="/armory">Armory</a>
+          <a href="/champions">Champions</a>
+          <a href="/privacy">Privacy</a>
+        </div>
+      </nav>
+
+      <span class="eyebrow">Free Discord Integration &middot; Minimal Permissions</span>
+      <h1>Soul Harvester Discord Bot</h1>
+      <p class="lead">
+        Bring the Shadow Isles Tilt Sanctum straight into your League of Legends 5-stack server.
+        Slash commands only &mdash; zero message reading, instant dynamic Bounty Link previews,
+        and full sync with the daily leaderboard on <strong>soulharvester.org</strong>.
+      </p>
+
+      <div class="cta-row">
+        <a href="/api/discord/invite" class="cta-btn">Add Bot to Discord &rarr;</a>
+        <a href="https://discord.gg/VjSj9zz3Kx" target="_blank" rel="noopener noreferrer" class="cta-btn secondary">Join Community Server</a>
+        <a href="/" class="cta-btn secondary">Open Web Sanctum</a>
+      </div>
+
+      <h2>Slash Commands</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>/reap target:Name#TAG</h3>
+          <p>Seal a soul directly in Discord with optional <code>crime</code>, <code>region</code>, and <code>ritual</code> options. Generates a shareable Bounty Link with a dynamic preview card.</p>
+        </div>
+        <div class="card">
+          <h3>/daily</h3>
+          <p>Shows today&rsquo;s global harvested total, Top Harvesters leaderboard, and Most Wanted Sins resetting at <code>00:00 UTC</code>.</p>
+        </div>
+        <div class="card">
+          <h3>/vault target:Name#TAG</h3>
+          <p>Checks whether a Riot ID is currently protected by a 1-hour Soul Shield, a 12-hour Kalista Ward, or open for harvesting.</p>
+        </div>
+      </div>
+
+      <h2>Why Add It to Your Server?</h2>
+      <ul>
+        <li><strong>Dynamic Bounty Cards:</strong> Every shared <code>?target=...</code> link renders a custom ritual-colored preview image via <code>/api/og</code>.</li>
+        <li><strong>Privacy First:</strong> Zero chat message reading (<code>permissions=0</code>) and no Riot password ever requested.</li>
+        <li><strong>Account Sync:</strong> Sign in with Discord on the web app to count <code>/reap</code> harvests toward your achievements and daily streaks.</li>
+      </ul>
+
+      <footer>
+        <p>
+          Soul Harvester isn&rsquo;t endorsed by Riot Games and doesn&rsquo;t reflect the views or
+          opinions of Riot Games or anyone officially involved in producing or managing Riot Games
+          properties. Riot Games, and all associated properties are trademarks or registered
+          trademarks of Riot Games, Inc.
+        </p>
+        <div class="footer-links">
+          <a href="/">Sanctum</a>
+          <a href="/guide">Guide</a>
+          <a href="/armory">Armory</a>
+          <a href="/champions">Champions</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>

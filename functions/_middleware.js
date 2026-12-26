@@ -42,13 +42,32 @@ export function buildEmbedMeta(url) {
       'Open the Shadow Isles lantern to seal their soul, log the verdict, and climb the Daily Leaderboard.'
     : 'Sign in with Discord to track your harvests, unlock permanent Sanctum achievements & bonuses, and climb the Daily Leaderboard.';
 
+  let imageUrl = `${url.origin}/og-card.png?v=2`;
+  let imageWidth = '1200';
+  let imageHeight = '630';
+  let imageAlt = 'Soul Harvester | League of Legends Shadow Isles lantern tilt-relief web app';
+  if (isTarget) {
+    const ogParams = new URLSearchParams();
+    ogParams.set('target', target);
+    if (VALID_REGIONS.has(regionKey)) ogParams.set('region', regionKey);
+    if (ritualLabel) ogParams.set('ritual', ritualKey);
+    if (publicSin) ogParams.set('crime', publicSin);
+    imageUrl = `${url.origin}/api/og?${ogParams.toString()}`;
+    imageWidth = '600';
+    imageHeight = '315';
+    imageAlt = `Soul Bounty: ${target}${regionTag}`;
+  }
+
   return {
     title,
     description,
     siteName: isTarget ? 'Soul Harvester · Shadow Isles Bounty' : 'Soul Harvester',
     themeColor: RITUAL_COLORS[ritualKey] || '#2de2b3',
     pageUrl: `${url.origin}${url.pathname}${url.search}`,
-    imageUrl: `${url.origin}/og-card.png?v=2`,
+    imageUrl,
+    imageWidth,
+    imageHeight,
+    imageAlt,
   };
 }
 
@@ -87,6 +106,9 @@ export async function onRequest({ request, next }) {
     .on('meta[property="og:description"], meta[name="twitter:description"]', setAttr(meta.description))
     .on('meta[property="og:url"]', setAttr(meta.pageUrl))
     .on('meta[property="og:image"], meta[name="twitter:image"]', setAttr(meta.imageUrl))
+    .on('meta[property="og:image:width"]', setAttr(meta.imageWidth))
+    .on('meta[property="og:image:height"]', setAttr(meta.imageHeight))
+    .on('meta[property="og:image:alt"], meta[name="twitter:image:alt"]', setAttr(meta.imageAlt))
     .on('meta[name="theme-color"]', setAttr(meta.themeColor))
     .transform(response);
 }

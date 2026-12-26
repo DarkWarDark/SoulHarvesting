@@ -19,6 +19,8 @@ import {
     normalizeShopState,
     isSennaUnlocked,
     syncRetroactiveEssenceRewards,
+    normalizeRewardedAchievements,
+    ensureDailyContract,
 } from './_shared.js';
 
 export { constantTimeEqual, isRiotApiConfigured };
@@ -104,7 +106,7 @@ export function toPublicUser(user) {
     const achievements = normalizeAchievements(user.achievements);
     const stats = normalizeUserStats(user.stats);
     const unlockedSenna = isSennaUnlocked(user);
-    const shop = normalizeShopState({ ...(user.shop || {}), unlockedSenna });
+    const shop = normalizeShopState({ ...(user.shop || {}), unlockedSenna }, user.upgrades);
     return {
         username: user.username,
         usernameKey: user.usernameKey,
@@ -117,10 +119,13 @@ export function toPublicUser(user) {
         discordUsername: user.discordUsername || null,
         discordAvatar: user.discordAvatar || null,
         achievements,
+        rewardedAchievements: normalizeRewardedAchievements(user.rewardedAchievements),
         stats,
         unlockedSenna,
         bonuses: computeAchievementBonuses(achievements, stats, { unlockedSenna }),
         shop,
+        upgrades: shop.upgrades,
+        dailyContract: user.dailyContract || null,
     };
 }
 
@@ -232,16 +237,27 @@ export async function onRequestGet({ request, env }) {
     if (!kv) return kvUnavailableResponse({ authenticated: false, user: null, discordEnabled, riotEnabled });
 
     let record = await getAuthenticatedUserRecord(request, kv);
+    let retroactiveEssenceGained = 0;
     if (record) {
+        let dirty = false;
         const sync = syncRetroactiveEssenceRewards(record);
         if (sync.changed) {
             record = sync.user;
+            retroactiveEssenceGained = Number(sync.essenceGained) || 0;
+            dirty = true;
+        }
+        const contractRes = ensureDailyContract(record.dailyContract, Date.now());
+        if (contractRes.changed) {
+            record = { ...record, dailyContract: contractRes.contract };
+            dirty = true;
+        }
+        if (dirty) {
             await kv.put(`user:${record.usernameKey}`, JSON.stringify(record));
         }
     }
     const user = record ? toPublicUser(record) : null;
     return jsonResponse(
-        { authenticated: Boolean(user), user: user || null, discordEnabled, riotEnabled, scope: 'global' },
+        { authenticated: Boolean(user), user: user || null, retroactiveEssenceGained, discordEnabled, riotEnabled, scope: 'global' },
         200
     );
 }

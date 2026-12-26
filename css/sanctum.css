@@ -2,6 +2,9 @@
 .app-shell {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   display: flex;
   flex-direction: column;
   isolation: isolate;
@@ -108,18 +111,13 @@ body.viego-intervening .mist-canvas {
   text-transform: uppercase;
   color: #fde047;
   white-space: nowrap;
+  text-shadow: 0 0 10px rgba(253, 224, 71, 0.72), 0 0 18px rgba(250, 204, 21, 0.36);
   animation: signinBonusGlow 2.6s ease-in-out infinite;
 }
 
 @keyframes signinBonusGlow {
-  0%, 100% {
-    opacity: 0.72;
-    text-shadow: 0 0 6px rgba(250, 204, 21, 0.35), 0 0 12px rgba(250, 204, 21, 0.16);
-  }
-  50% {
-    opacity: 1;
-    text-shadow: 0 0 10px rgba(253, 224, 71, 0.75), 0 0 18px rgba(250, 204, 21, 0.4);
-  }
+  0%, 100% { opacity: 0.68; }
+  50% { opacity: 1; }
 }
 
 .profile-pill:hover .signin-bonus-hint {
@@ -260,6 +258,7 @@ body.viego-intervening .mist-canvas {
   display: flex;
   flex-direction: column;
   align-items: center;
+  will-change: transform;
   animation: lanternFloat 5s ease-in-out infinite;
 }
 
@@ -296,7 +295,7 @@ body.viego-intervening .mist-canvas {
     color-mix(in srgb, var(--lantern-accent, #2de2b3) 6%, transparent) 58%,
     transparent 80%
   );
-  opacity: 0.22;
+  opacity: 0.28;
   pointer-events: none;
   will-change: transform, opacity;
   animation: haloPulse var(--pulse-duration, 2.4s) ease-in-out infinite;
@@ -320,7 +319,6 @@ body.viego-intervening .mist-canvas {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   transform-origin: 50% 8%;
-  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--lantern-accent, var(--ritual-accent)) 36%, transparent));
   transition: transform 0.35s ease;
 }
 
@@ -362,24 +360,24 @@ body.viego-intervening .mist-canvas {
 
 .lantern-santa-shadow {
   pointer-events: none;
-  filter: blur(3px);
 }
 
 .lantern-santa-underglow {
   pointer-events: none;
-  opacity: 0.42;
-  mix-blend-mode: screen;
-  filter: blur(4px);
-  animation: corePulse var(--pulse-duration, 2.4s) ease-in-out infinite;
+  opacity: 0.55;
+  animation: santaUnderglowPulse var(--pulse-duration, 2.4s) ease-in-out infinite;
+}
+
+@keyframes santaUnderglowPulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.85; }
 }
 
 .lantern-santa-hat {
   transform-box: view-box;
   transform-origin: 110px 84px;
   transform: rotate(-3deg);
-  filter:
-    drop-shadow(0 8px 14px rgba(0, 0, 0, 0.88))
-    drop-shadow(0 4px 12px color-mix(in srgb, var(--lantern-accent, #2de2b3) 42%, transparent));
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.72));
   transition: transform 0.28s ease, filter 0.28s ease;
 }
 
@@ -1382,6 +1380,8 @@ body.reap-stage-open .lantern-poke-hint {
 }
 
 .reap-cta-btn {
+  position: relative;
+  overflow: hidden;
   margin-top: 2px;
   width: 100%;
   padding: 12px 20px;
@@ -1418,6 +1418,72 @@ body.reap-stage-open .lantern-poke-hint {
 
 .reap-cta-btn.cta-ready-pulse {
   animation: ctaReadyPulse 0.85s ease-out;
+}
+
+.reap-cta-btn.is-first-harvest {
+  padding: 15px 22px;
+  font-size: 1.04rem;
+  letter-spacing: 0.16em;
+  border-color: color-mix(in srgb, var(--cta-accent, #2de2b3) 85%, white 35%);
+  box-shadow:
+    0 12px 34px color-mix(in srgb, var(--cta-accent, #2de2b3) 48%, transparent),
+    0 0 22px color-mix(in srgb, var(--cta-accent, #2de2b3) 26%, transparent);
+}
+
+.reap-cta-btn.is-first-harvest::after {
+  content: '';
+  position: absolute;
+  inset: -40% -30%;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-160%, 0, 0) skewX(-20deg);
+  pointer-events: none;
+  animation: harvestCtaSheen 3.6s ease-in-out infinite;
+}
+
+@keyframes harvestCtaSheen {
+  0%, 62% {
+    transform: translate3d(-160%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(380%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.first-harvest-hint {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #a7f3d0;
+  letter-spacing: 0.02em;
+  opacity: 0.92;
+}
+
+.first-harvest-hint.hidden {
+  display: none;
+}
+
+body.reap-stage-open .reap-cta-btn.is-first-harvest::after,
+body.modal-open .reap-cta-btn.is-first-harvest::after {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reap-cta-btn.is-first-harvest::after {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 /* Live "Whispers from the Mist" Ticker */
@@ -1751,8 +1817,8 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
 }
 
 @keyframes haloPulse {
-  0%, 100% { opacity: 0.16; transform: translate(-50%, -50%) scale(0.95); }
-  50% { opacity: 0.34; transform: translate(-50%, -50%) scale(1.08); }
+  0%, 100% { opacity: 0.22; transform: translate(-50%, -50%) scale(0.95); }
+  50% { opacity: 0.42; transform: translate(-50%, -50%) scale(1.08); }
 }
 
 @keyframes wispDrift {
@@ -1839,6 +1905,24 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
   .ritual-card { padding: 7px 11px; }
 }
 
+@media (max-width: 1024px) {
+  .top-bar {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+
+  .top-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .nav-pill {
+    padding: 7px 11px;
+    font-size: 0.8rem;
+  }
+}
+
 @media (max-width: 940px) {
   .sanctum-main {
     grid-template-columns: 1fr;
@@ -1860,15 +1944,41 @@ input.typing-mirror-active.typing-mirror-paused + .typing-mirror {
 }
 
 @media (max-width: 620px) {
-  .top-bar { padding: 14px 16px; }
+  .top-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px 8px;
+  }
+  .top-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .nav-pill {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    gap: 5px;
+    border-color: rgba(255, 255, 255, 0.08);
+    background: rgba(8, 19, 24, 0.72);
+    border-radius: 8px;
+    flex: 0 1 auto;
+    white-space: nowrap;
+  }
   .brand-sub { display: none; }
-  .volume-control { padding: 7px 9px; }
+  .volume-control {
+    padding: 6px 9px;
+    border-color: rgba(255, 255, 255, 0.08);
+    background: rgba(8, 19, 24, 0.72);
+    border-radius: 8px;
+  }
   .volume-slider { display: none; }
   .sanctum-main { padding: 4px 16px 24px; }
   .altar-card { padding: 20px 18px; }
   .ritual-grid { grid-template-columns: 1fr; }
   .mist-feed-section { padding: 0 16px; }
-  .sanctum-footer { padding-bottom: 68px; }
+  .sanctum-footer { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Pause background Sanctum ambient animations while an overlay or modal covers the screen */
@@ -1983,7 +2093,7 @@ body.fiddle-ambush-active .viego-lantern-crown {
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 12px rgba(45, 226, 179, 0.55);
+  text-shadow: 0 0 16px rgba(94, 252, 232, 0.78);
   animation: wispEmpoweredGlow 2.4s ease-in-out infinite;
 }
 
@@ -2022,8 +2132,8 @@ body.fiddle-ambush-active .viego-lantern-crown {
 }
 
 @keyframes wispEmpoweredGlow {
-  0%, 100% { text-shadow: 0 0 10px rgba(45, 226, 179, 0.42); opacity: 0.88; }
-  50% { text-shadow: 0 0 18px rgba(94, 252, 232, 0.85); opacity: 1; }
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
 }
 
 .reap-cta-row {
@@ -2053,4 +2163,386 @@ body.fiddle-ambush-active .viego-lantern-crown {
   12% { opacity: 1; transform: translate3d(0, 0, 0); }
   80% { opacity: 1; transform: translate3d(0, 0, 0); }
   100% { opacity: 0; transform: translate3d(0, -6px, 0); }
+}
+
+body.reap-stage-open .lantern-wrap,
+body.reap-stage-open .lantern-halo,
+body.reap-stage-open .lantern-core-pulse,
+body.reap-stage-open .lantern-inner-orb,
+body.reap-stage-open .lantern-santa-underglow,
+body.reap-stage-open .lantern-core-aura,
+body.reap-stage-open .lantern-core-glow,
+body.reap-stage-open .lantern-core-bright,
+body.reap-stage-open .trapped-wisp,
+body.reap-stage-open .signin-bonus-hint,
+body.reap-stage-open .sample-nudge,
+body.reap-stage-open .wisp-empowered-badge {
+  animation-play-state: paused;
+}
+
+/* Golden Soul Event (Side-Blended Aura, Faker-Style 3.5s Flicker, Break-Apart Lantern & Animated Spirit) */
+.golden-soul-screen-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+  background:
+    radial-gradient(
+      ellipse at 50% 50%,
+      transparent 0%,
+      transparent 56%,
+      rgba(250, 204, 21, 0.14) 76%,
+      rgba(245, 158, 11, 0.34) 92%,
+      rgba(217, 119, 6, 0.48) 100%
+    );
+  will-change: opacity;
+}
+
+.golden-soul-screen-aura.hidden {
+  display: none;
+}
+
+.golden-soul-screen-aura.is-active {
+  opacity: 1;
+  animation: goldenAuraBreathe 3.2s ease-in-out infinite;
+}
+
+.golden-soul-screen-aura.is-shatter-flash {
+  animation: goldenAuraFlash 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes goldenAuraBreathe {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+
+@keyframes goldenAuraFlash {
+  0% { opacity: 1; }
+  20% { opacity: 1; }
+  100% { opacity: 0.78; }
+}
+
+.golden-soul-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 58;
+}
+
+/* Breakable Lantern Structural Groups */
+.lantern-part-chain,
+.lantern-part-crown,
+.lantern-part-chamber,
+.lantern-part-base,
+.lantern-rib-left,
+.lantern-rib-right {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.lantern-golden-cracks {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+/* Stop calm float during Golden Soul overload/destruction/fall */
+.lantern-wrap.is-golden-flicker,
+.lantern-wrap.is-golden-shattered,
+.lantern-wrap.is-golden-broken {
+  animation: none;
+}
+
+/* Detachable lantern body group (falls to bottom of viewport when Golden Soul erupts) */
+.lantern-drop-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Wild side-to-side pendulum swing around top chain pivot during 3.5s color flicker */
+.lantern-wrap.is-golden-flicker .lantern-halo {
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.8) 0%, rgba(245, 158, 11, 0.44) 44%, transparent 74%);
+  animation: goldenHaloFlicker 0.38s linear infinite;
+}
+
+.lantern-wrap.is-golden-flicker .lantern-svg {
+  transform-origin: 50% 6%;
+}
+
+.lantern-wrap.is-golden-flicker .lantern-golden-cracks {
+  animation: goldenCracksReveal 3.5s linear forwards;
+}
+
+@keyframes goldenHaloFlicker {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.1); }
+  14% { opacity: 0.1; transform: translate(-50%, -50%) scale(0.88); }
+  28% { opacity: 1; transform: translate(-50%, -50%) scale(1.26); }
+  44% { opacity: 0.16; transform: translate(-50%, -50%) scale(0.92); }
+  60% { opacity: 0.94; transform: translate(-50%, -50%) scale(1.18); }
+  76% { opacity: 0.08; transform: translate(-50%, -50%) scale(0.84); }
+  88% { opacity: 1; transform: translate(-50%, -50%) scale(1.28); }
+  100% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.1); }
+}
+
+@keyframes goldenCracksReveal {
+  0%, 24% { opacity: 0; }
+  36% { opacity: 0.65; }
+  44% { opacity: 0.1; }
+  58% { opacity: 0.9; }
+  66% { opacity: 0.25; }
+  78% { opacity: 1; }
+  88% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+/* Destroyed state: glass vanishes & iron frame splits apart right after the soul escapes */
+.lantern-wrap.is-golden-shattered .lantern-part-chamber,
+.lantern-wrap.is-golden-broken .lantern-part-chamber {
+  transform: scale(1.22);
+  opacity: 0;
+}
+
+.lantern-wrap.is-golden-shattered .lantern-part-crown,
+.lantern-wrap.is-golden-broken .lantern-part-crown {
+  transform: translate3d(-10px, -8px, 0) rotate(-14deg);
+}
+
+.lantern-wrap.is-golden-shattered .lantern-rib-left,
+.lantern-wrap.is-golden-broken .lantern-rib-left {
+  transform: translate3d(-18px, 4px, 0) rotate(-12deg);
+}
+
+.lantern-wrap.is-golden-shattered .lantern-rib-right,
+.lantern-wrap.is-golden-broken .lantern-rib-right {
+  transform: translate3d(18px, 4px, 0) rotate(12deg);
+}
+
+.lantern-wrap.is-golden-shattered .lantern-part-base,
+.lantern-wrap.is-golden-broken .lantern-part-base {
+  transform: translate3d(0, 12px, 0) rotate(6deg);
+}
+
+/* Fallen state: chain stays dangling while destroyed lantern body drops to bottom of viewport and bounces */
+.lantern-wrap.is-golden-broken .lantern-drop-body {
+  animation: goldenLanternFallBottom 0.72s cubic-bezier(0.55, 0.04, 0.9, 0.36) forwards;
+}
+
+@keyframes goldenLanternFallBottom {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  68% { transform: translate3d(-14px, var(--lantern-fall-y, 340px), 0) rotate(-62deg); }
+  82% { transform: translate3d(-22px, calc(var(--lantern-fall-y, 340px) - 26px), 0) rotate(-78deg); }
+  100% { transform: translate3d(-26px, var(--lantern-fall-y, 340px), 0) rotate(-74deg); }
+}
+
+.lantern-wrap.is-golden-broken .lantern-halo {
+  opacity: 0.08;
+}
+
+.lantern-wrap.is-golden-broken .lantern-core-pulse,
+.lantern-wrap.is-golden-broken .lantern-inner-orb {
+  opacity: 0;
+}
+
+.lantern-wrap.is-golden-reforming .lantern-drop-body {
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lantern-wrap.is-golden-reforming .lantern-part-chain,
+.lantern-wrap.is-golden-reforming .lantern-part-crown,
+.lantern-wrap.is-golden-reforming .lantern-part-chamber,
+.lantern-wrap.is-golden-reforming .lantern-part-base,
+.lantern-wrap.is-golden-reforming .lantern-rib-left,
+.lantern-wrap.is-golden-reforming .lantern-rib-right {
+  transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  opacity: 1;
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease;
+}
+
+.golden-soul-orb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: 116px;
+  height: 116px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  will-change: transform, opacity;
+}
+
+.golden-soul-orb:focus-visible {
+  outline: 2px solid #fef08a;
+  outline-offset: 4px;
+}
+
+.golden-soul-local-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 270px;
+  height: 270px;
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+}
+
+.golden-btn-particle-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 5% Golden Frenzy active chaotic site mode */
+body.golden-frenzy-active .golden-soul-screen-aura.is-active {
+  animation: goldenFrenzyAura 0.95s ease-in-out infinite;
+}
+
+body.golden-frenzy-active .lantern-wrap {
+  animation: goldenFrenzyLantern 0.68s linear infinite;
+}
+
+@keyframes goldenFrenzyAura {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
+}
+
+@keyframes goldenFrenzyLantern {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  20% { transform: translate3d(-3px, 1px, 0) rotate(-2deg); }
+  45% { transform: translate3d(3px, -1px, 0) rotate(2.2deg); }
+  70% { transform: translate3d(-2px, 2px, 0) rotate(-1.5deg); }
+  88% { transform: translate3d(2px, -1px, 0) rotate(1.4deg); }
+}
+
+.reap-cta-row .reap-cta-btn.is-golden-frenzy,
+.reap-cta-btn.is-golden-frenzy {
+  animation: goldenFrenzyBtnUrgent 0.56s linear infinite;
+}
+
+@keyframes goldenFrenzyBtnUrgent {
+  0% { transform: scale(1); opacity: 1; }
+  25% { transform: scale(1.022) translate3d(-1px, 0, 0); opacity: 0.82; }
+  50% { transform: scale(1.032) translate3d(1px, -1px, 0); opacity: 1; }
+  75% { transform: scale(1.018) translate3d(-1px, 0, 0); opacity: 0.86; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+body.reap-stage-open.golden-frenzy-active .lantern-wrap,
+body.modal-open.golden-frenzy-active .lantern-wrap,
+body.reap-stage-open .reap-cta-btn.is-golden-frenzy,
+body.modal-open .reap-cta-btn.is-golden-frenzy {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.golden-frenzy-active .golden-soul-screen-aura.is-active,
+  body.golden-frenzy-active .lantern-wrap,
+  .reap-cta-row .reap-cta-btn.is-golden-frenzy,
+  .reap-cta-btn.is-golden-frenzy {
+    animation: none;
+  }
+}
+
+.golden-soul-banner {
+  border-color: rgba(250, 204, 21, 0.78);
+  background: linear-gradient(120deg, rgba(46, 33, 6, 0.95), rgba(16, 12, 5, 0.97));
+  color: #fef08a;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6), 0 0 24px rgba(250, 204, 21, 0.28);
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.golden-soul-banner.is-fading-out {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+}
+
+.golden-soul-buff-badge {
+  display: block;
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 2px 4px;
+  background: transparent;
+  border: none;
+  color: #fde047;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-shadow: 0 0 14px rgba(250, 204, 21, 0.85), 0 0 30px rgba(245, 158, 11, 0.5);
+}
+
+.golden-soul-buff-badge.hidden {
+  display: none;
+}
+
+/* Molten gold Harvest button while a Golden Soul buff is active */
+.reap-cta-row .reap-cta-btn.is-golden-buffed,
+.reap-cta-btn.is-golden-buffed {
+  border-color: rgba(254, 240, 138, 0.95);
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 54%, #b45309 100%);
+  color: #1c1104;
+  box-shadow:
+    0 12px 34px rgba(245, 158, 11, 0.58),
+    0 0 28px rgba(254, 240, 138, 0.4);
+}
+
+.reap-cta-row .reap-cta-btn.is-golden-buffed:hover,
+.reap-cta-btn.is-golden-buffed:hover {
+  box-shadow:
+    0 16px 40px rgba(245, 158, 11, 0.7),
+    0 0 34px rgba(254, 240, 138, 0.5);
+}
+
+.reap-cta-btn.is-golden-buffed::after {
+  content: '';
+  position: absolute;
+  inset: -40% -30%;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 252, 220, 0.46) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translate3d(-160%, 0, 0) skewX(-20deg);
+  pointer-events: none;
+  animation: harvestCtaSheen 2.6s ease-in-out infinite;
+}
+
+body.reap-stage-open .reap-cta-btn.is-golden-buffed::after,
+body.modal-open .reap-cta-btn.is-golden-buffed::after {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reap-cta-btn.is-golden-buffed::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .golden-soul-screen-aura.is-active,
+  .golden-soul-screen-aura.is-shatter-flash,
+  .lantern-wrap.is-golden-flicker .lantern-halo,
+  .lantern-wrap.is-golden-flicker .lantern-svg,
+  .lantern-wrap.is-golden-flicker .lantern-core-pulse,
+  .lantern-wrap.is-golden-flicker .lantern-inner-orb,
+  .lantern-wrap.is-golden-flicker .lantern-golden-cracks {
+    animation: none;
+  }
 }

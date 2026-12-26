@@ -81,6 +81,11 @@
     if (typeof src.essenceGained === 'number' && src.essenceGained >= 0) target.essenceGained = src.essenceGained;
     if (Array.isArray(src.itemProcs)) target.itemProcs = src.itemProcs.slice();
     if (src.infinityEdgeCrit) target.infinityEdgeCrit = true;
+    if (src.sunderedSkyProc) target.sunderedSkyProc = true;
+    if (src.zhonyaProtected) target.zhonyaProtected = true;
+    if (src.hexplateMode) target.hexplateMode = src.hexplateMode;
+    if (typeof src.frozenHeartEssenceGained === 'number') target.frozenHeartEssenceGained = src.frozenHeartEssenceGained;
+    if (typeof src.frozenHeartRareBuff === 'boolean') target.frozenHeartRareBuff = src.frozenHeartRareBuff;
     if (src.daily && typeof src.daily === 'object') target.daily = Object.assign({}, src.daily);
     if (src.leaderboard && typeof src.leaderboard === 'object') target.leaderboard = Object.assign({}, src.leaderboard);
     if (src.feed && typeof src.feed === 'object') target.feed = Object.assign({}, src.feed);

@@ -20,21 +20,38 @@ import {
   sanitizeText,
   normalizeSoulKey,
   getHarvestDayKey,
+  ensureDailyContract,
+  advanceDailyContract,
   toPublicSoulRecord,
   normalizeAchievements,
   normalizeUserStats,
   computeNextDailyStreak,
   computeAchievementBonuses,
   normalizeShopState,
+  getShopMaxEquipped,
+  resolveHexplateState,
   isSennaUnlocked,
   hasEquippedItem,
+  isMuramanaTransformed,
+  MURAMANA_TRANSFORM_STACKS,
+  MURAMANA_RARE_BONUS,
+  MURAMANA_TWIN_CHANCE,
+  HUBRIS_MAX_STACKS,
+  HUBRIS_CRIT_PER_STACK,
+  HUBRIS_KINDRED_PER_STACK,
+  ARDENT_CENSER_WISP_ESSENCE,
+  PHANTOM_DANCER_WISP_COOLDOWN_REDUCTION_MS,
+  SERAPHS_TRIGGER_REAPS,
   getShopHourlyBonus,
+  getUpgradeRareBonus,
+  getUpgradeTwinChance,
   getDeathsDanceRareBonus,
   SENNA_SECOND_HALF_ESSENCE,
   SENNA_ENCOUNTER_BONUS_SOULS,
   DAILY_STREAK_BONUS_ESSENCE,
   getAchievementEssenceReward,
   normalizeRewardedAchievements,
+  kvGetMany,
   acquireActorLock,
   tryConsumeHourlyQuota,
   refundHourlyQuota,
@@ -50,12 +67,26 @@ const KARTHUS_BONUS_SOULS = 3;
 const HOURLY_REAP_LIMIT = 14;
 const BASE_ESSENCE_PER_REAP = 1;
 const COLLECTOR_BONUS_ESSENCE = 3;
-const THORNMAIL_BONUS_ESSENCE = 5;
+const THORNMAIL_BONUS_ESSENCE = 8;
 const WISP_BASE_ESSENCE = 1;
 const WISP_BASE_ESSENCE_CHANCE = 0.5;
 const LUDENS_BONUS_ESSENCE = 2;
-const LUDENS_PROC_CHANCE = 0.4;
-const INFINITY_EDGE_PROC_CHANCE = 0.06;
+const INFINITY_EDGE_PROC_CHANCE = 0.07;
+const COLLECTOR_TWIN_CHANCE = 0.01;
+const RABADON_LAST_REAP_ESSENCE = 1;
+const CULL_STEP_ESSENCE = 1;
+const CULL_CASHOUT_ESSENCE = 10;
+const FROZEN_HEART_WISP_ESSENCE = 3;
+const FROZEN_HEART_RARE_BONUS = 0.015;
+const SHADOWFLAME_TWIN_CHANCE = 0.03;
+const SHADOWFLAME_SURGE_ESSENCE = 2;
+const TRINITY_FORCE_BONUS_ESSENCE = 4;
+const HEXPLATE_TWIN_CHANCE = 0.04;
+const HEXPLATE_ESSENCE_SURGE = 3;
+const HEXPLATE_SOUL_CONDUIT = 1;
+const HEXPLATE_OMEN_RARE_BONUS = 0.03;
+const HEXPLATE_MAX_CHARGES = 5;
+const SUNDERED_SKY_RARE_BONUS = 0.01;
 const SERVER_MIN_REAP_GAP_MS = 550;
 const SOUL_TTL_SECONDS = 90 * 24 * 60 * 60;
 const RATE_TTL_SECONDS = 65 * 60;
@@ -65,7 +96,7 @@ const WISP_BUFF_TTL_SECONDS = 24 * 60 * 60;
 
 const RARE_BASE_CHANCE = 0.02;
 const RARE_SURGE_CHANCE = 0.05;
-const BLACK_MIST_SURGE_START_UTC = 20;
+const BLACK_MIST_SURGE_START_UTC = 18;
 const BLACK_MIST_SURGE_END_UTC = 24;
 const VIEGO_DOUBLE_CHANCE = 0.1;
 
@@ -83,8 +114,9 @@ function isBlackMistSurgeActive(nowMs) {
 function rollTwoStageEncounter(nowMs, opts = {}) {
   const baseChance = isBlackMistSurgeActive(nowMs) ? RARE_SURGE_CHANCE : RARE_BASE_CHANCE;
   const bonusChance = Number(opts.rareChanceBonus) || 0;
-  const stage1Chance = Math.min(0.5, Math.max(0, baseChance + bonusChance));
-  if (Math.random() >= stage1Chance) return null;
+  const stage1Multiplier = Number(opts.stage1Multiplier) || 1;
+  const stage1Chance = Math.min(0.5, Math.max(0, (baseChance + bonusChance) * stage1Multiplier));
+  if (!opts.skipStage1 && Math.random() >= stage1Chance) return null;
 
   const allowViego = opts.allowViego !== false;
   const allowSenna = Boolean(opts.allowSenna);
@@ -178,9 +210,19 @@ export async function handleSoulGet(request, env, keyParam) {
       activeUser && activeUser.stats,
       { unlockedSenna }
     );
-    const userShop = activeUser
-      ? normalizeShopState({ ...(activeUser.shop || {}), unlockedSenna })
+    let userShop = activeUser
+      ? normalizeShopState({ ...(activeUser.shop || {}), unlockedSenna }, activeUser.upgrades)
       : normalizeShopState(null);
+    if (activeUser && hasEquippedItem(userShop, 'experimental_hexplate')) {
+      const alt = resolveHexplateState(userShop.itemState, now);
+      if (alt.changed) {
+        userShop = normalizeShopState({ ...userShop, itemState: alt.itemState }, userShop.upgrades);
+        await kv.put(
+          `user:${activeUser.usernameKey}`,
+          JSON.stringify({ ...activeUser, shop: userShop, upgrades: userShop.upgrades })
+        );
+      }
+    }
     const shopHourlyBonus = getShopHourlyBonus(userShop);
     const hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus + shopHourlyBonus;
       const actorKey = await getActorKey(
@@ -189,14 +231,15 @@ export async function handleSoulGet(request, env, keyParam) {
           activeUser && activeUser.usernameKey,
           normalizeSoulKey(url.searchParams.get('reaper')) || null
       );
-    const [rawUsed, rawViego, rawWispBuff] = await Promise.all([
-      kv.get(`rate:hour:${hourBucket}:${actorKey}`),
-      kv.get(`viego:hour:${hourBucket}:${actorKey}`),
-      kv.get(`wisp:buff:${actorKey}`),
+    const [rawUsed, rawViego, rawWispBuff] = await kvGetMany(kv, [
+      `rate:hour:${hourBucket}:${actorKey}`,
+      `viego:hour:${hourBucket}:${actorKey}`,
+      `wisp:buff:${actorKey}`,
     ]);
     const usedThisHour = Math.max(0, parseInt(rawUsed || '0', 10) || 0);
     const viegoState = parseViegoState(rawViego, hourBucket, usedThisHour, resetAt, hourlyLimit);
     const activeStats = activeUser ? normalizeUserStats(activeUser.stats) : null;
+    const dailyContract = activeUser ? ensureDailyContract(activeUser.dailyContract, now).contract : null;
 
     return jsonResponse({
       hourly: { used: usedThisHour, limit: hourlyLimit, resetAt, hourBucket },
@@ -207,6 +250,8 @@ export async function handleSoulGet(request, env, keyParam) {
       bonuses,
       unlockedSenna,
       shop: activeUser ? userShop : null,
+      dailyContract,
+      maxEquipped: activeUser ? getShopMaxEquipped(activeUser) : 3,
       shopHourlyBonus,
       scope: 'global',
     });
@@ -274,7 +319,7 @@ export async function handleSoulPut(request, env, keyParam) {
     { unlockedSenna: sennaUnlocked }
   );
   let userShop = activeUser
-    ? normalizeShopState({ ...(activeUser.shop || {}), unlockedSenna: sennaUnlocked })
+    ? normalizeShopState({ ...(activeUser.shop || {}), unlockedSenna: sennaUnlocked }, activeUser.upgrades)
     : normalizeShopState(null);
   let shopHourlyBonus = getShopHourlyBonus(userShop);
   let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus + shopHourlyBonus;
@@ -305,10 +350,9 @@ export async function handleSoulPut(request, env, keyParam) {
   }
 
   // Atomically claim 1 hourly quota slot in parallel with Viego/Wisp reads (saves 1 DB read per reap; refunded if Kalista intervenes)
-  const [quotaClaim, rawViego, rawWispBuff] = await Promise.all([
+  const [quotaClaim, [rawViego, rawWispBuff]] = await Promise.all([
     tryConsumeHourlyQuota(kv, rateKey, hourlyLimit, RATE_TTL_SECONDS),
-    kv.get(viegoKey),
-    kv.get(wispBuffKey),
+    kvGetMany(kv, [viegoKey, wispBuffKey]),
   ]);
   if (!quotaClaim.ok) {
     return jsonResponse(
@@ -333,7 +377,40 @@ export async function handleSoulPut(request, env, keyParam) {
   const lastRitual = sanitizeRitual(body.lastRitual);
   const remainingBeforeReap = Math.max(0, hourlyLimit - usedThisHour);
   let remainingAfterReap = Math.max(0, hourlyLimit - nextUsed);
+  let updatedUserRecord = activeUser ? { ...activeUser } : null;
   const deathsDanceRareBonus = getDeathsDanceRareBonus(userShop, now);
+  const upgradeRareBonus = getUpgradeRareBonus(userShop);
+  let hexplateMode = '';
+  if (updatedUserRecord && hasEquippedItem(userShop, 'experimental_hexplate')) {
+    const altRes = resolveHexplateState(userShop.itemState, now);
+    hexplateMode = altRes.mode;
+    if (altRes.changed) {
+      userShop = normalizeShopState({ ...userShop, itemState: altRes.itemState }, userShop.upgrades);
+    }
+  }
+  const hasFrozenHeartBuff = Boolean(updatedUserRecord && userShop.itemState.frozenHeartRareBuff);
+  const hasSunderedSky = Boolean(updatedUserRecord && hasEquippedItem(userShop, 'sundered_sky'));
+  const hasEquippedMuramana = Boolean(updatedUserRecord && hasEquippedItem(userShop, 'muramana'));
+  const hasTransformedMuramana = Boolean(hasEquippedMuramana && isMuramanaTransformed(userShop));
+  const hasHubris = Boolean(updatedUserRecord && hasEquippedItem(userShop, 'hubris'));
+  const hubrisStacksBefore = hasHubris
+    ? Math.max(0, Math.min(HUBRIS_MAX_STACKS, Math.floor(Number(userShop.itemState.hubrisStacks) || 0)))
+    : 0;
+  const hubrisCritChance = hasHubris ? Number((hubrisStacksBefore * HUBRIS_CRIT_PER_STACK).toFixed(6)) : 0;
+  const hubrisKindredBonus = hasHubris ? Number((hubrisStacksBefore * HUBRIS_KINDRED_PER_STACK).toFixed(6)) : 0;
+  const isSunderedSkyOpener = Boolean(
+    hasSunderedSky &&
+    userShop.itemState.sunderedSkyLastHour !== hourBucket
+  );
+  const hexplateOmenBonus = hexplateMode === 'omen_pulse' ? HEXPLATE_OMEN_RARE_BONUS : 0;
+  const totalStage1RareBonus =
+    bonuses.rareChanceBonus +
+    upgradeRareBonus +
+    deathsDanceRareBonus +
+    (hasFrozenHeartBuff ? FROZEN_HEART_RARE_BONUS : 0) +
+    hexplateOmenBonus +
+    (hasSunderedSky ? SUNDERED_SKY_RARE_BONUS : 0) +
+    (hasTransformedMuramana ? MURAMANA_RARE_BONUS : 0);
   const itemProcs = [];
 
   let isKarthusRequiem = false;
@@ -342,10 +419,10 @@ export async function handleSoulPut(request, env, keyParam) {
   let isViegoEnded = false;
   let isSennaAbsolution = false;
   let isTwinHarvest = false;
+  let isSunderedSkyProc = false;
   let nextViegoState = null;
   let bonusSouls = 1;
   const newlyUnlocked = [];
-  let updatedUserRecord = activeUser ? { ...activeUser } : null;
 
   function applyAchievementUnlocks(userRec, candidateIds, ts) {
     if (!userRec || !candidateIds.length) return userRec;
@@ -366,16 +443,20 @@ export async function handleSoulPut(request, env, keyParam) {
     }
     if (!changed) return userRec;
     if (achEssence > 0) {
-      userShop = normalizeShopState({
-        ...userShop,
-        essence: userShop.essence + achEssence,
-      });
+      userShop = normalizeShopState(
+        {
+          ...userShop,
+          essence: userShop.essence + achEssence,
+        },
+        userShop.upgrades
+      );
     }
     return {
       ...userRec,
       achievements: achMap,
       rewardedAchievements: Array.from(rewardedSet),
       shop: userShop,
+      upgrades: userShop.upgrades,
     };
   }
 
@@ -384,21 +465,54 @@ export async function handleSoulPut(request, env, keyParam) {
   const KINDRED_VIEGO_ACTIVE_CHANCE = 0.01;
 
   function rollKindredSeparate(encounter, isUnderViego) {
-    const chance = isUnderViego
+    const baseChance = isUnderViego
       ? KINDRED_VIEGO_ACTIVE_CHANCE
       : encounter === 'karthus' || encounter === 'kalista' || encounter === 'viego'
         ? KINDRED_BOSS_HIJACK_CHANCE
         : KINDRED_NORMAL_CHANCE;
+    const chance = Math.min(0.95, baseChance + hubrisKindredBonus);
     return Math.random() < chance;
   }
 
   let rolledEncounter = null;
+  const hasGoldenChamp = Boolean(updatedUserRecord && userShop.itemState && userShop.itemState.goldenGuaranteedChamp);
   if (!activeViego) {
     rolledEncounter = rollTwoStageEncounter(now, {
       allowViego: remainingAfterReap > 0,
       allowSenna: sennaUnlocked,
-      rareChanceBonus: bonuses.rareChanceBonus + deathsDanceRareBonus,
+      rareChanceBonus: totalStage1RareBonus,
+      stage1Multiplier: isSunderedSkyOpener ? 2 : 1,
+      skipStage1: hasGoldenChamp,
     });
+    if (hasGoldenChamp && updatedUserRecord && rolledEncounter) {
+      userShop = normalizeShopState(
+        {
+          ...userShop,
+          itemState: { ...userShop.itemState, goldenGuaranteedChamp: false },
+        },
+        userShop.upgrades
+      );
+      itemProcs.push('golden_champ');
+    }
+    if (hasFrozenHeartBuff && updatedUserRecord) {
+      userShop = normalizeShopState(
+        {
+          ...userShop,
+          itemState: { ...userShop.itemState, frozenHeartRareBuff: false },
+        },
+        userShop.upgrades
+      );
+      if (rolledEncounter) itemProcs.push('frozen_heart_rare');
+    }
+    if (hexplateMode === 'omen_pulse' && rolledEncounter) {
+      itemProcs.push('hexplate_omen');
+    }
+    if (hasSunderedSky && !isSunderedSkyOpener && rolledEncounter) {
+      itemProcs.push('sundered_sky_passive');
+    }
+    if (hasTransformedMuramana && rolledEncounter) {
+      itemProcs.push('muramana_encounter');
+    }
   }
 
   // Separate, independent Kindred wildcard roll (bypasses Viego lock & never dilutes Kalista/Karthus/Viego odds)
@@ -426,12 +540,24 @@ export async function handleSoulPut(request, env, keyParam) {
         nextItemState.deathsDanceStacks = prevStacks + 1;
         itemProcs.push('deaths_dance');
       }
-      userShop = normalizeShopState({
-        ...userShop,
-        essence: userShop.essence + kindredEssenceGained,
-        itemState: nextItemState,
-      });
-      updatedUserRecord = { ...updatedUserRecord, stats: nextStats, shop: userShop, unlockedSenna: sennaUnlocked };
+      if (hasHubris) {
+        if (hubrisStacksBefore >= HUBRIS_MAX_STACKS) {
+          nextItemState.hubrisStacks = 5;
+          itemProcs.push('hubris_drop_5');
+        } else {
+          nextItemState.hubrisStacks = 0;
+          itemProcs.push('hubris_drop_0');
+        }
+      }
+      userShop = normalizeShopState(
+        {
+          ...userShop,
+          essence: userShop.essence + kindredEssenceGained,
+          itemState: nextItemState,
+        },
+        userShop.upgrades
+      );
+      updatedUserRecord = { ...updatedUserRecord, stats: nextStats, shop: userShop, upgrades: userShop.upgrades, unlockedSenna: sennaUnlocked };
       if (kindredCancelledChampion) {
         updatedUserRecord = applyAchievementUnlocks(
           updatedUserRecord,
@@ -528,11 +654,14 @@ export async function handleSoulPut(request, env, keyParam) {
           kalEssenceGained += THORNMAIL_BONUS_ESSENCE;
           itemProcs.push('thornmail');
         }
-        userShop = normalizeShopState({
-          ...userShop,
-          essence: userShop.essence + kalEssenceGained,
-        });
-        updatedUserRecord = { ...updatedUserRecord, stats: nextStats, shop: userShop, unlockedSenna: sennaUnlocked };
+        userShop = normalizeShopState(
+          {
+            ...userShop,
+            essence: userShop.essence + kalEssenceGained,
+          },
+          userShop.upgrades
+        );
+        updatedUserRecord = { ...updatedUserRecord, stats: nextStats, shop: userShop, upgrades: userShop.upgrades, unlockedSenna: sennaUnlocked };
         const kalCandidates = [ACHIEVEMENT_IDS.OATHSWORN_PIERCER];
         if (nextStats.kalistaStreak >= 2) kalCandidates.push(ACHIEVEMENT_IDS.TWICE_BOUND);
         updatedUserRecord = applyAchievementUnlocks(updatedUserRecord, kalCandidates, now);
@@ -594,6 +723,7 @@ export async function handleSoulPut(request, env, keyParam) {
   // Mist Essence & Shop item procs (strict 2x cap; Twin Harvest 1% + Infinity Edge 6% = 7% additive chance)
   let essenceGained = BASE_ESSENCE_PER_REAP;
   let isInfinityEdgeCrit = false;
+  let isMuramanaTransformedNow = false;
 
   if (updatedUserRecord) {
     const nextItemState = { ...userShop.itemState };
@@ -606,12 +736,21 @@ export async function handleSoulPut(request, env, keyParam) {
         itemProcs.push('essence_reaver');
       } else {
         nextItemState.essenceReaverCount = nextCount;
+        itemProcs.push('essence_reaver_stack');
       }
     }
 
     if (hasEquippedItem(userShop, 'the_collector') && remainingBeforeReap <= 2) {
       essenceGained += COLLECTOR_BONUS_ESSENCE;
       itemProcs.push('the_collector');
+    }
+
+    if (hasEquippedItem(userShop, 'rabadons_deathcap') && remainingBeforeReap <= 2) {
+      itemProcs.push('rabadons_deathcap');
+      if (remainingBeforeReap <= 1) {
+        essenceGained += RABADON_LAST_REAP_ESSENCE;
+        itemProcs.push('rabadons_deathcap_ess');
+      }
     }
 
     if (sennaUnlocked && usedThisHour >= Math.floor(hourlyLimit / 2)) {
@@ -629,12 +768,13 @@ export async function handleSoulPut(request, env, keyParam) {
 
     if (hasEquippedItem(userShop, 'seraphs_embrace')) {
       const nextSeraphs = (nextItemState.seraphsCount || 0) + 1;
-      if (nextSeraphs >= 7) {
+      if (nextSeraphs >= SERAPHS_TRIGGER_REAPS) {
         bonusSouls += 1;
         nextItemState.seraphsCount = 0;
         itemProcs.push('seraphs_embrace');
       } else {
         nextItemState.seraphsCount = nextSeraphs;
+        itemProcs.push('seraphs_stack');
       }
     }
 
@@ -645,33 +785,196 @@ export async function handleSoulPut(request, env, keyParam) {
       itemProcs.push('deaths_dance');
     }
 
-    userShop = normalizeShopState({
-      ...userShop,
-      itemState: nextItemState,
-    });
+    // Manamune -> Muramana: +1 stack per valid harvest; transforms at 25/25 (+1 Ess every 2nd harvest, +1% rare, +1% Twin)
+    if (hasEquippedMuramana) {
+      if ((nextItemState.muramanaStacks || 0) < MURAMANA_TRANSFORM_STACKS) {
+        const nextMuramana = (nextItemState.muramanaStacks || 0) + 1;
+        nextItemState.muramanaStacks = nextMuramana;
+        if (nextMuramana >= MURAMANA_TRANSFORM_STACKS) {
+          isMuramanaTransformedNow = true;
+          itemProcs.push('muramana_transform');
+        } else {
+          itemProcs.push('muramana_stack');
+        }
+      } else if (nextItemState.muramanaParity) {
+        nextItemState.muramanaParity = false;
+        essenceGained += 1;
+        itemProcs.push('muramana_essence');
+      } else {
+        nextItemState.muramanaParity = true;
+        itemProcs.push('muramana_charge');
+      }
+    }
+
+    // Cull: +1 Ess every 5th harvest (always active); +10 Ess 1x-per-account cashout at 15 reaps
+    if (hasEquippedItem(userShop, 'cull')) {
+      const nextCull = (nextItemState.cullCount || 0) + 1;
+      nextItemState.cullCount = nextCull;
+      if (!nextItemState.cullClaimed && nextCull >= 15) {
+        essenceGained += CULL_CASHOUT_ESSENCE;
+        nextItemState.cullClaimed = true;
+        itemProcs.push('cull_cashout');
+      } else if (nextCull % 5 === 0) {
+        essenceGained += CULL_STEP_ESSENCE;
+        itemProcs.push('cull');
+      } else {
+        itemProcs.push('cull_stack');
+      }
+    }
+
+    // Shadowflame: +2 bonus Mist Essence on Realm of Death during Black Mist Surge (18:00-00:00 UTC)
+    if (hasEquippedItem(userShop, 'shadowflame') && isBlackMistSurgeActive(now) && lastRitual === 'realm_of_death') {
+      essenceGained += SHADOWFLAME_SURGE_ESSENCE;
+      itemProcs.push('shadowflame_surge');
+    }
+
+    // Trinity Force: 3 distinct standard rituals in a row grants +4 bonus Mist Essence
+    if (hasEquippedItem(userShop, 'trinity_force') && STANDARD_RITUAL_IDS.includes(lastRitual)) {
+      const hist = Array.isArray(nextItemState.trinityHistory)
+        ? nextItemState.trinityHistory.filter((r) => STANDARD_RITUAL_IDS.includes(r))
+        : [];
+      if (hist.includes(lastRitual)) {
+        nextItemState.trinityHistory = [lastRitual];
+        itemProcs.push('trinity_stack');
+      } else {
+        hist.push(lastRitual);
+        if (hist.length >= 3) {
+          essenceGained += TRINITY_FORCE_BONUS_ESSENCE;
+          nextItemState.trinityHistory = [];
+          itemProcs.push('trinity_force');
+        } else {
+          nextItemState.trinityHistory = hist;
+          itemProcs.push('trinity_stack');
+        }
+      }
+    }
+
+    // Hextech Hexplate active charge modes (first 5 valid harvests of the clock hour)
+    if (hasEquippedItem(userShop, 'experimental_hexplate') && nextItemState.hexplateChargesUsed < HEXPLATE_MAX_CHARGES) {
+      if (hexplateMode === 'essence_surge') {
+        essenceGained += HEXPLATE_ESSENCE_SURGE;
+        nextItemState.hexplateChargesUsed = (nextItemState.hexplateChargesUsed || 0) + 1;
+        itemProcs.push('hexplate_essence');
+      } else if (hexplateMode === 'soul_conduit') {
+        bonusSouls += HEXPLATE_SOUL_CONDUIT;
+        nextItemState.hexplateChargesUsed = (nextItemState.hexplateChargesUsed || 0) + 1;
+        itemProcs.push('hexplate_soul');
+      }
+    }
+
+    if (hasHubris) {
+      let hubrisEssBonus = hubrisStacksBefore >= 6 ? 1 : 0;
+      if (isKarthusRequiem || isViegoTriggered || isSennaAbsolution) {
+        hubrisEssBonus += Math.floor(hubrisStacksBefore / 2);
+      }
+      if (hubrisEssBonus > 0) {
+        essenceGained += hubrisEssBonus;
+        itemProcs.push('hubris_payout');
+      }
+      nextItemState.hubrisStacks = Math.min(HUBRIS_MAX_STACKS, hubrisStacksBefore + 1);
+      itemProcs.push('hubris_stack');
+    }
+
+    if (isSunderedSkyOpener) {
+      nextItemState.sunderedSkyLastHour = hourBucket;
+    }
+
+    if (nextItemState.goldenEssenceX3) {
+      essenceGained *= 3;
+      nextItemState.goldenEssenceX3 = false;
+      itemProcs.push('golden_essence_x3');
+    }
+
+    userShop = normalizeShopState(
+      {
+        ...userShop,
+        itemState: nextItemState,
+      },
+      userShop.upgrades
+    );
   }
 
-  // Twin Harvest (1% passive) + Infinity Edge (6% item) stack additively for 7% chance of 2x souls & Mist Essence
+  // Twin Soul / Double-Harvest (strictly capped at 2x total multiplier across all sources)
   const hasInfinityEdge = Boolean(updatedUserRecord && hasEquippedItem(userShop, 'infinity_edge'));
+  const hasCollector = Boolean(updatedUserRecord && hasEquippedItem(userShop, 'the_collector'));
+  const hasShadowflame = Boolean(updatedUserRecord && hasEquippedItem(userShop, 'shadowflame'));
+  const hasAltTwinFlux = Boolean(
+    updatedUserRecord &&
+    hasEquippedItem(userShop, 'experimental_hexplate') &&
+    hexplateMode === 'twin_flux'
+  );
   const twinChance = bonuses.twinHarvestChance || 0;
+  const upgradeTwinChance = updatedUserRecord ? getUpgradeTwinChance(userShop) : 0;
   const ieChance = hasInfinityEdge ? INFINITY_EDGE_PROC_CHANCE : 0;
-  const combinedDoubleChance = twinChance + ieChance;
-  if (combinedDoubleChance > 0) {
+  const collectorChance = hasCollector ? COLLECTOR_TWIN_CHANCE : 0;
+  const sfChance = hasShadowflame ? SHADOWFLAME_TWIN_CHANCE : 0;
+  const altTwinChance = hasAltTwinFlux ? HEXPLATE_TWIN_CHANCE : 0;
+  const muramanaTwinChance = hasTransformedMuramana ? MURAMANA_TWIN_CHANCE : 0;
+  const combinedDoubleChance = twinChance + upgradeTwinChance + ieChance + collectorChance + sfChance + altTwinChance + muramanaTwinChance + hubrisCritChance;
+
+  if (isSunderedSkyOpener) {
+    bonusSouls *= 2;
+    essenceGained *= 2;
+    isSunderedSkyProc = true;
+    isTwinHarvest = true;
+    itemProcs.push('sundered_sky');
+  } else if (combinedDoubleChance > 0) {
     const doubleRoll = Math.random();
     if (doubleRoll < combinedDoubleChance) {
       bonusSouls *= 2;
       essenceGained *= 2;
+      if (hasSunderedSky) {
+        essenceGained += 1;
+        itemProcs.push('sundered_sky_crit');
+      }
       if (doubleRoll < twinChance) {
         isTwinHarvest = true;
-        itemProcs.push('twin_harvest');
-      } else {
+      } else if (doubleRoll < twinChance + upgradeTwinChance) {
+        isTwinHarvest = true;
+      } else if (doubleRoll < twinChance + upgradeTwinChance + ieChance) {
         isInfinityEdgeCrit = true;
-        itemProcs.push('infinity_edge');
+      } else {
+        isTwinHarvest = true;
       }
+      itemProcs.push('twin_harvest');
+      if (hasInfinityEdge) itemProcs.push('infinity_edge');
+      if (hasCollector) itemProcs.push('the_collector_crit');
+      if (hasShadowflame) itemProcs.push('shadowflame');
+      if (hasAltTwinFlux) itemProcs.push('hexplate_twin');
+      if (hasTransformedMuramana) itemProcs.push('muramana_twin');
+      if (hasHubris && hubrisStacksBefore > 0) itemProcs.push('hubris_crit');
     }
   }
+
+  // Golden Frenzy (5% Golden Soul jackpot): next 3 harvests grant 2x Souls & 2x Mist Essence
+  if (updatedUserRecord && userShop.itemState && userShop.itemState.goldenFrenzyCharges > 0) {
+    bonusSouls *= 2;
+    essenceGained *= 2;
+    userShop = normalizeShopState(
+      {
+        ...userShop,
+        itemState: {
+          ...userShop.itemState,
+          goldenFrenzyCharges: Math.max(0, userShop.itemState.goldenFrenzyCharges - 1),
+        },
+      },
+      userShop.upgrades
+    );
+    itemProcs.push('golden_frenzy');
+  }
   const prevUserStats = updatedUserRecord ? normalizeUserStats(updatedUserRecord.stats) : null;
-  const streakResult = prevUserStats ? computeNextDailyStreak(prevUserStats, now) : null;
+  const streakResult = prevUserStats ? computeNextDailyStreak(prevUserStats, now, userShop) : null;
+
+  // Apply Zhonya's Hourglass streak protection / recharge state if updated
+  if (updatedUserRecord && streakResult && streakResult.nextItemState) {
+    userShop = normalizeShopState({ ...userShop, itemState: streakResult.nextItemState }, userShop.upgrades);
+    if (streakResult.zhonyaProtected) {
+      itemProcs.push('zhonyas_hourglass');
+    }
+    if (streakResult.zhonyaRecharged) {
+      itemProcs.push('zhonyas_recharged');
+    }
+  }
 
   // First daily reap that increments the streak grants +5 Mist Essence (zero extra DB calls; not doubled by IE/Twin Harvest)
   if (streakResult && streakResult.incremented) {
@@ -680,10 +983,13 @@ export async function handleSoulPut(request, env, keyParam) {
   }
 
   if (updatedUserRecord) {
-    userShop = normalizeShopState({
-      ...userShop,
-      essence: userShop.essence + essenceGained,
-    });
+    userShop = normalizeShopState(
+      {
+        ...userShop,
+        essence: userShop.essence + essenceGained,
+      },
+      userShop.upgrades
+    );
   }
 
   // Wisp Empowered buff: +1 bonus soul on top of normal harvest/encounter yield (no extra hourly charge)
@@ -742,7 +1048,19 @@ export async function handleSoulPut(request, env, keyParam) {
       wispTrials: prevStats.wispTrials,
     };
 
-    updatedUserRecord = { ...updatedUserRecord, stats: nextStats, shop: userShop, unlockedSenna: sennaUnlocked };
+    const harvestContract = advanceDailyContract(
+      updatedUserRecord.dailyContract,
+      { type: 'harvest', ritualId: lastRitual, crime: lastCrime },
+      now
+    );
+    updatedUserRecord = {
+      ...updatedUserRecord,
+      stats: nextStats,
+      shop: userShop,
+      upgrades: userShop.upgrades,
+      dailyContract: harvestContract.contract,
+      unlockedSenna: sennaUnlocked,
+    };
     const candidates = [];
     if (nextLifetimeSouls >= 1) candidates.push(ACHIEVEMENT_IDS.FIRST_SIN_SEALED);
     if (STANDARD_RITUAL_IDS.every((rId) => (Number(nextRitualCounts[rId]) || 0) >= 3)) {
@@ -874,9 +1192,15 @@ export async function handleSoulPut(request, env, keyParam) {
     unlockedSenna: sennaUnlocked,
     twinHarvest: isTwinHarvest,
     infinityEdgeCrit: isInfinityEdgeCrit,
+    sunderedSkyProc: isSunderedSkyProc,
+    muramanaTransformed: isMuramanaTransformedNow,
+    zhonyaProtected: Boolean(streakResult && streakResult.zhonyaProtected),
+    hexplateMode: hexplateMode || null,
     essenceGained,
     itemProcs,
     shop: updatedUserRecord ? userShop : null,
+    dailyContract: updatedUserRecord ? updatedUserRecord.dailyContract : null,
+    maxEquipped: updatedUserRecord ? getShopMaxEquipped(updatedUserRecord) : 3,
     wispEmpoweredConsumed: isWispEmpowered,
     wispEmpowered: false,
     viego: nextViegoState || inactiveViegoState(hourBucket, resetAt, remainingAfterReap),
@@ -911,8 +1235,10 @@ export async function handleWispClaim(request, env) {
     if (!activeUser) {
       return jsonResponse({ ok: true, persisted: false, wispCount: 0, scope: 'local' });
     }
+    const wispShop = normalizeShopState(activeUser.shop, activeUser.upgrades);
+    const maxStored = hasEquippedItem(wispShop, 'frozen_heart') ? 3 : 2;
     const prevStats = normalizeUserStats(activeUser.stats);
-    const nextWispCount = Math.min(2, prevStats.wispCount + 1);
+    const nextWispCount = Math.min(maxStored, prevStats.wispCount + 1);
     const nextStats = { ...prevStats, wispCount: nextWispCount };
     const updated = { ...activeUser, stats: nextStats };
     await kv.put(`user:${updated.usernameKey}`, JSON.stringify(updated));
@@ -937,7 +1263,9 @@ export async function handleWispClaim(request, env) {
     activeUser && activeUser.stats,
     { unlockedSenna: sennaUnlocked }
   );
-  let userShop = activeUser ? normalizeShopState(activeUser.shop) : normalizeShopState(null);
+  let userShop = activeUser
+    ? normalizeShopState(activeUser.shop, activeUser.upgrades)
+    : normalizeShopState(null);
   let shopHourlyBonus = getShopHourlyBonus(userShop);
   let hourlyLimit = HOURLY_REAP_LIMIT + bonuses.hourlyLimitBonus + shopHourlyBonus;
 
@@ -957,13 +1285,16 @@ export async function handleWispClaim(request, env) {
     return jsonResponse({ error: 'wisp_cooldown', retryAfterMs: 1500, scope: 'global' }, 429);
   }
 
-  const [rawLastClaim, rawUsed] = await Promise.all([kv.get(cooldownKey), kv.get(rateKey)]);
+  const [rawLastClaim, rawUsed] = await kvGetMany(kv, [cooldownKey, rateKey]);
+  const effectiveWispCooldownMs = hasEquippedItem(userShop, 'phantom_dancer')
+    ? Math.max(1000, WISP_COOLDOWN_MS - PHANTOM_DANCER_WISP_COOLDOWN_REDUCTION_MS)
+    : WISP_COOLDOWN_MS;
   const lastClaimTs = parseInt(rawLastClaim || '0', 10) || 0;
-  if (lastClaimTs > 0 && now - lastClaimTs < WISP_COOLDOWN_MS) {
+  if (lastClaimTs > 0 && now - lastClaimTs < effectiveWispCooldownMs) {
     return jsonResponse(
       {
         error: 'wisp_cooldown',
-        retryAfterMs: Math.max(1000, WISP_COOLDOWN_MS - (now - lastClaimTs)),
+        retryAfterMs: Math.max(1000, effectiveWispCooldownMs - (now - lastClaimTs)),
         scope: 'global',
       },
       429
@@ -997,16 +1328,20 @@ export async function handleWispClaim(request, env) {
     }
     if (changed) {
       if (achEssence > 0) {
-        userShop = normalizeShopState({
-          ...userShop,
-          essence: userShop.essence + achEssence,
-        });
+        userShop = normalizeShopState(
+          {
+            ...userShop,
+            essence: userShop.essence + achEssence,
+          },
+          userShop.upgrades
+        );
       }
       updatedUserRecord = {
         ...updatedUserRecord,
         achievements: achMap,
         rewardedAchievements: Array.from(rewardedSet),
         shop: userShop,
+        upgrades: userShop.upgrades,
       };
       userDirty = true;
     }
@@ -1019,19 +1354,38 @@ export async function handleWispClaim(request, env) {
   let wispEmpowered = false;
   let wispBaseEssence = 0;
   let ludensEssenceGained = 0;
+  let frozenHeartEssenceGained = 0;
+  let ardentCenserEssenceGained = 0;
+  let zhonyaProtected = false;
+  let zhonyaRecharged = false;
 
   if (updatedUserRecord) {
-    wispBaseEssence = Math.random() < WISP_BASE_ESSENCE_CHANCE ? WISP_BASE_ESSENCE : 0;
-    if (hasEquippedItem(userShop, 'ludens_echo') && Math.random() < LUDENS_PROC_CHANCE) {
+    const wispRollHit = Math.random() < WISP_BASE_ESSENCE_CHANCE;
+    wispBaseEssence = wispRollHit ? WISP_BASE_ESSENCE : 0;
+    if (wispRollHit && hasEquippedItem(userShop, 'ludens_echo')) {
       ludensEssenceGained = LUDENS_BONUS_ESSENCE;
     }
-    const totalWispEssence = wispBaseEssence + ludensEssenceGained;
-    if (totalWispEssence > 0) {
-      userShop = normalizeShopState({
-        ...userShop,
-        essence: userShop.essence + totalWispEssence,
-      });
-      updatedUserRecord = { ...updatedUserRecord, shop: userShop };
+    if (hasEquippedItem(userShop, 'ardent_censer')) {
+      ardentCenserEssenceGained = ARDENT_CENSER_WISP_ESSENCE;
+    }
+    const nextItemState = { ...userShop.itemState };
+    let fhChanged = false;
+    if (hasEquippedItem(userShop, 'frozen_heart')) {
+      frozenHeartEssenceGained = FROZEN_HEART_WISP_ESSENCE;
+      nextItemState.frozenHeartRareBuff = true;
+      fhChanged = true;
+    }
+    const totalWispEssence = wispBaseEssence + ludensEssenceGained + frozenHeartEssenceGained + ardentCenserEssenceGained;
+    if (totalWispEssence > 0 || fhChanged) {
+      userShop = normalizeShopState(
+        {
+          ...userShop,
+          essence: userShop.essence + totalWispEssence,
+          itemState: nextItemState,
+        },
+        userShop.upgrades
+      );
+      updatedUserRecord = { ...updatedUserRecord, shop: userShop, upgrades: userShop.upgrades };
       userDirty = true;
     }
   }
@@ -1043,7 +1397,12 @@ export async function handleWispClaim(request, env) {
       const dayKey = getHarvestDayKey(now);
       const nextDailySouls = (prevStats.dailyDayKey === dayKey ? prevStats.dailySouls : 0) + 1;
       const nextLifetimeSouls = prevStats.lifetimeSouls + 1;
-      const streakResult = computeNextDailyStreak(prevStats, now);
+      const streakResult = computeNextDailyStreak(prevStats, now, userShop);
+      zhonyaProtected = Boolean(streakResult.zhonyaProtected);
+      zhonyaRecharged = Boolean(streakResult.zhonyaRecharged);
+      if (streakResult.nextItemState) {
+        userShop = normalizeShopState({ ...userShop, itemState: streakResult.nextItemState }, userShop.upgrades);
+      }
       nextStats = {
         ...prevStats,
         lifetimeSouls: nextLifetimeSouls,
@@ -1055,7 +1414,7 @@ export async function handleWispClaim(request, env) {
         wispCount: 0,
         wispTrials: nextWispTrials,
       };
-      updatedUserRecord = { ...updatedUserRecord, stats: nextStats };
+      updatedUserRecord = { ...updatedUserRecord, stats: nextStats, shop: userShop, upgrades: userShop.upgrades };
       userDirty = true;
 
       const candidates = [];
@@ -1076,6 +1435,13 @@ export async function handleWispClaim(request, env) {
       userDirty = true;
       if (nextWispTrials >= 10) unlockIds([ACHIEVEMENT_IDS.FISHING_OF_THE_WISPING]);
     }
+    const wispContract = advanceDailyContract(
+      updatedUserRecord.dailyContract,
+      { type: 'wisp_trial' },
+      now
+    );
+    updatedUserRecord = { ...updatedUserRecord, dailyContract: wispContract.contract };
+    userDirty = true;
   }
 
   if (isAtHourlyLimit) {
@@ -1118,11 +1484,17 @@ export async function handleWispClaim(request, env) {
     ok: true,
     mode: isAtHourlyLimit ? 'direct_soul' : 'empowered_buff',
     bonusSouls: isAtHourlyLimit ? 1 : 0,
-    essenceGained: wispBaseEssence + ludensEssenceGained,
+    essenceGained: wispBaseEssence + ludensEssenceGained + frozenHeartEssenceGained + ardentCenserEssenceGained,
     wispBaseEssence,
     ludensEssenceGained,
+    frozenHeartEssenceGained,
+    ardentCenserEssenceGained,
+    frozenHeartRareBuff: Boolean(userShop.itemState && userShop.itemState.frozenHeartRareBuff),
     ludensEchoProc: ludensEssenceGained > 0,
+    zhonyaProtected,
+    zhonyaRecharged,
     shop: updatedUserRecord ? userShop : null,
+    dailyContract: updatedUserRecord ? updatedUserRecord.dailyContract : null,
     wispEmpowered,
     wispCount: 0,
     newlyUnlocked,
@@ -1143,6 +1515,102 @@ export async function onRequestPut({ request, env }) {
   return handleSoulPut(request, env, null);
 }
 
+const GOLDEN_SOUL_MIN_COOLDOWN_MS = 240000;
+
+export async function handleGoldenSoulClaim(request, env) {
+  const originErr = enforceSameOrigin(request);
+  if (originErr) return originErr;
+
+  const kv = getKv(env);
+  if (!kv) return jsonResponse({ error: 'KV unavailable' }, 503);
+
+  const now = Date.now();
+  const activeUser = await getAuthenticatedUserRecord(request, kv);
+  const actorKey = await getActorKey(request, env, activeUser ? activeUser.usernameKey : null);
+  const locked = await acquireActorLock(kv, `lock:golden:${actorKey}`, 1500);
+  if (!locked) {
+    return jsonResponse({ error: 'golden_busy' }, 429);
+  }
+
+  let userShop = activeUser ? normalizeShopState(activeUser.shop, activeUser.upgrades) : null;
+  if (activeUser && userShop.itemState.lastGoldenSoulAt > 0 && now - userShop.itemState.lastGoldenSoulAt < GOLDEN_SOUL_MIN_COOLDOWN_MS) {
+    return jsonResponse({
+      error: 'golden_cooldown',
+      retryAfterMs: GOLDEN_SOUL_MIN_COOLDOWN_MS - (now - userShop.itemState.lastGoldenSoulAt),
+    }, 429);
+  }
+
+  const r = Math.random();
+  let buffId = 'golden_souls_3';
+  let bonusSouls = 0;
+  if (r < 0.05) buffId = 'golden_frenzy';
+  else if (r < 0.37) buffId = 'golden_essence_x3';
+  else if (r < 0.69) buffId = 'golden_champ';
+  else {
+    buffId = 'golden_souls_3';
+    bonusSouls = 3;
+  }
+
+  let updatedUser = activeUser;
+  let nextStats = activeUser ? normalizeUserStats(activeUser.stats) : null;
+  let boardResult = null;
+
+  if (activeUser) {
+    const nextItemState = {
+      ...userShop.itemState,
+      lastGoldenSoulAt: now,
+    };
+    if (buffId === 'golden_frenzy' || buffId === 'golden_essence_x3' || buffId === 'golden_champ') {
+      nextItemState.goldenFrenzyCharges = buffId === 'golden_frenzy' ? 3 : 0;
+      nextItemState.goldenEssenceX3 = buffId === 'golden_essence_x3';
+      nextItemState.goldenGuaranteedChamp = buffId === 'golden_champ';
+    }
+
+    userShop = normalizeShopState({ ...userShop, itemState: nextItemState }, userShop.upgrades);
+    if (bonusSouls > 0 && nextStats) {
+      nextStats = {
+        ...nextStats,
+        lifetimeSouls: (Number(nextStats.lifetimeSouls) || 0) + bonusSouls,
+      };
+    }
+    updatedUser = {
+      ...activeUser,
+      shop: userShop,
+      upgrades: userShop.upgrades,
+      stats: nextStats || activeUser.stats,
+    };
+    await kv.put(`user:${updatedUser.usernameKey}`, JSON.stringify(updatedUser));
+  }
+
+  if (bonusSouls > 0) {
+    boardResult = await recordLeaderboardAndDaily(kv, {
+      now,
+      wardenName: updatedUser ? updatedUser.username : 'Anonymous Warden',
+      crime: '',
+      amount: bonusSouls,
+    }).catch(() => null);
+  }
+
+  return jsonResponse({
+    ok: true,
+    buffId,
+    bonusSouls,
+    shop: updatedUser ? userShop : null,
+    stats: nextStats || null,
+    daily: boardResult ? boardResult.daily : null,
+    leaderboard: boardResult ? boardResult.leaderboard : null,
+  });
+}
+
 export async function onRequestPost({ request, env }) {
+  try {
+    const cloned = request.clone();
+    const body = await cloned.json().catch(() => null);
+    if (body && body.action === 'claim_golden_soul') {
+      return handleGoldenSoulClaim(request, env);
+    }
+  } catch (_err) {
+    // fall through to wisp claim
+  }
   return handleWispClaim(request, env);
 }

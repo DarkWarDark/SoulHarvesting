@@ -158,7 +158,7 @@
       accent: '#769487',
       durationMs: 1950,
       special: true,
-      utcWindow: { startHourUtc: 20, endHourUtc: 24 },
+      utcWindow: { startHourUtc: 18, endHourUtc: 24 },
     },
   ];
 
@@ -368,7 +368,7 @@
   ns.ENCOUNTER_POOL = {
     baseChance: 0.02,
     surgeChance: 0.05,
-    surgeStartHourUtc: 20,
+    surgeStartHourUtc: 18,
     surgeEndHourUtc: 24,
     champions: [
       { id: 'kalista', weight: 100 },
@@ -380,7 +380,7 @@
 
   ns.isBlackMistSurgeActive = function isBlackMistSurgeActive(nowMs) {
     var pool = ns.ENCOUNTER_POOL || {};
-    var start = typeof pool.surgeStartHourUtc === 'number' ? pool.surgeStartHourUtc : 20;
+    var start = typeof pool.surgeStartHourUtc === 'number' ? pool.surgeStartHourUtc : 18;
     var end = typeof pool.surgeEndHourUtc === 'number' ? pool.surgeEndHourUtc : 24;
     var hour = new Date(typeof nowMs === 'number' ? nowMs : Date.now()).getUTCHours();
     return start < end ? hour >= start && hour < end : hour >= start || hour < end;
@@ -392,7 +392,8 @@
     var nowMs = typeof cfg.nowMs === 'number' ? cfg.nowMs : Date.now();
     var surge = typeof cfg.isSurge === 'boolean' ? cfg.isSurge : ns.isBlackMistSurgeActive(nowMs);
     var baseStage1 = surge ? pool.surgeChance || 0.05 : pool.baseChance || 0.02;
-    var stage1Chance = Math.min(0.5, Math.max(0, baseStage1 + (Number(cfg.rareChanceBonus) || 0)));
+    var mult = typeof cfg.stage1Multiplier === 'number' && cfg.stage1Multiplier > 0 ? cfg.stage1Multiplier : 1;
+    var stage1Chance = Math.min(0.5, Math.max(0, (baseStage1 + (Number(cfg.rareChanceBonus) || 0)) * mult));
 
     if (!cfg.skipStage1 && Math.random() >= stage1Chance) return null;
 
@@ -550,6 +551,7 @@
     } else {
       chance = c.normal;
     }
+    chance = Math.min(0.95, chance + Math.max(0, Number(cfg.extraChance) || 0));
     if (Math.random() < chance) {
       return {
         triggered: true,
@@ -927,11 +929,20 @@
       bonusLabel: '',
     },
     {
+      id: 'thrice_arsenal',
+      tier: 'bronze',
+      tierLabel: 'BRONZE',
+      name: 'Thrice Arsenal',
+      requirement: 'Occupy the first three slots of the inventory with items from the shop.',
+      reward: '',
+      bonusLabel: '',
+    },
+    {
       id: 'iron_revenant',
       tier: 'silver',
       tierLabel: 'SILVER',
       name: 'Iron Revenant',
-      requirement: 'Harvest 10 souls with Realm of Death (20:00\u201300:00 UTC).',
+      requirement: 'Harvest 10 souls with Realm of Death (18:00\u201300:00 UTC).',
       reward: 'Mordekaiser Compendium \u00B7 Iron-clad receipt accent \u00B7 Iron Revenant Badge',
       bonusLabel: 'Iron-Clad Receipt \u00B7 Badge',
     },
@@ -1005,8 +1016,8 @@
       tierLabel: 'GOLD',
       name: 'Twin Harvest of the Mist',
       requirement: 'Harvest 500 lifetime souls.',
-      reward: '+1% chance to 2x souls & Mist Essence on any reap (stacks additively with Infinity Edge for 7%)',
-      bonusLabel: '+1% Twin Harvest (2x)',
+      reward: '+1% Crit chance (Twin Harvest \u2014 doubles souls & Mist Essence on any reap; stacks additively with items)',
+      bonusLabel: '+1% Crit (Twin Harvest)',
     },
     {
       id: 'lambs_denial',
@@ -1075,6 +1086,17 @@
       reward: 'Fiddlesticks Compendium \u00B7 +0.1% rare encounter chance \u00B7 03:33 Survivor & Mythic Warden Badges',
       bonusLabel: '+0.1% Rare \u00B7 Badges',
     },
+    {
+      id: 'unkillable_demon_king',
+      tier: 'mythic',
+      tierLabel: 'MYTHIC',
+      secret: true,
+      name: 'Unkillable Demon King',
+      requirement: 'Did you really think you can take his soul?',
+      reward: 'Mythic Secret Honor',
+      bonusLabel: 'Mythic Secret',
+      essenceReward: 10,
+    },
   ];
 
   ns.ACHIEVEMENT_ESSENCE_BY_TIER = {
@@ -1089,6 +1111,7 @@
     for (var i = 0; i < ns.ACHIEVEMENTS.length; i++) {
       var a = ns.ACHIEVEMENTS[i];
       if (a && a.id === achievementId) {
+        if (typeof a.essenceReward === 'number') return a.essenceReward;
         return ns.ACHIEVEMENT_ESSENCE_BY_TIER[a.tier] || 0;
       }
     }
@@ -1115,7 +1138,7 @@
       accent: '#769487',
       image: './img/champions/morde-cutout.webp?v=' + ns.ASSET_VERSION,
       encounterName: 'Realm of Death',
-      mechanic: 'Opens his forged-iron ritual and triggers the Black Mist Surge (2% \u2192 5% rare encounters) daily from 20:00\u201300:00 UTC.',
+      mechanic: 'Opens his forged-iron ritual and triggers the Black Mist Surge (2% \u2192 5% rare encounters) daily from 18:00\u201300:00 UTC.',
       lore: 'Twice slain and thrice born, the Iron Revenant drags defiant souls into his death realm where Nightfall stands eternal.',
     },
     {
@@ -1252,7 +1275,7 @@
       description: 'Unlocked any Mythic Sanctum achievement.',
       iconSvg: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6L22 9.3l-5.4 4.7 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.3l7.1-.7L12 2z"/></svg>',
       check: function (_p, ach) {
-        return Boolean(ach && (ach.encore_deathsinger || ach.dark_sovereigns_chosen || ach.harbinger_0333));
+        return Boolean(ach && (ach.encore_deathsinger || ach.dark_sovereigns_chosen || ach.harbinger_0333 || ach.unkillable_demon_king));
       },
     },
     {
@@ -1302,63 +1325,210 @@
     return null;
   };
 
+  ns.SHOP_BASE_SLOTS = 3;
+  ns.SHOP_SLOT4_UNLOCK_REAPS = 50;
+  ns.SHOP_MAX_UNLOCKABLE_SLOTS = 4;
   ns.SHOP_MAX_EQUIPPED = 3;
-  ns.SHOP_COMING_SOON_SLOTS = 3;
-  ns.DEATHS_DANCE_PER_REAP = 0.001;
+  ns.ARDENT_CENSER_INTERVAL_MS = 15000;
+  ns.ARDENT_CENSER_LIFETIME_MS = 2000;
+  ns.ARDENT_CENSER_WISP_ESSENCE = 1;
+  ns.THORNMAIL_RARE_BONUS = 0.005;
+  ns.PHANTOM_DANCER_WISP_COOLDOWN_REDUCTION_MS = 10 * 1000;
+  ns.SERAPHS_TRIGGER_REAPS = 6;
+  ns.MURAMANA_TRANSFORM_STACKS = 25;
+  ns.HUBRIS_MAX_STACKS = 10;
+  ns.HUBRIS_CRIT_PER_STACK = 0.005;
+  ns.HUBRIS_KINDRED_PER_STACK = 0.01;
+  ns.MURAMANA_RARE_BONUS = 0.01;
+  ns.MURAMANA_TWIN_CHANCE = 0.01;
+  ns.SHOP_COMING_SOON_SLOTS = 2;
+  ns.DEATHS_DANCE_PER_REAP = 0.0015;
+  ns.SUNFIRE_INTERVAL_MS = 5 * 60 * 1000;
+  ns.SUNFIRE_MAX_CLAIMS_PER_HOUR = 10;
+  ns.ZHONYA_MAX_CHARGES = 3;
+  ns.ZHONYA_RECHARGE_DAYS = 3;
+
+  ns.HEXPLATE_MODES = ['twin_flux', 'essence_surge', 'soul_conduit', 'omen_pulse'];
+  ns.HEXPLATE_MODE_META = {
+    twin_flux: { id: 'twin_flux', name: 'Twin Flux', shortLabel: '+4% Crit', charges: 0 },
+    essence_surge: { id: 'essence_surge', name: 'Essence Surge', shortLabel: '+3 Ess (5x)', charges: 5 },
+    soul_conduit: { id: 'soul_conduit', name: 'Soul Conduit', shortLabel: '+1 Soul (5x)', charges: 5 },
+    omen_pulse: { id: 'omen_pulse', name: 'Omen Pulse', shortLabel: '+3.0% Rare', charges: 0 },
+  };
+
+  ns.getShopMaxEquipped = function getShopMaxEquipped(userOrStatsOrCount) {
+    var count = 0;
+    if (typeof userOrStatsOrCount === 'number' && isFinite(userOrStatsOrCount)) {
+      count = Math.max(0, Math.floor(userOrStatsOrCount));
+    } else if (userOrStatsOrCount && typeof userOrStatsOrCount === 'object') {
+      if (userOrStatsOrCount.stats && typeof userOrStatsOrCount.stats === 'object') {
+        count = Math.max(0, Math.floor(Number(userOrStatsOrCount.stats.lifetimeSouls) || 0));
+      } else if (typeof userOrStatsOrCount.lifetimeSouls === 'number') {
+        count = Math.max(0, Math.floor(userOrStatsOrCount.lifetimeSouls));
+      }
+    }
+    return count >= ns.SHOP_SLOT4_UNLOCK_REAPS ? ns.SHOP_MAX_UNLOCKABLE_SLOTS : ns.SHOP_BASE_SLOTS;
+  };
 
   ns.SHOP_ITEMS = [
+    {
+      id: 'cull',
+      name: 'Cull',
+      cost: 10,
+      accent: '#eab308',
+      shortStat: 'Starter Item',
+      description: '+1 Mist Essence every 5th harvest. After 15 reaps, grants a 1x per account +10 Mist Essence bonus and disables the cashout.',
+      icon: './img/items/cull.webp',
+    },
     {
       id: 'essence_reaver',
       name: 'Essence Reaver',
       cost: 25,
       accent: '#38bdf8',
-      shortStat: '+1 Essence / 3 reaps',
-      description: 'Every 3rd valid harvest grants +1 bonus Mist Essence.',
+      shortStat: 'Early Item',
+      description: 'Every 3rd harvest grants +1 Mist Essence.',
       icon: './img/items/essence-reaver.webp',
-    },
-    {
-      id: 'the_collector',
-      name: 'The Collector',
-      cost: 55,
-      accent: '#f59e0b',
-      shortStat: '+3 Essence on last 2 quota',
-      description: 'Your last 2 harvests of the hourly quota grant +3 Mist Essence each.',
-      icon: './img/items/the-collector.webp',
-    },
-    {
-      id: 'ludens_echo',
-      name: "Luden's Echo",
-      cost: 40,
-      accent: '#a78bfa',
-      shortStat: '40% Wisp +2 Essence',
-      description: 'Finished Wisp trials have a 40% chance to drop +2 Mist Essence.',
-      icon: './img/items/ludens-echo.webp',
-    },
-    {
-      id: 'thornmail',
-      name: 'Thornmail',
-      cost: 55,
-      accent: '#ef4444',
-      shortStat: '+5 Essence / champion',
-      description: 'Any champion encounter grants +5 Mist Essence.',
-      icon: './img/items/thornmail.webp',
+      recommended: true,
     },
     {
       id: 'phantom_dancer',
       name: 'Phantom Dancer',
-      cost: 35,
+      cost: 25,
       accent: '#2de2b3',
-      shortStat: '-20% Wisp respawn',
-      description: 'Wisp trials respawn 20% faster.',
+      shortStat: 'Wisp Item',
+      description: 'Wisp Trials spawn 25% faster and reduce trial completion cooldown by 10s.',
       icon: './img/items/phantom-dancer.webp',
+      recommended: true,
+    },
+    {
+      id: 'ludens_echo',
+      name: "Luden's Echo",
+      cost: 30,
+      accent: '#a78bfa',
+      shortStat: 'Wisp Item',
+      description: 'Upgrades the 50% Wisp Trial Essence drop from +1 to +3 Mist Essence.',
+      icon: './img/items/ludens-echo.webp',
+    },
+    {
+      id: 'the_collector',
+      name: 'The Collector',
+      cost: 50,
+      accent: '#f59e0b',
+      shortStat: 'Essence Item',
+      description: '+1% Crit Chance. Your last 2 hourly harvests grant +3 Mist Essence each.',
+      icon: './img/items/the-collector.webp',
+      recommended: true,
+    },
+    {
+      id: 'thornmail',
+      name: 'Thornmail',
+      cost: 50,
+      accent: '#ef4444',
+      shortStat: 'Encounter Item',
+      description: 'Any champion encounter grants +8 Mist Essence.',
+      icon: './img/items/thornmail.webp',
+    },
+    {
+      id: 'ardent_censer',
+      name: 'Ardent Censer',
+      cost: 60,
+      accent: '#34d399',
+      shortStat: 'Wisp Item',
+      description: 'Spawns 2 Wisps per event (+15s interval), extends Wisp flight by +2s, and grants +1 Mist Essence per Wisp Trial.',
+      icon: './img/items/ardent-censer.webp',
+    },
+    {
+      id: 'deaths_dance',
+      name: "Death's Dance",
+      cost: 70,
+      accent: '#fb7185',
+      shortStat: 'Scaling Item',
+      description: 'Each harvest this clock hour grants +0.15% Rare Chance (resets hourly).',
+      icon: './img/items/deaths-dance.webp',
+    },
+    {
+      id: 'sunfire_cape',
+      name: 'Sunfire Aegis',
+      cost: 70,
+      accent: '#f97316',
+      shortStat: 'Passive Item',
+      description: 'Every 5m of active visible tab time grants +1 Mist Essence (10/hr cap).',
+      icon: './img/items/sunfire-aegis.webp',
+    },
+    {
+      id: 'frozen_heart',
+      name: 'Frozen Heart',
+      cost: 75,
+      accent: '#60a5fa',
+      shortStat: 'Wisp Item',
+      description: 'Wisp Trials need 4 catches, granting +3 Mist Essence and +1.5% Rare Chance on your next harvest.',
+      icon: './img/items/frozen-heart.webp',
+    },
+    {
+      id: 'shadowflame',
+      name: 'Shadowflame',
+      cost: 85,
+      accent: '#c084fc',
+      shortStat: 'Surge Item',
+      description: '+3% Crit Chance. During Black Mist Surge, Realm of Death ritual reaps grant +2 Mist Essence.',
+      icon: './img/items/shadowflame.webp',
+    },
+    {
+      id: 'seraphs_embrace',
+      name: "Seraph's Embrace",
+      cost: 90,
+      accent: '#60a5fa',
+      shortStat: 'Soul Item',
+      description: 'Every 6 harvests grants +1 Bonus Soul.',
+      icon: './img/items/seraphs-embrace.webp',
+    },
+    {
+      id: 'experimental_hexplate',
+      name: 'Experimental Hexplate',
+      cost: 90,
+      accent: '#22d3ee',
+      shortStat: 'Modular Item',
+      description: 'Locks 1 hourly mode: +4% Crit Chance, +3% Rare Chance, or +3 Mist Essence / +1 Bonus Soul for your first 5 reaps.',
+      icon: './img/items/experimental-hexplate.webp',
+    },
+    {
+      id: 'sundered_sky',
+      name: 'Sundered Sky',
+      cost: 100,
+      accent: '#fb923c',
+      shortStat: 'Opener Item',
+      description: '+1% Rare Chance. Your 1st harvest each hour guarantees Crit and doubles Rare Chance. Other Crits grant +1 Mist Essence.',
+      icon: './img/items/sundered-sky.webp',
+      recommended: true,
+    },
+    {
+      id: 'trinity_force',
+      name: 'Trinity Force',
+      cost: 110,
+      accent: '#facc15',
+      shortStat: 'Combo Item',
+      description: 'Use 3 different standard rituals in a row for +4 Mist Essence. Repeating resets the cycle.',
+      icon: './img/items/trinity-force.webp',
+    },
+    {
+      id: 'muramana',
+      name: 'Manamune',
+      transformedName: 'Muramana',
+      cost: 110,
+      accent: '#38bdf8',
+      transformedAccent: '#fbbf24',
+      shortStat: 'Scaling Item',
+      description: 'Transforms at 25 harvests: +1% Rare Chance, +1% Crit Chance, and +1 Mist Essence every 2nd harvest. Keeps stacks when sold.',
+      icon: './img/items/manamune.webp',
+      transformedIcon: './img/items/muramana.webp',
     },
     {
       id: 'infinity_edge',
       name: 'Infinity Edge',
       cost: 130,
       accent: '#fbbf24',
-      shortStat: '6% Double Harvest (+Twin = 7%)',
-      description: 'Every valid harvest has a 6% chance to double souls and Mist Essence (stacks additively with Twin Harvest for 7%).',
+      shortStat: 'Crit Item',
+      description: '+7% Crit Chance while equipped.',
       icon: './img/items/infinity-edge.webp',
     },
     {
@@ -1366,27 +1536,73 @@
       name: "Rabadon's Deathcap",
       cost: 130,
       accent: '#c084fc',
-      shortStat: '+2 Hourly Reap Limit',
-      description: 'Grants +2 permanent Hourly Reap Limit while equipped.',
+      shortStat: 'Quota Item',
+      description: '+2 Hourly Reap Limit while equipped. Your last hourly reap grants +1 Mist Essence.',
       icon: './img/items/rabadons-deathcap.webp',
     },
     {
-      id: 'deaths_dance',
-      name: "Death's Dance",
-      cost: 75,
-      accent: '#fb7185',
-      shortStat: '+0.1% rare / hourly reap',
-      description: 'Every reap in the current clock hour grants +0.1% rare encounter chance (resets on the hour).',
-      icon: './img/items/deaths-dance.webp',
+      id: 'hubris',
+      name: 'Hubris',
+      cost: 150,
+      accent: '#ef4444',
+      shortStat: 'Snowball Item',
+      description: 'Gains +1 stack per reap (max 10): +0.5% Crit Chance & +1% Kindred odds per stack. At 6+ stacks, grants +1 Mist Essence per reap. Champions pay +1 Mist Essence per 2 stacks. Kindred halves 10 stacks to 5, or resets lower stacks to 0.',
+      icon: './img/items/hubris.webp',
     },
     {
-      id: 'seraphs_embrace',
-      name: "Seraph's Embrace",
-      cost: 90,
-      accent: '#60a5fa',
-      shortStat: '+1 Soul / 7 reaps',
-      description: 'Every 7 valid harvests grants +1 bonus soul.',
-      icon: './img/items/seraphs-embrace.webp',
+      id: 'zhonyas_hourglass',
+      name: "Zhonya's Hourglass",
+      cost: 150,
+      isRelic: true,
+      accent: '#fbbf24',
+      shortStat: 'Relic Item',
+      description: 'Relic slot (no active slot used). Protects your daily streak for 3 missed days, then recharges.',
+      icon: './img/items/zhonyas-hourglass.webp',
+    },
+  ];
+
+  ns.SHOP_UPGRADES = [
+    {
+      id: 'sanctum_cosmetics',
+      name: 'Sanctum Cosmetics',
+      accent: '#f472b6',
+      tiers: [50, 100, 150],
+      tierLabels: ['Obsidian Mist', 'Shadow Sovereign', 'Crimson Ward'],
+      borderIds: ['obsidian_mist', 'shadow_sovereign', 'crimson_ward'],
+      shortStat: 'Card Borders',
+      description: 'Permanent borders for Receipt Cards & Story Posters.',
+    },
+    {
+      id: 'wisp_magnet',
+      name: 'Wisp Magnet',
+      accent: '#2de2b3',
+      tiers: [60, 120, 200],
+      shortStat: '+2s Wisps',
+      description: 'Drifting Wisps stay on screen longer (up to +6s).',
+    },
+    {
+      id: 'mist_mastery',
+      name: 'Mist Mastery',
+      accent: '#a78bfa',
+      tiers: [120, 250, 450],
+      shortStat: '+0.1% Rare',
+      description: 'Permanent rare encounter chance boost (+0.3% max).',
+    },
+    {
+      id: 'lantern_capacity',
+      name: 'Lantern Capacity',
+      accent: '#fbbf24',
+      tiers: [180, 360],
+      shortStat: '+1 Cap',
+      description: 'Permanently raises your hourly reap limit (+2 max).',
+    },
+    {
+      id: 'twin_echo',
+      name: 'Twin Echo',
+      accent: '#34d399',
+      tiers: [220, 480],
+      shortStat: '+0.5% Crit',
+      description: 'Permanent +0.5% Crit Chance per tier (+1.0% max).',
     },
   ];
 
@@ -1397,7 +1613,60 @@
     return null;
   };
 
-  ns.normalizeShopState = function normalizeShopState(raw) {
+  ns.getShopUpgradeMeta = function getShopUpgradeMeta(id) {
+    for (var i = 0; i < ns.SHOP_UPGRADES.length; i++) {
+      if (ns.SHOP_UPGRADES[i].id === id) return ns.SHOP_UPGRADES[i];
+    }
+    return null;
+  };
+
+  ns.normalizeUpgrades = function normalizeUpgrades(raw) {
+    var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    var clamp = function (val, max) { return Math.max(0, Math.min(max, Math.floor(Number(val) || 0))); };
+    var cosmeticsTier = clamp(src.sanctum_cosmetics, 3);
+    var borderIds = ['obsidian_mist', 'shadow_sovereign', 'crimson_ward'];
+    var unlocked = { none: true };
+    for (var i = 0; i < cosmeticsTier; i++) unlocked[borderIds[i]] = true;
+    var rawBorder = String(src.activeCosmeticBorder || 'none').trim();
+    return {
+      lantern_capacity: clamp(src.lantern_capacity, 2),
+      wisp_magnet: clamp(src.wisp_magnet, 3),
+      mist_mastery: clamp(src.mist_mastery, 3),
+      twin_echo: clamp(src.twin_echo, 2),
+      sanctum_cosmetics: cosmeticsTier,
+      activeCosmeticBorder: unlocked[rawBorder] ? rawBorder : 'none',
+    };
+  };
+
+  ns.resolveHexplateState = function resolveHexplateState(itemState, nowMs, randFn) {
+    var st = itemState && typeof itemState === 'object' ? Object.assign({}, itemState) : {};
+    var hourBucket = Math.floor((typeof nowMs === 'number' ? nowMs : Date.now()) / HOUR_MS);
+    var validMode = ns.HEXPLATE_MODES.indexOf(st.hexplateMode) >= 0;
+    if (st.hexplateHour === hourBucket && validMode) {
+      return {
+        changed: false,
+        hourBucket: hourBucket,
+        mode: st.hexplateMode,
+        chargesUsed: Math.max(0, Math.min(5, Math.floor(Number(st.hexplateChargesUsed) || 0))),
+        itemState: st,
+      };
+    }
+    var r = typeof randFn === 'function' ? randFn : Math.random;
+    var idx = Math.floor(r() * ns.HEXPLATE_MODES.length);
+    var mode = ns.HEXPLATE_MODES[Math.max(0, Math.min(ns.HEXPLATE_MODES.length - 1, idx))];
+    st.hexplateHour = hourBucket;
+    st.hexplateMode = mode;
+    st.hexplateChargesUsed = 0;
+    return {
+      changed: true,
+      hourBucket: hourBucket,
+      mode: mode,
+      chargesUsed: 0,
+      itemState: st,
+    };
+  };
+
+  ns.normalizeShopState = function normalizeShopState(raw, fallbackUpgrades) {
     var src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     var essence = Math.max(0, Math.floor(Number(src.essence) || 0));
 
@@ -1417,9 +1686,10 @@
     var equippedItems = [];
     if (Array.isArray(src.equippedItems)) {
       for (var j = 0; j < src.equippedItems.length; j++) {
-        if (equippedItems.length >= ns.SHOP_MAX_EQUIPPED) break;
+        if (equippedItems.length >= ns.SHOP_MAX_UNLOCKABLE_SLOTS) break;
         var eid = String(src.equippedItems[j] || '').trim();
-        if (ownedSet[eid] && !equippedSeen[eid]) {
+        var meta = ns.getShopItemMeta(eid);
+        if (meta && !meta.isRelic && ownedSet[eid] && !equippedSeen[eid]) {
           equippedSeen[eid] = true;
           equippedItems.push(eid);
         }
@@ -1429,6 +1699,16 @@
     var st = src.itemState && typeof src.itemState === 'object' && !Array.isArray(src.itemState)
       ? src.itemState
       : {};
+    var validStd = ['lantern', 'shatter', 'iron_curse', 'perma_mute'];
+    var rawTrinity = Array.isArray(st.trinityHistory) ? st.trinityHistory : [];
+    var trinityHistory = [];
+    for (var t = 0; t < rawTrinity.length; t++) {
+      var rid = String(rawTrinity[t] || '').trim();
+      if (validStd.indexOf(rid) >= 0 && trinityHistory.indexOf(rid) === -1 && trinityHistory.length < 3) {
+        trinityHistory.push(rid);
+      }
+    }
+    var rawAltMode = String(st.hexplateMode || '').trim();
     return {
       essence: essence,
       ownedItems: ownedItems,
@@ -1441,18 +1721,164 @@
         lastFiddleThornmailDay: typeof st.lastFiddleThornmailDay === 'string'
           ? st.lastFiddleThornmailDay.slice(0, 16)
           : '',
+        cullCount: Math.max(0, Math.floor(Number(st.cullCount) || 0)),
+        cullClaimed: Boolean(st.cullClaimed),
+        frozenHeartRareBuff: Boolean(st.frozenHeartRareBuff),
+        goldenFrenzyCharges: Math.max(0, Math.min(3, Math.floor(Number(st.goldenFrenzyCharges) || 0))),
+        goldenEssenceX3: Boolean(st.goldenEssenceX3),
+        goldenGuaranteedChamp: Boolean(st.goldenGuaranteedChamp),
+        lastGoldenSoulAt: Math.max(0, Math.floor(Number(st.lastGoldenSoulAt) || 0)),
+        sunfireHourBucket: Math.max(0, Math.floor(Number(st.sunfireHourBucket) || 0)),
+        sunfireClaimsThisHour: Math.max(0, Math.min(ns.SUNFIRE_MAX_CLAIMS_PER_HOUR, Math.floor(Number(st.sunfireClaimsThisHour) || 0))),
+        sunfireLastClaimAt: Math.max(0, Math.floor(Number(st.sunfireLastClaimAt) || 0)),
+        sunfireAccumMs: Math.max(0, Math.min(300000, Math.floor(Number(st.sunfireAccumMs) || 0))),
+        trinityHistory: trinityHistory,
+        hexplateHour: Math.max(0, Math.floor(Number(st.hexplateHour) || 0)),
+        hexplateMode: ns.HEXPLATE_MODES.indexOf(rawAltMode) >= 0 ? rawAltMode : '',
+        hexplateChargesUsed: Math.max(0, Math.min(5, Math.floor(Number(st.hexplateChargesUsed) || 0))),
+        sunderedSkyLastHour: Math.max(0, Math.floor(Number(st.sunderedSkyLastHour) || 0)),
+        zhonyaCharges: st.zhonyaCharges === undefined || st.zhonyaCharges === null
+          ? 0
+          : Math.max(0, Math.min(ns.ZHONYA_MAX_CHARGES, Math.floor(Number(st.zhonyaCharges) || 0))),
+        zhonyaRechargeAt: Math.max(0, Math.floor(Number(st.zhonyaRechargeAt) || 0)),
+        zhonyaConsecutiveDays: Math.max(0, Math.min(3, Math.floor(Number(st.zhonyaConsecutiveDays) || 0))),
+        muramanaStacks: Math.max(0, Math.min(ns.MURAMANA_TRANSFORM_STACKS, Math.floor(Number(st.muramanaStacks) || 0))),
+        muramanaParity: Boolean(st.muramanaParity),
+        hubrisStacks: Math.max(0, Math.min(ns.HUBRIS_MAX_STACKS, Math.floor(Number(st.hubrisStacks) || 0))),
       },
+      upgrades: ns.normalizeUpgrades(src.upgrades || fallbackUpgrades),
       unlockedSenna: Boolean(src.unlockedSenna),
     };
   };
 
   ns.hasEquippedItem = function hasEquippedItem(shop, itemId) {
-    if (!shop || !Array.isArray(shop.equippedItems)) return false;
-    return shop.equippedItems.indexOf(itemId) >= 0;
+    if (!shop || typeof shop !== 'object') return false;
+    var meta = ns.getShopItemMeta(itemId);
+    if (meta && meta.isRelic) {
+      return Array.isArray(shop.ownedItems) && shop.ownedItems.indexOf(itemId) >= 0;
+    }
+    return Array.isArray(shop.equippedItems) && shop.equippedItems.indexOf(itemId) >= 0;
+  };
+
+  ns.isMuramanaTransformed = function isMuramanaTransformed(shop) {
+    return Boolean(
+      shop &&
+      shop.itemState &&
+      Math.floor(Number(shop.itemState.muramanaStacks) || 0) >= (ns.MURAMANA_TRANSFORM_STACKS || 25)
+    );
+  };
+
+  ns.getUpgradeTier = function getUpgradeTier(shopOrUpgrades, upgradeId) {
+    if (!shopOrUpgrades || typeof shopOrUpgrades !== 'object') return 0;
+    var upg = shopOrUpgrades.upgrades && typeof shopOrUpgrades.upgrades === 'object'
+      ? shopOrUpgrades.upgrades
+      : shopOrUpgrades;
+    return Math.max(0, Math.floor(Number(upg[upgradeId]) || 0));
   };
 
   ns.getShopHourlyBonus = function getShopHourlyBonus(shop) {
-    return ns.hasEquippedItem(shop, 'rabadons_deathcap') ? 2 : 0;
+    return (ns.hasEquippedItem(shop, 'rabadons_deathcap') ? 2 : 0) + ns.getUpgradeTier(shop, 'lantern_capacity');
+  };
+
+  ns.getUpgradeRareBonus = function getUpgradeRareBonus(shop) {
+    return Number((ns.getUpgradeTier(shop, 'mist_mastery') * 0.001).toFixed(6));
+  };
+
+  ns.getUpgradeTwinChance = function getUpgradeTwinChance(shop) {
+    return Number((ns.getUpgradeTier(shop, 'twin_echo') * 0.005).toFixed(6));
+  };
+
+  ns.getActiveCosmeticBorder = function getActiveCosmeticBorder(shop) {
+    var upg = ns.normalizeUpgrades(shop && shop.upgrades ? shop.upgrades : null);
+    return upg.activeCosmeticBorder || 'none';
+  };
+
+  ns.SHOP_CATEGORIES = [
+    { id: 'all', label: 'All' },
+    { id: 'essence', label: 'Essence' },
+    { id: 'wisps', label: 'Wisps' },
+    { id: 'rare', label: 'Rare %' },
+    { id: 'crit', label: 'Crit' },
+    { id: 'utility', label: 'Utility' },
+  ];
+
+  ns.SHOP_SYNERGIES = {
+    wisps: { tier2: 'Wisp Stalker', tier3: 'Wisp Sovereign', accent: '#2de2b3', tier3Accent: '#5efce8' },
+    crit: { tier2: 'Twin Reaper', tier3: 'Crit Sovereign', accent: '#fb923c', tier3Accent: '#fbbf24' },
+    rare: { tier2: 'Omen Seeker', tier3: 'Harbinger of Mist', accent: '#a78bfa', tier3Accent: '#c084fc' },
+    essence: { tier2: 'Essence Harvester', tier3: 'Essence Tycoon', accent: '#f59e0b', tier3Accent: '#fbbf24' },
+    utility: { tier2: 'Sanctum Warden', tier3: 'Archmage of the Mist', accent: '#38bdf8', tier3Accent: '#818cf8' },
+  };
+
+  var SHOP_ITEM_CATEGORIES = {
+    cull: ['essence'],
+    essence_reaver: ['essence'],
+    phantom_dancer: ['wisps'],
+    ludens_echo: ['wisps', 'essence'],
+    the_collector: ['essence', 'crit'],
+    thornmail: ['essence'],
+    ardent_censer: ['wisps', 'essence'],
+    deaths_dance: ['rare'],
+    frozen_heart: ['wisps', 'rare'],
+    shadowflame: ['crit', 'essence'],
+    seraphs_embrace: ['utility'],
+    sunfire_cape: ['essence'],
+    trinity_force: ['essence'],
+    experimental_hexplate: ['essence', 'rare', 'crit'],
+    muramana: ['essence', 'rare', 'crit'],
+    sundered_sky: ['rare', 'crit'],
+    infinity_edge: ['crit'],
+    rabadons_deathcap: ['utility', 'essence'],
+    hubris: ['crit', 'essence'],
+    zhonyas_hourglass: ['utility'],
+  };
+
+  ns.getShopItemCategories = function getShopItemCategories(itemId) {
+    return SHOP_ITEM_CATEGORIES[itemId] || [];
+  };
+
+  ns.getActiveBuildSynergies = function getActiveBuildSynergies(shop) {
+    if (!shop || typeof shop !== 'object') return [];
+    var eq = Array.isArray(shop.equippedItems) ? shop.equippedItems.slice() : [];
+    if (ns.hasEquippedItem && ns.hasEquippedItem(shop, 'zhonyas_hourglass') && eq.indexOf('zhonyas_hourglass') === -1) {
+      eq.push('zhonyas_hourglass');
+    }
+    var counts = {};
+    var itemsByCat = {};
+    for (var i = 0; i < eq.length; i++) {
+      var id = eq[i];
+      var cats = SHOP_ITEM_CATEGORIES[id];
+      if (!cats) continue;
+      for (var c = 0; c < cats.length; c++) {
+        var cat = cats[c];
+        counts[cat] = (counts[cat] || 0) + 1;
+        if (!itemsByCat[cat]) itemsByCat[cat] = [];
+        itemsByCat[cat].push(id);
+      }
+    }
+    var priority = ['wisps', 'crit', 'rare', 'essence', 'utility'];
+    var active = [];
+    for (var p = 0; p < priority.length; p++) {
+      var key = priority[p];
+      var count = counts[key] || 0;
+      if (count < 2) continue;
+      var def = ns.SHOP_SYNERGIES[key];
+      if (!def) continue;
+      var isTier3 = count >= 3;
+      active.push({
+        category: key,
+        name: isTier3 ? def.tier3 : def.tier2,
+        count: count,
+        tier: isTier3 ? 3 : 2,
+        accent: isTier3 ? def.tier3Accent : def.accent,
+        items: itemsByCat[key],
+      });
+    }
+    active.sort(function (a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      return priority.indexOf(a.category) - priority.indexOf(b.category);
+    });
+    return active.slice(0, 2);
   };
 
   ns.getDeathsDanceRareBonus = function getDeathsDanceRareBonus(shop, nowMs) {
@@ -1462,6 +1888,110 @@
     if (st.deathsDanceHourBucket !== bucket) return 0;
     var stacks = Math.max(0, Math.floor(Number(st.deathsDanceStacks) || 0));
     return Number((stacks * ns.DEATHS_DANCE_PER_REAP).toFixed(6));
+  };
+
+  ns.getHarvestDayKey = function getHarvestDayKey(nowMs, resetHourUtc) {
+    var reset = typeof resetHourUtc === 'number' ? resetHourUtc : 0;
+    var shifted = new Date((typeof nowMs === 'number' ? nowMs : Date.now()) - reset * HOUR_MS);
+    var y = shifted.getUTCFullYear();
+    var m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+    var d = String(shifted.getUTCDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  };
+
+  ns.computeNextDailyStreak = function computeNextDailyStreak(prevStats, nowMs, shop) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var prev = prevStats && typeof prevStats === 'object' ? prevStats : {};
+    var prevDailyStreak = Math.max(0, Math.floor(Number(prev.dailyStreak) || 0));
+    var prevBestStreak = Math.max(0, Math.floor(Number(prev.bestDailyStreak) || 0));
+    var prevLastDay = typeof prev.lastStreakDayKey === 'string' ? prev.lastStreakDayKey.slice(0, 16) : '';
+    var todayKey = ns.getHarvestDayKey(ts, 0);
+    var yesterdayKey = ns.getHarvestDayKey(ts - DAY_MS, 0);
+
+    var hasZhonya = Boolean(shop && ns.hasEquippedItem(shop, 'zhonyas_hourglass'));
+    var nextItemState = shop && shop.itemState ? Object.assign({}, shop.itemState) : null;
+    var zhonyaRecharged = false;
+
+    if (hasZhonya && nextItemState && nextItemState.zhonyaRechargeAt > 0 && ts >= nextItemState.zhonyaRechargeAt) {
+      nextItemState.zhonyaCharges = ns.ZHONYA_MAX_CHARGES || 3;
+      nextItemState.zhonyaRechargeAt = 0;
+      nextItemState.zhonyaConsecutiveDays = 0;
+      zhonyaRecharged = true;
+    }
+
+    var dayDiff = -1;
+    if (prevLastDay && /^\d{4}-\d{2}-\d{2}$/.test(prevLastDay)) {
+      var todayUtcMs = Date.parse(todayKey + 'T00:00:00Z');
+      var prevUtcMs = Date.parse(prevLastDay + 'T00:00:00Z');
+      if (Number.isFinite(todayUtcMs) && Number.isFinite(prevUtcMs)) {
+        dayDiff = Math.round((todayUtcMs - prevUtcMs) / DAY_MS);
+      }
+    }
+
+    var count;
+    var incremented;
+    var zhonyaProtected = false;
+    var missedDaysProtected = 0;
+
+    if ((prevLastDay === todayKey || dayDiff === 0) && prevDailyStreak > 0) {
+      count = prevDailyStreak;
+      incremented = false;
+    } else if ((prevLastDay === yesterdayKey || dayDiff === 1) && prevDailyStreak > 0) {
+      count = prevDailyStreak + 1;
+      incremented = true;
+      if (hasZhonya && nextItemState && (nextItemState.zhonyaRechargeAt > 0 || nextItemState.zhonyaCharges < 3)) {
+        nextItemState.zhonyaConsecutiveDays = Math.min(3, (Number(nextItemState.zhonyaConsecutiveDays) || 0) + 1);
+        if (nextItemState.zhonyaConsecutiveDays >= 3) {
+          nextItemState.zhonyaCharges = ns.ZHONYA_MAX_CHARGES || 3;
+          nextItemState.zhonyaRechargeAt = 0;
+          nextItemState.zhonyaConsecutiveDays = 0;
+          zhonyaRecharged = true;
+        }
+      }
+    } else if (dayDiff > 1 && prevDailyStreak > 0) {
+      var missedDays = dayDiff - 1;
+      if (
+        hasZhonya &&
+        nextItemState &&
+        nextItemState.zhonyaRechargeAt === 0 &&
+        missedDays <= 3 &&
+        nextItemState.zhonyaCharges >= missedDays
+      ) {
+        count = prevDailyStreak + 1;
+        incremented = true;
+        zhonyaProtected = true;
+        missedDaysProtected = missedDays;
+        nextItemState.zhonyaCharges = Math.max(0, nextItemState.zhonyaCharges - missedDays);
+        if (nextItemState.zhonyaCharges <= 0) {
+          nextItemState.zhonyaCharges = 0;
+          nextItemState.zhonyaRechargeAt = ts + 3 * DAY_MS;
+          nextItemState.zhonyaConsecutiveDays = 0;
+        }
+      } else {
+        count = 1;
+        incremented = true;
+        if (hasZhonya && nextItemState && nextItemState.zhonyaRechargeAt > 0) {
+          nextItemState.zhonyaConsecutiveDays = 1;
+        }
+      }
+    } else {
+      count = 1;
+      incremented = true;
+      if (hasZhonya && nextItemState && nextItemState.zhonyaRechargeAt > 0) {
+        nextItemState.zhonyaConsecutiveDays = 1;
+      }
+    }
+    var bestCount = Math.max(prevBestStreak, count);
+    return {
+      count: count,
+      bestCount: bestCount,
+      lastDayKey: todayKey,
+      incremented: incremented,
+      zhonyaProtected: zhonyaProtected,
+      zhonyaRecharged: zhonyaRecharged,
+      missedDaysProtected: missedDaysProtected,
+      nextItemState: nextItemState,
+    };
   };
 
   ns.computeAchievementBonuses = function computeAchievementBonuses(achievements, stats, opts) {
@@ -1519,6 +2049,445 @@
         senna: unlockedSenna || Boolean(st.sennaWitnessed),
       },
     };
+  };
+
+  ns.computeCombinedPlayerStats = function computeCombinedPlayerStats(achievements, stats, shop, nowMs) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var hourBucket = Math.floor(ts / HOUR_MS);
+    var map = achievements && typeof achievements === 'object' ? achievements : {};
+    var st = stats && typeof stats === 'object' ? stats : {};
+    var normalizedShop = ns.normalizeShopState ? ns.normalizeShopState(shop) : { ownedItems: [], equippedItems: [], itemState: {}, upgrades: {}, unlockedSenna: false };
+    var itemState = normalizedShop.itemState || {};
+    var unlockedSenna = Boolean(normalizedShop.unlockedSenna);
+    var achBonuses = ns.computeAchievementBonuses(map, st, { unlockedSenna: unlockedSenna });
+    var isSurge = ns.isBlackMistSurgeActive ? ns.isBlackMistSurgeActive(ts) : false;
+    var pool = ns.ENCOUNTER_POOL || { baseChance: 0.02, surgeChance: 0.05 };
+
+    // 1. Hourly Reap Limit
+    var baseHourly = (ns.SOUL_SHIELD && Number(ns.SOUL_SHIELD.hourlyReapLimit)) || 14;
+    var hourlySources = [{ label: 'Base Sanctum Limit', value: baseHourly + '/hr', source: 'base' }];
+    var hourlyBonus = 0;
+    if (map.relentless_harvester) { hourlyBonus += 1; hourlySources.push({ label: 'Relentless Harvester', value: '+1/hr', source: 'achievement' }); }
+    if (map.lambs_denial) { hourlyBonus += 1; hourlySources.push({ label: "Lamb's Denial", value: '+1/hr', source: 'achievement' }); }
+    if (map.streak_30_days) { hourlyBonus += 1; hourlySources.push({ label: 'Eternal Flame (30d)', value: '+1/hr', source: 'achievement' }); }
+    var lanternTier = ns.getUpgradeTier ? ns.getUpgradeTier(normalizedShop, 'lantern_capacity') : 0;
+    if (lanternTier > 0) {
+      hourlyBonus += lanternTier;
+      hourlySources.push({ label: 'Lantern Capacity (T' + lanternTier + '/2)', value: '+' + lanternTier + '/hr', source: 'upgrade' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'rabadons_deathcap')) {
+      hourlyBonus += 2;
+      hourlySources.push({ label: "Rabadon's Deathcap", value: '+2/hr', source: 'item' });
+    }
+
+    // 2. Rare Encounter Chance
+    var baseRare = isSurge ? (pool.surgeChance || 0.05) : (pool.baseChance || 0.02);
+    var rareSources = [{ label: isSurge ? 'Black Mist Surge Base' : 'Base Rare Chance', value: (baseRare * 100).toFixed(1) + '%', source: 'base' }];
+    var rareBonus = 0;
+    var hasHarbinger = Boolean(map.harbinger_0333 || (ns.isHarbingerLocalUnlocked && ns.isHarbingerLocalUnlocked()));
+    if (map.encore_deathsinger) { rareBonus += 0.001; rareSources.push({ label: 'Encore of the Deathsinger', value: '+0.1%', source: 'achievement' }); }
+    if (map.dark_sovereigns_chosen) { rareBonus += 0.001; rareSources.push({ label: "Dark Sovereign's Chosen", value: '+0.1%', source: 'achievement' }); }
+    if (hasHarbinger) { rareBonus += 0.001; rareSources.push({ label: 'Harbinger of 03:33', value: '+0.1%', source: 'achievement' }); }
+    var mistMasteryTier = ns.getUpgradeTier ? ns.getUpgradeTier(normalizedShop, 'mist_mastery') : 0;
+    if (mistMasteryTier > 0) {
+      var mmBonus = Number((mistMasteryTier * 0.001).toFixed(6));
+      rareBonus += mmBonus;
+      rareSources.push({ label: 'Mist Mastery (T' + mistMasteryTier + '/3)', value: '+' + (mmBonus * 100).toFixed(1) + '%', source: 'upgrade' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'deaths_dance')) {
+      var ddBonus = ns.getDeathsDanceRareBonus ? ns.getDeathsDanceRareBonus(normalizedShop, ts) : 0;
+      rareBonus += ddBonus;
+      rareSources.push({ label: "Death's Dance", value: '+' + (ddBonus * 100).toFixed(2) + '%', source: 'item' });
+    }
+    if (itemState.frozenHeartRareBuff) {
+      rareBonus += 0.015;
+      rareSources.push({ label: 'Frozen Heart (Next Reap)', value: '+1.5%', source: 'item' });
+    }
+    var altMode = (ns.hasEquippedItem(normalizedShop, 'experimental_hexplate') && itemState.hexplateHour === hourBucket)
+      ? itemState.hexplateMode
+      : '';
+    if (altMode === 'omen_pulse') {
+      rareBonus += 0.03;
+      rareSources.push({ label: 'Experimental Hexplate (Omen Pulse)', value: '+3.0%', source: 'item' });
+    }
+    var hasSunderedSky = ns.hasEquippedItem(normalizedShop, 'sundered_sky');
+    var sunderedOpenerReady = Boolean(hasSunderedSky && itemState.sunderedSkyLastHour !== hourBucket);
+    if (hasSunderedSky) {
+      rareBonus += 0.01;
+      rareSources.push({ label: 'Sundered Sky', value: '+1.0%', source: 'item' });
+    }
+    var hasMuramana = ns.hasEquippedItem(normalizedShop, 'muramana');
+    var muramanaTransformed = Boolean(hasMuramana && ns.isMuramanaTransformed && ns.isMuramanaTransformed(normalizedShop));
+    if (muramanaTransformed) {
+      rareBonus += 0.01;
+      rareSources.push({ label: 'Muramana', value: '+1.0%', source: 'item' });
+    }
+    rareBonus = Number(rareBonus.toFixed(6));
+    var rareTotal = Math.min(0.5, Number((baseRare + rareBonus).toFixed(6)));
+    var rareNextReapTotal = sunderedOpenerReady ? Math.min(0.5, Number((rareTotal * 2).toFixed(6))) : rareTotal;
+
+    // 3. Crit (Twin Harvest) Chance (strictly capped at 2x multiplier)
+    var critSources = [];
+    var critBonus = 0;
+    if (map.twin_harvest) {
+      critBonus += 0.01;
+      critSources.push({ label: 'Twin Harvest of the Mist', value: '+1.0%', source: 'achievement' });
+    }
+    var twinEchoTier = ns.getUpgradeTier ? ns.getUpgradeTier(normalizedShop, 'twin_echo') : 0;
+    if (twinEchoTier > 0) {
+      var teBonus = Number((twinEchoTier * 0.005).toFixed(6));
+      critBonus += teBonus;
+      critSources.push({ label: 'Twin Echo (T' + twinEchoTier + '/2)', value: '+' + (teBonus * 100).toFixed(1) + '%', source: 'upgrade' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'the_collector')) {
+      critBonus += 0.01;
+      critSources.push({ label: 'The Collector', value: '+1.0%', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'infinity_edge')) {
+      critBonus += 0.07;
+      critSources.push({ label: 'Infinity Edge', value: '+7.0%', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'shadowflame')) {
+      critBonus += 0.03;
+      critSources.push({ label: 'Shadowflame', value: '+3.0%', source: 'item' });
+    }
+    if (altMode === 'twin_flux') {
+      critBonus += 0.04;
+      critSources.push({ label: 'Experimental Hexplate (Twin Flux)', value: '+4.0%', source: 'item' });
+    }
+    if (muramanaTransformed) {
+      critBonus += 0.01;
+      critSources.push({ label: 'Muramana', value: '+1.0%', source: 'item' });
+    }
+    var hasHubris = ns.hasEquippedItem(normalizedShop, 'hubris');
+    var hubrisStacks = Math.min(ns.HUBRIS_MAX_STACKS || 10, Math.max(0, Math.floor(Number(itemState.hubrisStacks) || 0)));
+    if (hasHubris && hubrisStacks > 0) {
+      var hubrisCrit = Number((hubrisStacks * (ns.HUBRIS_CRIT_PER_STACK || 0.005)).toFixed(6));
+      critBonus += hubrisCrit;
+      critSources.push({ label: 'Hubris (' + hubrisStacks + '/10)', value: '+' + (hubrisCrit * 100).toFixed(1) + '%', source: 'item' });
+    }
+    critBonus = Number(critBonus.toFixed(6));
+
+    // 4. Soul Shield Duration
+    var shieldBaseMin = 60;
+    var shieldReductionMin = Math.round((achBonuses.shieldReductionMs || 0) / 60000);
+    var shieldSources = [{ label: 'Base Soul Shield', value: shieldBaseMin + 'm', source: 'base' }];
+    if (map.twice_bound) {
+      shieldSources.push({ label: 'Twice Bound', value: '-5m', source: 'achievement' });
+    }
+
+    // 5. Wisp Trials
+    var hasPD = ns.hasEquippedItem(normalizedShop, 'phantom_dancer');
+    var hasArdent = ns.hasEquippedItem(normalizedShop, 'ardent_censer');
+    var hasLuden = ns.hasEquippedItem(normalizedShop, 'ludens_echo');
+    var hasFH = ns.hasEquippedItem(normalizedShop, 'frozen_heart');
+    var wispMagnetTier = ns.getUpgradeTier ? ns.getUpgradeTier(normalizedShop, 'wisp_magnet') : 0;
+    var respawnReductionPct = hasPD ? 25 : 0;
+    var minSec = Math.round((37 + (hasArdent ? 15 : 0)) * (hasPD ? 0.75 : 1));
+    var maxSec = Math.round((72 + (hasArdent ? 15 : 0)) * (hasPD ? 0.75 : 1));
+    var respawnRangeLabel = minSec + '\u2013' + maxSec + 's';
+    var lifetimeBonusSec = wispMagnetTier * 2 + (hasArdent ? 2 : 0);
+    var lifetimeRangeLabel = (8.6 + lifetimeBonusSec).toFixed(1) + '\u2013' + (10.4 + lifetimeBonusSec).toFixed(1) + 's';
+    var requiredCatches = hasFH ? 4 : 3;
+    var wispsPerSpawn = hasArdent ? 2 : 1;
+    var ardentBonusEssence = hasArdent ? (ns.ARDENT_CENSER_WISP_ESSENCE || 1) : 0;
+    var ludenBonusChance = hasLuden ? 50 : 0;
+    var wispSources = [];
+    if (hasArdent) wispSources.push({ label: 'Ardent Censer', value: '2 Wisps \u00B7 +2s \u00B7 +1 Ess (+15s interval)', source: 'item' });
+    if (hasPD) wispSources.push({ label: 'Phantom Dancer', value: '-25% respawn \u00B7 -10s trial CD', source: 'item' });
+    if (wispMagnetTier > 0) wispSources.push({ label: 'Wisp Magnet (T' + wispMagnetTier + '/3)', value: '+' + (wispMagnetTier * 2) + 's lifetime', source: 'upgrade' });
+    if (hasLuden) wispSources.push({ label: "Luden's Echo", value: '50% +2 Ess', source: 'item' });
+    if (hasFH) wispSources.push({ label: 'Frozen Heart', value: '4 catches \u2192 +3 Ess & +1.5% Rare', source: 'item' });
+
+    // 6. Active Item & Account Passives
+    var activePassives = [];
+    if (ns.hasEquippedItem(normalizedShop, 'cull')) {
+      activePassives.push({
+        label: 'Cull',
+        detail: itemState.cullClaimed ? ((Number(itemState.cullCount) || 0) % 5) + '/5 \u2192 +1 Ess / 5 (Cashout claimed)' : Math.min(15, Number(itemState.cullCount) || 0) + '/15 \u2192 +1 Ess / 5, +10 at 15',
+        source: 'item',
+      });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'essence_reaver')) {
+      activePassives.push({
+        label: 'Essence Reaver',
+        detail: (Number(itemState.essenceReaverCount) || 0) + '/3 \u2192 +1 Ess',
+        source: 'item',
+      });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'the_collector')) {
+      activePassives.push({ label: 'The Collector', detail: 'Last 2 hourly reaps: +3 Ess \u00B7 +1% Crit', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'rabadons_deathcap')) {
+      activePassives.push({ label: "Rabadon's Deathcap", detail: 'Last hourly reap: +1 Ess', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'thornmail')) {
+      activePassives.push({ label: 'Thornmail', detail: '+8 Ess on champion encounters', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'shadowflame')) {
+      activePassives.push({ label: 'Shadowflame (Surge)', detail: '+2 Ess on Realm of Death (18:00\u201300:00 UTC)', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'seraphs_embrace')) {
+      activePassives.push({
+        label: "Seraph's Embrace",
+        detail: (Number(itemState.seraphsCount) || 0) + '/' + (ns.SERAPHS_TRIGGER_REAPS || 6) + ' \u2192 +1 Soul',
+        source: 'item',
+      });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'sunfire_cape')) {
+      var sfClaims = itemState.sunfireHourBucket === hourBucket ? (Number(itemState.sunfireClaimsThisHour) || 0) : 0;
+      activePassives.push({ label: 'Sunfire Aegis', detail: '+1 Ess / 5m visible \u00B7 ' + sfClaims + '/10 this hr', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'trinity_force')) {
+      var tLen = Array.isArray(itemState.trinityHistory) ? itemState.trinityHistory.length : 0;
+      activePassives.push({ label: 'Trinity Force', detail: tLen + '/3 distinct rituals \u2192 +4 Ess', source: 'item' });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'experimental_hexplate')) {
+      var altMeta = altMode && ns.HEXPLATE_MODE_META ? ns.HEXPLATE_MODE_META[altMode] : null;
+      var altDetail = altMeta
+        ? (altMeta.charges > 0
+          ? altMeta.name + ' (' + Math.max(0, altMeta.charges - (Number(itemState.hexplateChargesUsed) || 0)) + '/' + altMeta.charges + ' left)'
+          : altMeta.name + ' (' + altMeta.shortLabel + ')')
+        : 'Rolls 1 of 4 modes each clock hour';
+      activePassives.push({ label: 'Experimental Hexplate', detail: altDetail, source: 'item' });
+    }
+    if (hasMuramana) {
+      var mStacks = Math.min(25, Math.max(0, Number(itemState.muramanaStacks) || 0));
+      activePassives.push({
+        label: muramanaTransformed ? 'Muramana' : 'Manamune',
+        detail: muramanaTransformed
+          ? (itemState.muramanaParity ? '1/2' : '0/2') + ' \u2192 +1 Ess every 2nd reap'
+          : mStacks + '/25 stacks to transform',
+        source: 'item',
+      });
+    }
+    if (hasHubris) {
+      activePassives.push({
+        label: 'Hubris',
+        detail: hubrisStacks + '/10 (+' + (hubrisStacks * 0.5).toFixed(1) + '% Crit \u00B7 +' + hubrisStacks + '% Kindred' + (hubrisStacks >= 6 ? ' \u00B7 +1 Ess/reap' : '') + ' \u00B7 +' + Math.floor(hubrisStacks / 2) + ' Ess on Champ)',
+        source: 'item',
+      });
+    }
+    if (hasSunderedSky) {
+      activePassives.push({
+        label: 'Sundered Sky (Opener)',
+        detail: sunderedOpenerReady ? 'Ready: 1st hourly reap Crit & 2\u00D7 Rare' : 'Spent for this clock hour',
+        source: 'item',
+      });
+    }
+    if (ns.hasEquippedItem(normalizedShop, 'zhonyas_hourglass')) {
+      var zText = (itemState.zhonyaRechargeAt > 0 && ts < itemState.zhonyaRechargeAt)
+        ? 'Recharging (' + (itemState.zhonyaConsecutiveDays || 0) + '/3d)'
+        : (itemState.zhonyaCharges || 0) + '/3d streak freeze';
+      activePassives.push({ label: "Zhonya's Hourglass", detail: zText, source: 'relic' });
+    }
+    if (unlockedSenna) {
+      activePassives.push({ label: 'Senna, The Redeemer', detail: '+1 Ess in 2nd half of quota & Stage 2 +1 Soul', source: 'secret' });
+    }
+    if (achBonuses.ironCladReceipt) {
+      activePassives.push({ label: 'Iron Revenant', detail: 'Iron-Clad Receipt border', source: 'achievement' });
+    }
+    var cosTier = ns.getUpgradeTier ? ns.getUpgradeTier(normalizedShop, 'sanctum_cosmetics') : 0;
+    if (cosTier > 0) {
+      activePassives.push({ label: 'Sanctum Cosmetics', detail: 'Tier ' + cosTier + '/3 Card Borders', source: 'upgrade' });
+    }
+
+    var activeBuffCount =
+      (hourlySources.length - 1) +
+      (rareSources.length - 1) +
+      critSources.length +
+      (shieldSources.length - 1) +
+      wispSources.length +
+      activePassives.length;
+
+    return {
+      hourlyLimit: { base: baseHourly, bonus: hourlyBonus, total: baseHourly + hourlyBonus, sources: hourlySources },
+      rareChance: { base: baseRare, bonus: rareBonus, total: rareTotal, nextReapTotal: rareNextReapTotal, sunderedOpenerReady: sunderedOpenerReady, isSurge: isSurge, sources: rareSources },
+      critChance: { base: 0, bonus: critBonus, total: critBonus, sunderedOpenerReady: sunderedOpenerReady, sources: critSources },
+      soulShield: { baseMin: shieldBaseMin, reductionMin: shieldReductionMin, totalMin: Math.max(5, shieldBaseMin - shieldReductionMin), sources: shieldSources },
+      wisps: { respawnReductionPct: respawnReductionPct, respawnRangeLabel: respawnRangeLabel, lifetimeBonusSec: lifetimeBonusSec, lifetimeRangeLabel: lifetimeRangeLabel, requiredCatches: requiredCatches, wispsPerSpawn: wispsPerSpawn, ardentBonusEssence: ardentBonusEssence, ludenBonusChance: ludenBonusChance, sources: wispSources },
+      activePassives: activePassives,
+      activeBuffCount: activeBuffCount,
+    };
+  };
+
+  ns.DAILY_CONTRACT_SINS = [
+    '0/10 Powerspike',
+    'Stole Cannon',
+    'Blames Jungler',
+    'AFK Under Tower',
+    'FF@15 Merchant',
+  ];
+
+  ns.DAILY_CONTRACT_IDS = ['wisp_trials', 'ritual_variety', 'specific_sin', 'hourly_burst'];
+
+  function pickDailyContractSin(dayKey) {
+    var hash = 0;
+    var str = String(dayKey || '');
+    for (var i = 0; i < str.length; i++) {
+      hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    return ns.DAILY_CONTRACT_SINS[hash % ns.DAILY_CONTRACT_SINS.length];
+  }
+
+  ns.ensureDailyContract = function ensureDailyContract(rawContract, nowMs, randFn) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var r = typeof randFn === 'function' ? randFn : Math.random;
+    var dayKey = ns.getHarvestDayKey(ts, 0);
+    var curHour = Math.floor(ts / HOUR_MS);
+    var stdRituals = ['lantern', 'shatter', 'iron_curse', 'perma_mute'];
+
+    if (
+      rawContract &&
+      typeof rawContract === 'object' &&
+      rawContract.dayKey === dayKey &&
+      ns.DAILY_CONTRACT_IDS.indexOf(rawContract.id) >= 0
+    ) {
+      var id = rawContract.id;
+      var goal = id === 'specific_sin' ? 1 : id === 'wisp_trials' ? 2 : id === 'ritual_variety' ? 3 : 5;
+      var reward = Math.max(5, Math.min(10, Math.floor(Number(rawContract.reward) || 5)));
+      var rawMeta = rawContract.meta && typeof rawContract.meta === 'object' && !Array.isArray(rawContract.meta)
+        ? rawContract.meta
+        : {};
+      var meta = {};
+      var progress = Math.max(0, Math.min(goal, Math.floor(Number(rawContract.progress) || 0)));
+      var completed = Boolean(rawContract.completed) || progress >= goal;
+      var claimed = Boolean(rawContract.claimed);
+      var changed = false;
+
+      if (id === 'ritual_variety') {
+        var used = [];
+        if (Array.isArray(rawMeta.ritualsUsed)) {
+          for (var u = 0; u < rawMeta.ritualsUsed.length; u++) {
+            var cleanR = String(rawMeta.ritualsUsed[u] || '').trim();
+            if (stdRituals.indexOf(cleanR) >= 0 && used.indexOf(cleanR) === -1 && used.length < 3) {
+              used.push(cleanR);
+            }
+          }
+        }
+        meta = { ritualsUsed: used };
+        if (!completed && used.length > progress) {
+          progress = used.length;
+          if (progress >= goal) completed = true;
+        }
+      } else if (id === 'hourly_burst') {
+        var savedHour = Math.max(0, Math.floor(Number(rawMeta.hourBucket) || 0));
+        if (!completed && progress > 0 && savedHour > 0 && savedHour !== curHour) {
+          progress = 0;
+          meta = { hourBucket: curHour };
+          changed = true;
+        } else {
+          meta = { hourBucket: savedHour || curHour };
+        }
+      }
+
+      var targetSin = id === 'specific_sin'
+        ? (typeof rawContract.targetSin === 'string' && rawContract.targetSin.trim()
+          ? rawContract.targetSin.trim()
+          : pickDailyContractSin(dayKey))
+        : null;
+      var label = id === 'specific_sin'
+        ? 'Harvest 1 soul for "' + targetSin + '"'
+        : id === 'ritual_variety'
+          ? 'Harvest 3 souls using 3 different standard rituals'
+          : id === 'hourly_burst'
+            ? 'Complete 5 valid harvests in one clock hour'
+            : 'Complete 2 Wisp trials';
+
+      return {
+        changed: changed,
+        contract: {
+          dayKey: dayKey,
+          id: id,
+          label: label,
+          targetSin: targetSin,
+          progress: progress,
+          goal: goal,
+          reward: reward,
+          completed: completed,
+          claimed: claimed,
+          meta: meta,
+        },
+      };
+    }
+
+    var idx = Math.floor(r() * ns.DAILY_CONTRACT_IDS.length);
+    var freshId = ns.DAILY_CONTRACT_IDS[Math.max(0, Math.min(ns.DAILY_CONTRACT_IDS.length - 1, idx))];
+    var freshReward = Math.max(5, Math.min(10, Math.floor(r() * 6) + 5));
+    var freshSin = freshId === 'specific_sin' ? pickDailyContractSin(dayKey) : null;
+    var freshGoal = freshId === 'specific_sin' ? 1 : freshId === 'wisp_trials' ? 2 : freshId === 'ritual_variety' ? 3 : 5;
+    var freshLabel = freshId === 'specific_sin'
+      ? 'Harvest 1 soul for "' + freshSin + '"'
+      : freshId === 'ritual_variety'
+        ? 'Harvest 3 souls using 3 different standard rituals'
+        : freshId === 'hourly_burst'
+          ? 'Complete 5 valid harvests in one clock hour'
+          : 'Complete 2 Wisp trials';
+    var freshMeta = freshId === 'ritual_variety'
+      ? { ritualsUsed: [] }
+      : freshId === 'hourly_burst'
+        ? { hourBucket: curHour }
+        : {};
+    return {
+      changed: true,
+      contract: {
+        dayKey: dayKey,
+        id: freshId,
+        label: freshLabel,
+        targetSin: freshSin,
+        progress: 0,
+        goal: freshGoal,
+        reward: freshReward,
+        completed: false,
+        claimed: false,
+        meta: freshMeta,
+      },
+    };
+  };
+
+  ns.advanceDailyContract = function advanceDailyContract(rawContract, event, nowMs, randFn) {
+    var ts = typeof nowMs === 'number' ? nowMs : Date.now();
+    var ensured = ns.ensureDailyContract(rawContract, ts, randFn);
+    var c = ensured.contract;
+    var changed = ensured.changed;
+    var stdRituals = ['lantern', 'shatter', 'iron_curse', 'perma_mute'];
+    if (!event || typeof event !== 'object' || c.completed) {
+      return { changed: changed, contract: c };
+    }
+    var curHour = Math.floor(ts / HOUR_MS);
+    if (c.id === 'wisp_trials' && event.type === 'wisp_trial') {
+      c.progress = Math.min(c.goal, c.progress + 1);
+      changed = true;
+    } else if (c.id === 'ritual_variety' && event.type === 'harvest') {
+      var rId = String(event.ritualId || '').trim();
+      if (stdRituals.indexOf(rId) >= 0) {
+        var used = Array.isArray(c.meta.ritualsUsed) ? c.meta.ritualsUsed.slice() : [];
+        if (used.indexOf(rId) === -1) {
+          used.push(rId);
+          c.meta = { ritualsUsed: used.slice(0, c.goal) };
+          c.progress = Math.min(c.goal, c.meta.ritualsUsed.length);
+          changed = true;
+        }
+      }
+    } else if (c.id === 'specific_sin' && event.type === 'harvest') {
+      var needle = String(c.targetSin || '').trim().toLowerCase();
+      var crime = String(event.crime || '').trim().toLowerCase();
+      if (needle && crime && (crime === needle || crime.indexOf(needle) >= 0)) {
+        c.progress = c.goal;
+        changed = true;
+      }
+    } else if (c.id === 'hourly_burst' && event.type === 'harvest') {
+      if (c.meta.hourBucket !== curHour) {
+        c.progress = 0;
+        c.meta = { hourBucket: curHour };
+      }
+      c.progress = Math.min(c.goal, c.progress + 1);
+      changed = true;
+    }
+    if (c.progress >= c.goal) {
+      c.completed = true;
+    }
+    return { changed: changed, contract: c };
   };
 
   ns.getRitualIconSvg = function getRitualIconSvg(id, size) {

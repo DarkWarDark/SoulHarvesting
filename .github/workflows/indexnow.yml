@@ -1,0 +1,25 @@
+name: IndexNow Auto-Ping
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  ping-indexnow:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Wait briefly for Pages deployment propagation
+        run: sleep 45
+
+      - name: Ping IndexNow
+        run: node scripts/ping-indexnow.mjs

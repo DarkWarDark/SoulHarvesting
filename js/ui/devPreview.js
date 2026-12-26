@@ -218,6 +218,24 @@
     ns.clearFiddlesticks = function () {
       if (ctx.fiddlesticks) ctx.fiddlesticks.endAmbush('preview_clear');
     };
+    ns.previewFiddleSelfReap = function () {
+      if (ctx.reapStage && typeof ctx.reapStage.triggerFiddleWorldChaos === 'function') {
+        ctx.reapStage.triggerFiddleWorldChaos();
+      }
+      if (ns.audio && typeof ns.audio.playFiddlesticksSelfCurse === 'function') {
+        ns.audio.playFiddlesticksSelfCurse();
+      }
+      setTimeout(function () {
+        if (ctx.reapStage && typeof ctx.reapStage.startFiddleSelfReap === 'function') {
+          ctx.reapStage.startFiddleSelfReap({
+            targetName: 'YOURSOUL#EUW',
+            bonusSouls: 1,
+            essenceGained: 1,
+            receiptText: '03:33 // YOURSOUL#EUW — SELF-HARVESTED (+1 SOUL · +1 ESSENCE)',
+          });
+        }
+      }, 2600);
+    };
 
     if (ns.isLocalDevHost && ns.isLocalDevHost()) {
       ns.devSignIn = function (username) {

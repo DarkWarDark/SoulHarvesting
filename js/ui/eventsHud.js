@@ -114,6 +114,14 @@
     }
     if (this.blackMistSurgeDetail) {
       var bonus = (this.shield && this.shield.bonuses && Number(this.shield.bonuses.rareChanceBonus)) || 0;
+      if (ns.shop) {
+        if (typeof ns.shop.getUpgradeRareBonus === 'function') bonus += ns.shop.getUpgradeRareBonus();
+        if (typeof ns.shop.hasEquipped === 'function' && ns.shop.hasEquipped('sundered_sky')) bonus += 0.01;
+        if (typeof ns.shop.getDeathsDanceRareBonus === 'function') bonus += ns.shop.getDeathsDanceRareBonus();
+        if (typeof ns.shop.isMuramanaTransformed === 'function' && ns.shop.isMuramanaTransformed()) bonus += 0.01;
+        if (typeof ns.shop.hasFrozenHeartBuff === 'function' && ns.shop.hasFrozenHeartBuff()) bonus += 0.015;
+        if (typeof ns.shop.getHexplateMode === 'function' && ns.shop.getHexplateMode() === 'omen_pulse') bonus += 0.03;
+      }
       var basePct = formatPercent(0.02 + bonus);
       var surgePct = formatPercent(0.05 + bonus);
       this.blackMistSurgeDetail.textContent = 'Rare Encounters Boosted (' + basePct + ' \u2192 ' + surgePct + ')';

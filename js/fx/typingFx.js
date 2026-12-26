@@ -4,7 +4,6 @@
   var typewriterTimers = new WeakMap();
   var mirrorRecords = new WeakMap();
   var boundInputs = new WeakSet();
-  var pulseTimers = new WeakMap();
   var idleTimers = new WeakMap();
   var MAX_SPARKS = 20;
 

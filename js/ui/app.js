@@ -8,9 +8,9 @@
     var AUTO_SKIP_KEY = 'soul_harvester_auto_skip_v1';
 
     var savedRegion = ns.utils.storage.get(REGION_KEY, null);
-    var savedVolRaw = Number(ns.utils.storage.get(VOLUME_KEY, '85'));
-    var savedVol = isFinite(savedVolRaw) && savedVolRaw >= 0 && savedVolRaw <= 100 ? Math.round(savedVolRaw) : 85;
-    var lastNonZeroVolume = savedVol > 0 ? savedVol : 85;
+    var savedVolRaw = Number(ns.utils.storage.get(VOLUME_KEY, '88'));
+    var savedVol = isFinite(savedVolRaw) && savedVolRaw >= 0 && savedVolRaw <= 100 ? Math.round(savedVolRaw) : 88;
+    var lastNonZeroVolume = savedVol > 0 ? savedVol : 88;
 
     var state = {
       selectedRitualId: ns.RITUALS[0].id,
@@ -19,6 +19,7 @@
       muted: ns.utils.storage.get(MUTED_KEY, '0') === '1' || savedVol === 0,
       autoSkip: ns.utils.storage.get(AUTO_SKIP_KEY, '0') === '1',
       isReaping: false,
+      demonKingTriggered: false,
       region: ns.getRegion(savedRegion) ? savedRegion : ns.DEFAULT_REGION,
     };
 
@@ -30,6 +31,7 @@
     var reapForm = document.getElementById('reap-form');
     var reapCtaRow = document.getElementById('reap-cta-row');
     var reapCtaBtn = document.getElementById('reap-submit-btn');
+    var firstHarvestHintEl = document.getElementById('first-harvest-hint');
     var altarSkipBtn = document.getElementById('altar-skip-btn');
     var altarSkipLabel = document.getElementById('altar-skip-label');
     var sampleNameBtn = document.getElementById('sample-name-btn');
@@ -69,12 +71,55 @@
         }
       },
       onFiddlePoke: function () {
-        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+        if (isFiddleAmbushActive()) {
           fiddlesticks.triggerRetaliationAttack();
         }
       },
     });
     var mistFeed = new ns.MistFeedController(soulStore);
+
+    function isFiddleAmbushActive() {
+      return Boolean(fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive());
+    }
+
+    function getCosmeticBorder() {
+      return shop && typeof shop.getActiveCosmeticBorder === 'function' ? shop.getActiveCosmeticBorder() : 'none';
+    }
+
+    function flushShopProcs() {
+      if (shop && typeof shop.flushPendingProcEffects === 'function') {
+        shop.flushPendingProcEffects();
+      }
+    }
+
+    function isAnyOverlayOpen() {
+      return Boolean(
+        vault.isOpen() ||
+        profile.isOpen() ||
+        profile.isCompendiumOpen() ||
+        (shop && shop.isOpen()) ||
+        (changelog && changelog.isOpen()) ||
+        tributeModal.isOpen() ||
+        state.isReaping ||
+        reapStage.isOpen()
+      );
+    }
+
+    function resolveHarvestShopRewards(attempt, offlineOpts) {
+      var essenceGained = 0;
+      var itemProcs = [];
+      if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
+        shop.syncFromServer(attempt.shop, { suppressOrbs: true });
+        essenceGained = Number(attempt.essenceGained) || 0;
+        itemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs.slice() : [];
+      } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
+        var offlineReward = shop.applyOfflineHarvest(offlineOpts);
+        essenceGained = Number(offlineReward && offlineReward.essenceGained) || 0;
+        itemProcs = offlineReward && Array.isArray(offlineReward.itemProcs) ? offlineReward.itemProcs.slice() : [];
+        return { essenceGained: essenceGained, itemProcs: itemProcs, offlineReward: offlineReward };
+      }
+      return { essenceGained: essenceGained, itemProcs: itemProcs, offlineReward: null };
+    }
 
     var tributeModal = ns.utils.bindModal({
       backdrop: tributeBackdrop,
@@ -127,7 +172,7 @@
 
     profile = new ns.ProfileController({
       store: soulStore,
-      onProfileChange: function (activeProfile) {
+      onProfileChange: function (activeProfile, meta) {
         if (activeProfile && activeProfile.region) setRegion(activeProfile.region);
         shield.setAccountBonuses(activeProfile && activeProfile.bonuses);
         if (
@@ -138,7 +183,16 @@
           profile.isRemoteSession() &&
           typeof shop.syncFromServer === 'function'
         ) {
-          shop.syncFromServer(activeProfile.shop);
+          var shouldAnimateRetro = Boolean(meta && meta.retroactiveEssenceGained > 0);
+          shop.syncFromServer(activeProfile.shop, { suppressOrbs: !shouldAnimateRetro });
+        }
+        if (
+          shop &&
+          activeProfile &&
+          activeProfile.dailyContract &&
+          typeof shop.syncDailyContract === 'function'
+        ) {
+          shop.syncDailyContract(activeProfile.dailyContract, { suppressAnim: true });
         }
         if (eventsHud) {
           eventsHud.syncMordeAura();
@@ -154,6 +208,10 @@
       onSoulsChange: function () {
         if (typeof syncLantern === 'function') syncLantern();
         if (typeof syncAltarSkipButton === 'function') syncAltarSkipButton(!state.isReaping && !wasSkipUnlockedOnAltar);
+        if (shop && typeof shop.renderLoadoutBar === 'function') {
+          shop.renderLoadoutBar();
+          shop.renderAltarStrip();
+        }
       },
       onReapTarget: function (target) {
         if (!target || !target.riotId || !summonerInput) return;
@@ -189,6 +247,7 @@
     var reapStage;
     var fiddlesticks;
     var wisps;
+    var goldenSoul;
     var shop;
     var changelog;
     var adsToggle;
@@ -226,7 +285,14 @@
     }
 
     function syncAltarSkipButton(animateIfNewlyUnlocked) {
-      var unlocked = hasCompletedFirstReap() && !(reapStage && reapStage.isOpen() && reapStage.skipLocked && reapStage.isAnimationPhase());
+      var isFirstVisit = !hasCompletedFirstReap();
+      if (reapCtaBtn && reapCtaBtn.classList) {
+        reapCtaBtn.classList.toggle('is-first-harvest', isFirstVisit);
+      }
+      if (firstHarvestHintEl && firstHarvestHintEl.classList) {
+        firstHarvestHintEl.classList.toggle('hidden', !isFirstVisit);
+      }
+      var unlocked = !isFirstVisit && !(reapStage && reapStage.isOpen() && reapStage.skipLocked && reapStage.isAnimationPhase());
       if (reapCtaRow && reapCtaRow.classList) {
         reapCtaRow.classList.toggle('has-skip-unlocked', unlocked);
       }
@@ -276,8 +342,7 @@
       return y + '-' + m + '-' + day;
     }
 
-    function willIncrementDailyStreak() {
-      var todayKey = formatUtcDayKey(Date.now());
+    function readStoredStreak() {
       var raw = ns.utils && ns.utils.storage ? ns.utils.storage.get(STREAK_STORAGE_KEY, '') : '';
       var parsed = null;
       try {
@@ -285,9 +350,16 @@
       } catch (_err) {
         parsed = null;
       }
-      var prevCount = parsed && Number.isFinite(Number(parsed.count)) ? Math.max(0, Math.floor(Number(parsed.count))) : 0;
-      var lastDay = parsed && typeof parsed.lastDayKey === 'string' ? parsed.lastDayKey : '';
-      return !(lastDay === todayKey && prevCount > 0);
+      return {
+        prevCount: parsed && Number.isFinite(Number(parsed.count)) ? Math.max(0, Math.floor(Number(parsed.count))) : 0,
+        lastDay: parsed && typeof parsed.lastDayKey === 'string' ? parsed.lastDayKey : '',
+      };
+    }
+
+    function willIncrementDailyStreak() {
+      var todayKey = formatUtcDayKey(Date.now());
+      var stored = readStoredStreak();
+      return !(stored.lastDay === todayKey && stored.prevCount > 0);
     }
 
     function recordDailyStreak(serverStreak) {
@@ -297,20 +369,32 @@
         if (ns.utils && ns.utils.storage) {
           ns.utils.storage.set(STREAK_STORAGE_KEY, JSON.stringify({ count: sCount, lastDayKey: sDayKey }));
         }
-        return { count: sCount, incremented: Boolean(serverStreak.incremented) };
+        return {
+          count: sCount,
+          incremented: Boolean(serverStreak.incremented),
+          zhonyaProtected: Boolean(serverStreak.zhonyaProtected),
+          zhonyaRecharged: Boolean(serverStreak.zhonyaRecharged),
+        };
       }
       var now = Date.now();
       var todayKey = formatUtcDayKey(now);
       var yesterdayKey = formatUtcDayKey(now - 24 * 60 * 60 * 1000);
-      var raw = ns.utils && ns.utils.storage ? ns.utils.storage.get(STREAK_STORAGE_KEY, '') : '';
-      var parsed = null;
-      try {
-        parsed = raw ? JSON.parse(raw) : null;
-      } catch (_err) {
-        parsed = null;
+      var stored = readStoredStreak();
+      var prevCount = stored.prevCount;
+      var lastDay = stored.lastDay;
+
+      if (typeof ns.computeNextDailyStreak === 'function') {
+        var shopState = shop && typeof shop.getState === 'function' ? shop.getState() : null;
+        var res = ns.computeNextDailyStreak(
+          { dailyStreak: prevCount, bestDailyStreak: prevCount, lastStreakDayKey: lastDay },
+          now,
+          shopState
+        );
+        if (ns.utils && ns.utils.storage) {
+          ns.utils.storage.set(STREAK_STORAGE_KEY, JSON.stringify({ count: res.count, lastDayKey: res.lastDayKey }));
+        }
+        return res;
       }
-      var prevCount = parsed && Number.isFinite(Number(parsed.count)) ? Math.max(0, Math.floor(Number(parsed.count))) : 0;
-      var lastDay = parsed && typeof parsed.lastDayKey === 'string' ? parsed.lastDayKey : '';
 
       var count;
       var incremented;
@@ -369,7 +453,7 @@
 
     function syncLantern() {
       var ritual = getSelectedRitual();
-      var fiddleActive = Boolean(fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive());
+      var fiddleActive = isFiddleAmbushActive();
       var viegoActive = Boolean(eventsHud && eventsHud.isViegoModeActive());
       var kindredGaze = Boolean(!fiddleActive && !viegoActive && eventsHud && eventsHud.isKindredGazeActive && eventsHud.isKindredGazeActive());
       var effectiveAccent = fiddleActive
@@ -401,6 +485,7 @@
         eventsHud.syncViegoPresence();
         syncLantern();
         syncAltarSkipButton(true);
+        flushShopProcs();
       },
       onReapAnother: function () {
         state.isReaping = false;
@@ -410,10 +495,12 @@
         syncOffensePillSelection();
         syncLantern();
         syncAltarSkipButton(true);
+        flushShopProcs();
         setTimeout(function () { if (summonerInput) summonerInput.focus(); }, 60);
       },
       onOpenVaultSearch: function () {
         state.isReaping = false;
+        flushShopProcs();
         if (vault) vault.open('ward');
       },
       onShieldExpired: function (shieldData) {
@@ -493,7 +580,7 @@
         var specialBadge = !ritual.utcWindow
           ? ''
           : locked
-            ? '<span class="ritual-window-pill locked-pill">20:00\u201300:00 UTC</span>'
+            ? '<span class="ritual-window-pill locked-pill">18:00\u201300:00 UTC</span>'
             : '<span class="ritual-window-pill live-pill" data-ritual-countdown="' + ritual.id + '">' + ns.escapeHtml(text) + '</span>';
 
         var chainsOverlay = locked
@@ -525,7 +612,7 @@
       ritualGridEl.addEventListener('click', function (e) {
         var card = e.target.closest ? e.target.closest('.ritual-card') : null;
         if (!card) return;
-        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+        if (isFiddleAmbushActive()) {
           fiddlesticks.triggerRetaliationAttack();
           showReapFeedback('03:33 \u2014 Fiddlesticks strikes the altar! Click him 3 times to banish.', 'error');
           return;
@@ -534,7 +621,7 @@
         var ritual = ns.RITUALS.find(function (r) { return r.id === id; });
         if (!ritual) return;
         if (!isRitualUnlocked(ritual)) {
-          showReapFeedback(buildTimedRitualText(ns.getRitualWindowState(ritual)) + ' (20:00\u201300:00 UTC).', 'warn');
+          showReapFeedback(buildTimedRitualText(ns.getRitualWindowState(ritual)) + ' (18:00\u201300:00 UTC).', 'warn');
           return;
         }
         state.selectedRitualId = id;
@@ -576,27 +663,42 @@
     if (typeof ns.ShopController === 'function') {
       shop = new ns.ShopController({
         profile: profile,
+        getAccountSouls: function () {
+          var pSouls = profile && typeof profile.getTotalHarvestedSouls === 'function'
+            ? Number(profile.getTotalHarvestedSouls()) || 0
+            : 0;
+          return Math.max(pSouls, localSoulCount);
+        },
         onChange: function () {
           shield.setShopHourlyBonus(shop.getHourlyBonus());
           if (eventsHud) {
+            eventsHud.syncMordeAura();
             eventsHud.renderHourlyQuota();
             eventsHud.syncViegoPresence();
+          }
+          if (wisps && typeof wisps.onShopChange === 'function') {
+            wisps.onShopChange();
+          } else if (wisps && typeof wisps.syncCounterUI === 'function') {
+            wisps.syncCounterUI();
           }
           if (profile && typeof profile.syncCompendiumNav === 'function') {
             profile.syncCompendiumNav();
           }
+          if (profile && typeof profile.refreshStatsTab === 'function') {
+            profile.refreshStatsTab();
+          }
+          if (goldenSoul && typeof goldenSoul.syncBuffBadge === 'function') {
+            goldenSoul.syncBuffBadge();
+          }
         },
       });
       ns.shop = shop;
-      if (
-        profile &&
-        typeof profile.backfillLocalAchievementEssence === 'function' &&
-        !(typeof profile.isRemoteSession === 'function' && profile.isRemoteSession())
-      ) {
-        profile.backfillLocalAchievementEssence();
-      }
       ns.giveEssence = function (amount) { return shop.giveEssence(amount); };
-      if (typeof window !== 'undefined') window.giveEssence = ns.giveEssence;
+      ns.resetDailyContract = function (mode) { return shop.resetLocalContract(mode); };
+      if (typeof window !== 'undefined') {
+        window.giveEssence = ns.giveEssence;
+        window.resetDailyContract = ns.resetDailyContract;
+      }
       shield.setShopHourlyBonus(shop.getHourlyBonus());
     }
 
@@ -619,20 +721,14 @@
       isSkipUnlocked: function () { return hasCompletedFirstReap(); },
       isPaused: function () {
         return Boolean(
-          vault.isOpen() ||
-          profile.isOpen() ||
-          profile.isCompendiumOpen() ||
-          (shop && shop.isOpen()) ||
-          (changelog && changelog.isOpen()) ||
-          tributeModal.isOpen() ||
-          state.isReaping ||
-          reapStage.isOpen() ||
+          isAnyOverlayOpen() ||
           eventsHud.isViegoModeActive() ||
           eventsHud.isMordeEventActive()
         );
       },
       onSyncLantern: syncLantern,
     });
+    ns.fiddlesticks = fiddlesticks;
 
     if (typeof ns.WispController === 'function') {
       wisps = new ns.WispController({
@@ -643,23 +739,30 @@
         shop: shop,
         mistCanvas: mistCanvas,
         isPaused: function () {
-          return Boolean(
-            vault.isOpen() ||
-            profile.isOpen() ||
-            profile.isCompendiumOpen() ||
-            (shop && shop.isOpen()) ||
-            (changelog && changelog.isOpen()) ||
-            tributeModal.isOpen() ||
-            state.isReaping ||
-            reapStage.isOpen() ||
-            (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive())
-          );
+          return isAnyOverlayOpen() || isFiddleAmbushActive();
         },
         onLocalSoulAward: bumpLocalSoulCount,
         onSyncLantern: syncLantern,
       });
       ns.spawnWisp = function () { return wisps.spawnWisp(); };
       if (typeof window !== 'undefined') window.spawnWisp = ns.spawnWisp;
+    }
+
+    if (typeof ns.GoldenSoulController === 'function') {
+      goldenSoul = new ns.GoldenSoulController({
+        store: soulStore,
+        shop: shop,
+        profile: profile,
+        vault: vault,
+        isPaused: function () {
+          return isAnyOverlayOpen() || isFiddleAmbushActive();
+        },
+        onLocalSoulAward: bumpLocalSoulCount,
+        onSyncLantern: syncLantern,
+      });
+      ns.goldenSoul = goldenSoul;
+      ns.previewGoldenSoul = function (buffId) { return goldenSoul.spawnNow(buffId); };
+      if (typeof window !== 'undefined') window.previewGoldenSoul = ns.previewGoldenSoul;
     }
 
     /* ---- Core Reap Execution (Immediate Re-Entrancy Lock) ---- */
@@ -674,12 +777,8 @@
         (ns.isBlackMistSurgeActive && ns.isBlackMistSurgeActive(now))
       );
       var resetHour = ns.DAILY_HARVEST && typeof ns.DAILY_HARVEST.resetHourUtc === 'number' ? ns.DAILY_HARVEST.resetHourUtc : 0;
-      var shifted = new Date(now - resetHour * 3600000);
-      var dayKey =
-        shifted.getUTCFullYear() + '-' +
-        String(shifted.getUTCMonth() + 1).padStart(2, '0') + '-' +
-        String(shifted.getUTCDate()).padStart(2, '0');
-      var utcDayKey = new Date(now).toISOString().slice(0, 10);
+      var dayKey = formatUtcDayKey(now - resetHour * 3600000);
+      var utcDayKey = formatUtcDayKey(now);
 
       if (opts.kalistaSaved) {
         var nextKalStreak = (Number(prev.kalistaStreak) || 0) + 1;
@@ -692,7 +791,11 @@
 
       var gained = Math.max(1, Number(opts.bonusSouls) || 1);
       var nextDaily = (prev.dailyDayKey === dayKey ? Number(prev.dailySouls) || 0 : 0) + gained;
-      var nextLifetime = (Number(prev.lifetimeSouls) || 0) + gained;
+      var baseLifetime = Math.max(
+        Number(prev.lifetimeSouls) || 0,
+        profile && typeof profile.getTotalHarvestedSouls === 'function' ? Number(profile.getTotalHarvestedSouls()) || 0 : 0
+      );
+      var nextLifetime = baseLifetime + gained;
       var nextMordeWin = (Number(prev.mordeWindowSouls) || 0) + (opts.ritualId === 'realm_of_death' && isSurge ? gained : 0);
       var nextKarStreak = opts.isKarthus ? (Number(prev.karthusStreak) || 0) + 1 : 0;
       var nextSurgeKar =
@@ -759,10 +862,152 @@
       return streakInfo;
     }
 
+    function isDemonKingTarget(raw) {
+      return String(raw || '').replace(/\s+/g, ' ').trim().toLowerCase() === 'hide on bush#kr1';
+    }
+
+    function mountRedLanternClone() {
+      var host = document.getElementById('demon-king-lantern-host');
+      var src = document.getElementById('lantern-svg');
+      if (!host || !src) return;
+      host.innerHTML = '';
+      var clone = src.cloneNode(true);
+      var santaHat = clone.querySelector('.lantern-santa-hat-group');
+      if (santaHat && santaHat.parentNode) santaHat.parentNode.removeChild(santaHat);
+      clone.removeAttribute('id');
+      clone.removeAttribute('role');
+      clone.removeAttribute('tabindex');
+      clone.removeAttribute('title');
+      clone.removeAttribute('aria-label');
+      clone.setAttribute('aria-hidden', 'true');
+      clone.classList.add('demon-king-cloned-lantern');
+
+      // Prefix internal IDs & update url(#...) references so zero duplicate IDs exist
+      var idMap = {};
+      var withIds = clone.querySelectorAll('[id]');
+      for (var i = 0; i < withIds.length; i++) {
+        var oldId = withIds[i].getAttribute('id');
+        if (!oldId) continue;
+        var newId = 'dk-' + oldId;
+        idMap[oldId] = newId;
+        withIds[i].setAttribute('id', newId);
+      }
+      var allEls = clone.querySelectorAll('*');
+      var attrs = ['fill', 'stroke', 'clip-path', 'mask', 'filter'];
+      for (var j = 0; j < allEls.length; j++) {
+        var el = allEls[j];
+        for (var a = 0; a < attrs.length; a++) {
+          var attrVal = el.getAttribute(attrs[a]);
+          if (attrVal && attrVal.indexOf('url(#') !== -1) {
+            el.setAttribute(
+              attrs[a],
+              attrVal.replace(/url\(#([^)]+)\)/g, function (_m, ref) {
+                return 'url(#' + (idMap[ref] || ref) + ')';
+              })
+            );
+          }
+        }
+        // Recolor teal/mint lantern accents to dim crimson
+        var fill = (el.getAttribute('fill') || '').toLowerCase();
+        var stroke = (el.getAttribute('stroke') || '').toLowerCase();
+        var stopColor = (el.getAttribute('stop-color') || '').toLowerCase();
+        if (fill === '#2de2b3' || fill === '#e6fff9') el.setAttribute('fill', fill === '#e6fff9' ? '#fee2e2' : '#dc2626');
+        if (stroke === '#2de2b3') el.setAttribute('stroke', '#dc2626');
+        if (stopColor === '#2de2b3') el.setAttribute('stop-color', '#dc2626');
+        if (stopColor === '#ffffff') el.setAttribute('stop-color', '#fecaca');
+        if (stopColor === '#051316') el.setAttribute('stop-color', '#1a0404');
+      }
+      // Tag core orb group/circle for staggered flicker
+      var core = clone.querySelector('.lantern-core-pulse');
+      if (core) core.classList.add('demon-king-core-orb');
+      var innerOrb = clone.querySelector('.lantern-inner-orb');
+      if (innerOrb) innerOrb.classList.add('demon-king-core-orb');
+      host.appendChild(clone);
+    }
+
+    function triggerDemonKingDenial() {
+      // Already seen once this page session: block the reap without replaying the blackout
+      if (state.demonKingTriggered) {
+        if (ns.audio && typeof ns.audio.playSelfReapBlock === 'function') {
+          ns.audio.playSelfReapBlock();
+        }
+        showReapFeedback('HARVEST DENIED \u2014 The Unkillable Demon King cannot be reaped.');
+        return;
+      }
+      var overlay = document.getElementById('demon-king-overlay');
+      var msg = document.getElementById('demon-king-msg');
+      var lanternHost = document.getElementById('demon-king-lantern-host');
+      state.demonKingTriggered = true;
+      if (!overlay) {
+        state.isReaping = false;
+        showReapFeedback('HARVEST DENIED \u2014 The Unkillable Demon King cannot be reaped.');
+        return;
+      }
+      state.isReaping = true;
+      overlay.classList.remove('hidden', 'is-pulsing', 'is-dark', 'is-flickering');
+      overlay.setAttribute('aria-hidden', 'false');
+      if (msg) msg.classList.remove('is-visible');
+      if (document.body) {
+        document.body.classList.add('demon-king-blackout', 'demon-king-shaking');
+        document.body.classList.remove('demon-king-flicker');
+      }
+
+      // Phase 1 (0s -> 2s): circular closing dark blinks + chaotic screen shake + power-fail audio
+      if (ns.audio && typeof ns.audio.playDemonKingPowerFail === 'function') {
+        ns.audio.playDemonKingPowerFail();
+      }
+      void overlay.offsetWidth;
+      overlay.classList.add('is-pulsing');
+
+      // Phase 2 (2s -> 9s): full blackout + denial message appears, then fades into pitch dark
+      setTimeout(function () {
+        overlay.classList.remove('is-pulsing');
+        overlay.classList.add('is-dark');
+        if (document.body) document.body.classList.remove('demon-king-shaking');
+        if (ns.audio && typeof ns.audio.playSelfReapBlock === 'function') {
+          ns.audio.playSelfReapBlock();
+        }
+        if (msg) msg.classList.add('is-visible');
+      }, 2000);
+
+      setTimeout(function () {
+        if (msg) msg.classList.remove('is-visible');
+      }, 5000);
+
+      // Phase 3 (9s -> 12s): exact site lantern cloned in dim red flickers back with eerie audio
+      setTimeout(function () {
+        mountRedLanternClone();
+        overlay.classList.add('is-flickering');
+        if (document.body) document.body.classList.add('demon-king-flicker');
+        if (ns.audio && typeof ns.audio.playDemonKingFlicker === 'function') {
+          ns.audio.playDemonKingFlicker();
+        }
+      }, 9000);
+
+      // Phase 4 (12s): restore site back to normal
+      setTimeout(function () {
+        overlay.classList.remove('is-dark', 'is-flickering', 'is-pulsing');
+        if (document.body) {
+          document.body.classList.remove('demon-king-blackout', 'demon-king-shaking', 'demon-king-flicker');
+        }
+        setTimeout(function () {
+          overlay.classList.add('hidden');
+          overlay.setAttribute('aria-hidden', 'true');
+          if (msg) msg.classList.remove('is-visible');
+          if (lanternHost) lanternHost.innerHTML = '';
+          state.isReaping = false;
+          if (profile && typeof profile.unlockAchievement === 'function') {
+            profile.unlockAchievement('unkillable_demon_king');
+          }
+        }, 540);
+      }, 12000);
+    }
+
     function executeReap(rawName, rawOffense, ritualObj) {
       if (state.isReaping) return;
       showReapFeedback('');
 
+      var region = state.region;
       var cleanName = String(rawName || '').trim();
       if (cleanName && cleanName.indexOf('#') === -1) {
         cleanName = ensureRiotTag(cleanName, region);
@@ -772,22 +1017,37 @@
           syncBountyLinkVisibility();
         }
       }
+      if (isDemonKingTarget(cleanName)) {
+        triggerDemonKingDenial();
+        return;
+      }
       var cleanOffense = ns.sanitizeCrime ? ns.sanitizeCrime(rawOffense) : String(rawOffense || '').trim();
-      var region = state.region;
       var activeProfile = profile.getProfile();
 
+      var isFiddleSelfReap = false;
       if (activeProfile && activeProfile.key && cleanName) {
         var parsedTarget = ns.normalizeRiotId ? ns.normalizeRiotId(cleanName) : null;
         if (parsedTarget && parsedTarget.key && parsedTarget.key === activeProfile.key) {
-          ns.audio.playSelfReapBlock();
-          if (profile && typeof profile.unlockAchievement === 'function') {
-            profile.unlockAchievement('mirror_ward');
+          if (ns.isFiddleSelfCurseArmed && ns.isFiddleSelfCurseArmed()) {
+            ns.consumeFiddleSelfCurse();
+            isFiddleSelfReap = true;
+            if (reapStage && typeof reapStage.triggerFiddleWorldChaos === 'function') {
+              reapStage.triggerFiddleWorldChaos();
+            }
+            if (ns.audio && typeof ns.audio.playFiddlesticksSelfCurse === 'function') {
+              ns.audio.playFiddlesticksSelfCurse();
+            }
+          } else {
+            ns.audio.playSelfReapBlock();
+            if (profile && typeof profile.unlockAchievement === 'function') {
+              profile.unlockAchievement('mirror_ward');
+            }
+            reapStage.showSelfReap({
+              riotId: activeProfile.riotId || parsedTarget.display || cleanName,
+              quip: selfReapDeck.next('The Black Mist stares back. You cannot seal your own soul.'),
+            });
+            return;
           }
-          reapStage.showSelfReap({
-            riotId: activeProfile.riotId || parsedTarget.display || cleanName,
-            quip: selfReapDeck.next('The Black Mist stares back. You cannot seal your own soul.'),
-          });
-          return;
         }
       }
 
@@ -805,7 +1065,7 @@
               var kindredDiscovered = ns.isChampionDiscovered ? ns.isChampionDiscovered('kindred', activeProfile) : true;
               var cancelledChampion =
                 interrupted === 'karthus' || interrupted === 'kalista' || interrupted === 'viego';
-              if (shield.getStoreMode() !== 'remote' && activeProfile) {
+              if ((shield.getStoreMode() !== 'remote' || !attempt.stats) && activeProfile) {
                 profile.handleUnlockedAchievements(
                   cancelledChampion ? ['lambs_denial'] : [],
                   null,
@@ -821,19 +1081,11 @@
                 eventsHud.renderHourlyQuota();
               }
               if (ns.markChampionDiscovered) ns.markChampionDiscovered('kindred', activeProfile);
-              var kindredEssenceGained = 0;
-              var kindredItemProcs = [];
-              if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
-                shop.syncFromServer(attempt.shop, { suppressOrbs: true });
-                kindredEssenceGained = Number(attempt.essenceGained) || 0;
-                kindredItemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs : [];
-              } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
-                var offlineKindred = shop.applyOfflineHarvest({ kindredDenied: true, isChampion: true, suppressOrbs: true });
-                kindredEssenceGained = Number(offlineKindred && offlineKindred.essenceGained) || 0;
-                kindredItemProcs = (offlineKindred && offlineKindred.itemProcs) || [];
-              }
+              var kindredRewards = resolveHarvestShopRewards(attempt, { kindredDenied: true, isChampion: true, suppressOrbs: true });
+              var kindredEssenceGained = kindredRewards.essenceGained;
+              var kindredItemProcs = kindredRewards.itemProcs;
               if (shop && kindredItemProcs.length && typeof shop.triggerItemProcEffects === 'function') {
-                shop.triggerItemProcEffects(kindredItemProcs);
+                shop.triggerItemProcEffects(kindredItemProcs, { deferUntilReturn: true });
               }
               if (interrupted === 'karthus') {
                 ns.audio.playKarthusRequiem();
@@ -866,31 +1118,24 @@
                 autoSkip: state.autoSkip,
                 essenceGained: kindredEssenceGained,
                 itemProcs: kindredItemProcs,
+                cosmeticBorder: getCosmeticBorder(),
                 onKindredShot: function () { mistCanvas.triggerBurst('kindred_respite'); },
               });
               syncLantern();
             } else if (attempt.reason === 'kalista_saved') {
               var isFirstKalistaReap = isFirstVisitZeroSouls();
               var kalistaDiscovered = ns.isChampionDiscovered ? ns.isChampionDiscovered('kalista', activeProfile) : true;
-              if (shield.getStoreMode() !== 'remote') {
+              if (shield.getStoreMode() !== 'remote' || (activeProfile && !attempt.stats)) {
                 evaluateLocalAchievements({ kalistaSaved: true });
               } else if ((Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length) || attempt.stats) {
                 profile.handleUnlockedAchievements(attempt.newlyUnlocked, attempt.bonuses, attempt.stats);
               }
               if (ns.markChampionDiscovered) ns.markChampionDiscovered('kalista', activeProfile);
-              var kalistaEssenceGained = 0;
-              var kalistaItemProcs = [];
-              if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
-                shop.syncFromServer(attempt.shop, { suppressOrbs: true });
-                kalistaEssenceGained = Number(attempt.essenceGained) || 0;
-                kalistaItemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs : [];
-              } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
-                var offlineKal = shop.applyOfflineHarvest({ kalistaSaved: true, isChampion: true, suppressOrbs: true });
-                kalistaEssenceGained = Number(offlineKal && offlineKal.essenceGained) || 0;
-                kalistaItemProcs = (offlineKal && offlineKal.itemProcs) || [];
-              }
+              var kalistaRewards = resolveHarvestShopRewards(attempt, { kalistaSaved: true, isChampion: true, suppressOrbs: true });
+              var kalistaEssenceGained = kalistaRewards.essenceGained;
+              var kalistaItemProcs = kalistaRewards.itemProcs;
               if (shop && kalistaItemProcs.length && typeof shop.triggerItemProcEffects === 'function') {
-                shop.triggerItemProcEffects(kalistaItemProcs);
+                shop.triggerItemProcEffects(kalistaItemProcs, { deferUntilReturn: true });
               }
               var kCfg = ns.KALISTA_EVENT || {};
               var kalQuip = (kCfg.quips && kCfg.quips[Math.floor(Math.random() * kCfg.quips.length)]) || shieldQuipDeck.next();
@@ -912,6 +1157,7 @@
                 autoSkip: state.autoSkip,
                 essenceGained: kalistaEssenceGained,
                 itemProcs: kalistaItemProcs,
+                cosmeticBorder: getCosmeticBorder(),
                 viewerKey: activeProfile ? activeProfile.key : null,
               });
               syncLantern();
@@ -969,42 +1215,61 @@
             ? true
             : ns.isChampionDiscovered(encounterChampId, activeProfile);
 
-          var reapEssenceGained = 0;
-          var reapItemProcs = [];
-          if (attempt.shop && shop && typeof shop.syncFromServer === 'function') {
-            shop.syncFromServer(attempt.shop, { suppressOrbs: true });
-            reapEssenceGained = Number(attempt.essenceGained) || 0;
-            reapItemProcs = Array.isArray(attempt.itemProcs) ? attempt.itemProcs : [];
-          } else if (shop && typeof shop.applyOfflineHarvest === 'function') {
-            var qNow = shield.getHourlyQuotaStatus();
-            var offlineReward = shop.applyOfflineHarvest({
-              isChampion: Boolean(isKarthus || isViegoTrigger || isSenna),
-              baseSouls: bonusSouls,
-              twinHarvest: Boolean(attempt.twinHarvest),
-              infinityEdgeCrit: Boolean(attempt.infinityEdgeCrit),
-              remainingBeforeReap: qNow.remaining + 1,
-              priorAttempts: Math.max(0, qNow.used - 1),
-              hourlyLimit: qNow.limit,
-              dailyStreakIncremented: willIncrementDailyStreak(),
-              suppressOrbs: true,
-            });
-            reapEssenceGained = Number(offlineReward && offlineReward.essenceGained) || 0;
-            reapItemProcs = (offlineReward && offlineReward.itemProcs) || [];
-            if (offlineReward && offlineReward.bonusSouls > 0) {
-              bonusSouls += offlineReward.bonusSouls;
+          var localStreak = null;
+          if (attempt.dailyContract && shop && typeof shop.syncDailyContract === 'function') {
+            shop.syncDailyContract(attempt.dailyContract);
+          }
+          var qNow = !attempt.shop && shop && typeof shop.applyOfflineHarvest === 'function'
+            ? shield.getHourlyQuotaStatus()
+            : null;
+          var reapRewards = resolveHarvestShopRewards(
+            attempt,
+            qNow
+              ? {
+                  isChampion: Boolean(isKarthus || isViegoTrigger || isSenna),
+                  baseSouls: bonusSouls,
+                  ritualId: ritualObj.id,
+                  crime: cleanOffense,
+                  twinHarvest: Boolean(attempt.twinHarvest),
+                  infinityEdgeCrit: Boolean(attempt.infinityEdgeCrit),
+                  sunderedSkyProc: Boolean(attempt.sunderedSkyProc),
+                  doubleSource: attempt.doubleSource || null,
+                  wasUnderViego: wasUnderViego,
+                  remainingBeforeReap: qNow.remaining + 1,
+                  priorAttempts: Math.max(0, qNow.used - 1),
+                  hourlyLimit: qNow.limit,
+                  dailyStreakIncremented: willIncrementDailyStreak(),
+                  suppressOrbs: true,
+                }
+              : null
+          );
+          var reapEssenceGained = reapRewards.essenceGained;
+          var reapItemProcs = reapRewards.itemProcs;
+          if (reapRewards.offlineReward) {
+            if (reapRewards.offlineReward.bonusSouls > 0) {
+              bonusSouls += reapRewards.offlineReward.doubled
+                ? reapRewards.offlineReward.bonusSouls * 2
+                : reapRewards.offlineReward.bonusSouls;
+            }
+            if (reapRewards.offlineReward.goldenFrenzy) {
+              bonusSouls *= 2;
+            }
+            localStreak = recordDailyStreak(null);
+            if (localStreak && localStreak.nextItemState && typeof shop.applyOfflineDailyStreak === 'function') {
+              var zProcs = shop.applyOfflineDailyStreak(localStreak);
+              for (var zp = 0; zp < zProcs.length; zp++) reapItemProcs.push(zProcs[zp]);
             }
           }
           if (shop && reapItemProcs.length && typeof shop.triggerItemProcEffects === 'function') {
-            shop.triggerItemProcEffects(reapItemProcs);
+            shop.triggerItemProcEffects(reapItemProcs, { deferUntilReturn: true });
           }
 
-          var localStreak = null;
-          if (shield.getStoreMode() !== 'remote') {
+          if (shield.getStoreMode() !== 'remote' || (activeProfile && !attempt.stats)) {
             var viegoCount =
               (attempt.record && attempt.record.viego && attempt.record.viego.reapsUnderViego) ||
               (attempt.viego && attempt.viego.reapsUnderViego) ||
               0;
-            localStreak = evaluateLocalAchievements({
+            var achStreak = evaluateLocalAchievements({
               isKarthus: isKarthus,
               isViegoTrigger: isViegoTrigger,
               isSenna: isSenna,
@@ -1013,6 +1278,7 @@
               bonusSouls: bonusSouls,
               reapsUnderViego: viegoCount,
             });
+            if (!localStreak) localStreak = achStreak;
           } else if ((Array.isArray(attempt.newlyUnlocked) && attempt.newlyUnlocked.length) || attempt.stats) {
             profile.handleUnlockedAchievements(attempt.newlyUnlocked, attempt.bonuses, attempt.stats);
             eventsHud.renderHourlyQuota();
@@ -1023,7 +1289,9 @@
           else if (isSenna) { /* Charge & blast audio fire inside startSennaAbsolution timeline */ }
           else ns.audio.playRitual(ritualObj.id, state.tiltValue, { viegoActive: wasUnderViego, viegoDouble: isViegoDouble });
 
-          if (!isSenna) mistCanvas.triggerBurst(effectiveRitualId);
+          if (!isSenna) {
+            mistCanvas.triggerBurst(effectiveRitualId);
+          }
           if (isViegoDouble) setTimeout(function () { mistCanvas.triggerBurst('viego_echo'); }, 680);
 
           bumpLocalSoulCount(bonusSouls);
@@ -1118,6 +1386,7 @@
             itemProcs: reapItemProcs,
             ironCladReceipt: ironCladReceipt,
             fiddleTerrified: fiddleTerrified,
+            cosmeticBorder: getCosmeticBorder(),
             isFirstHarvest: isFirstHarvestReceipt,
             skipLocked: isFirstHarvestReceipt || !encounterDiscovered,
             autoSkip: state.autoSkip,
@@ -1147,7 +1416,12 @@
             ns.markChampionDiscovered(encounterChampId, activeProfile);
           }
 
-          if (isKarthus) reapStage.startKarthusRequiem(stagePayload);
+          if (isFiddleSelfReap && typeof reapStage.startFiddleSelfReap === 'function') {
+            stagePayload.fiddleSelfReap = true;
+            setTimeout(function () {
+              reapStage.startFiddleSelfReap(stagePayload);
+            }, 2600);
+          } else if (isKarthus) reapStage.startKarthusRequiem(stagePayload);
           else if (isViegoTrigger) reapStage.startViegoDomination(stagePayload);
           else if (isSenna && typeof reapStage.startSennaAbsolution === 'function') {
             stagePayload.onSennaBlast = function () { mistCanvas.triggerBurst('senna_absolution'); };
@@ -1241,7 +1515,7 @@
     if (reapForm) {
       reapForm.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+        if (isFiddleAmbushActive()) {
           fiddlesticks.triggerRetaliationAttack();
           showReapFeedback('03:33 \u2014 Fiddlesticks blocks your harvest! Banish him first.', 'error');
           return;
@@ -1251,7 +1525,7 @@
     }
     if (altarSkipBtn) {
       altarSkipBtn.addEventListener('click', function () {
-        if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+        if (isFiddleAmbushActive()) {
           if (fiddlesticks.canSkip && fiddlesticks.canSkip()) fiddlesticks.skip();
           return;
         }
@@ -1286,7 +1560,7 @@
       tributeKofiLink.href = ns.KOFI.url;
     }
     ns.openTributeModal = function () {
-      if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+      if (isFiddleAmbushActive()) {
         fiddlesticks.triggerRetaliationAttack();
         showReapFeedback('03:33 \u2014 No tribute can save you! Click Fiddlesticks 3 times to banish.', 'error');
         return;
@@ -1368,7 +1642,7 @@
         return;
       }
 
-      if (fiddlesticks && fiddlesticks.isAmbushActive && fiddlesticks.isAmbushActive()) {
+      if (isFiddleAmbushActive()) {
         if (isEscape || (isSpace && !isTypingTarget)) {
           if (fiddlesticks.canSkip && fiddlesticks.canSkip()) {
             e.preventDefault();
@@ -1392,6 +1666,8 @@
       if (typeof URLSearchParams === 'undefined' || !window.location || !window.location.search) return;
       var params = new URLSearchParams(window.location.search);
       var checkParam = String(params.get('check') || '').trim().toLowerCase();
+      var openParam = String(params.get('open') || '').trim().toLowerCase();
+      var rawBuild = String(params.get('build') || '').trim();
       var rawTarget = params.get('target');
       var rawRegion = params.get('region');
       var rawCrime = params.get('crime');
@@ -1430,8 +1706,18 @@
       }
       if (didPrefill) ns.utils.restartCssAnimation(summonerInputWrap, 'prefill-highlight', 2800);
 
-      if (checkParam === 'profile') profile.open();
-      else if (didPrefill && summonerInput) {
+      if (openParam === 'shop' || rawBuild) {
+        if (shop && typeof shop.open === 'function') shop.open();
+        if (rawBuild && shop && typeof shop.applyBuildPreview === 'function') {
+          shop.applyBuildPreview(rawBuild.split(','));
+        }
+      } else if (openParam === 'compendium') {
+        if (profile && typeof profile.openCompendium === 'function') profile.openCompendium();
+      } else if (openParam === 'vault') {
+        if (vault && typeof vault.open === 'function') vault.open('leaderboard');
+      } else if (openParam === 'profile' || checkParam === 'profile') {
+        profile.open();
+      } else if (didPrefill && summonerInput) {
         setTimeout(function () {
           summonerInput.focus();
           if (typeof summonerInput.select === 'function') summonerInput.select();
@@ -1439,20 +1725,42 @@
       }
     }
 
+    var devPreviewCtx = {
+      state: state,
+      shield: shield,
+      profile: profile,
+      mistCanvas: mistCanvas,
+      reapStage: reapStage,
+      eventsHud: eventsHud,
+      fiddlesticks: fiddlesticks,
+      summonerInput: summonerInput,
+      offenseInput: offenseInput,
+      getSelectedRitual: getSelectedRitual,
+      syncLantern: syncLantern,
+    };
+
+    function shouldLoadDevPreviews() {
+      if (ns.isLocalDevHost && ns.isLocalDevHost()) return true;
+      try {
+        return typeof URLSearchParams !== 'undefined' &&
+          new URLSearchParams(window.location.search).get('dev') === '1';
+      } catch (_err) {
+        return false;
+      }
+    }
+
     if (typeof ns.registerDevPreviews === 'function') {
-      ns.registerDevPreviews({
-        state: state,
-        shield: shield,
-        profile: profile,
-        mistCanvas: mistCanvas,
-        reapStage: reapStage,
-        eventsHud: eventsHud,
-        fiddlesticks: fiddlesticks,
-        summonerInput: summonerInput,
-        offenseInput: offenseInput,
-        getSelectedRitual: getSelectedRitual,
-        syncLantern: syncLantern,
-      });
+      ns.registerDevPreviews(devPreviewCtx);
+    } else if (shouldLoadDevPreviews() && typeof document !== 'undefined') {
+      var devScript = document.createElement('script');
+      devScript.src = './js/ui/devPreview.js?v=20261225v3';
+      devScript.defer = true;
+      devScript.onload = function () {
+        if (typeof ns.registerDevPreviews === 'function') {
+          ns.registerDevPreviews(devPreviewCtx);
+        }
+      };
+      document.body.appendChild(devScript);
     }
 
     // Boot sequence
@@ -1496,6 +1804,7 @@
     eventsHud.startTicker();
     fiddlesticks.startTicker();
     if (wisps) wisps.start();
+    if (goldenSoul) goldenSoul.start();
     syncTiltUI();
     applyUrlParams();
     syncBountyLinkVisibility();
@@ -1505,14 +1814,16 @@
     }
 
     if (soulStore.getActorStatus) {
-      var initProfile = profile.getProfile();
       soulStore
-        .getActorStatus(initProfile ? initProfile.key : null)
+        .getActorStatus(initialCachedProfile ? initialCachedProfile.key : null)
         .then(function (statusData) {
           if (!statusData) return;
           shield.syncActorStatusFromServer(statusData);
           if (statusData.shop && shop && typeof shop.syncFromServer === 'function') {
-            shop.syncFromServer(statusData.shop);
+            shop.syncFromServer(statusData.shop, { suppressOrbs: true });
+          }
+          if (statusData.dailyContract && shop && typeof shop.syncDailyContract === 'function') {
+            shop.syncDailyContract(statusData.dailyContract);
           }
           eventsHud.renderHourlyQuota();
           eventsHud.syncViegoPresence();
@@ -1522,6 +1833,20 @@
           syncLantern();
         })
         .catch(function () {});
+    }
+
+    // Register lightweight app-shell service worker on HTTPS / localhost
+    if (
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      window.location &&
+      (window.location.protocol === 'https:' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1')
+    ) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
     }
   });
 })((window.SoulHarvester = window.SoulHarvester || {}));
